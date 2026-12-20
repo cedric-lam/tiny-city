@@ -36,6 +36,7 @@ bigger house, nicer furniture → more residents → bigger, prettier city.
 
 ## Status (verify, do not assume — update every round)
 - 2026-12-20: project starting, large-scale hybrid brief approved by Cedric.
+- 2026-12-20: item 1 (foundation) built on branch `feat/item-1-foundation`, PR open, waiting for Cedric's test on the Surface. Items 2 and 3 not started.
 
 ## Items (do only the item Cedric names)
 1. Foundation at scale: large terrain with river/coast and districts, orbit/pan/zoom,

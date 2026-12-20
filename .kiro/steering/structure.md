@@ -1,0 +1,35 @@
+# Structure and rules
+
+```
+src/
+  main.ts            Wiring: Game, CityRenderer, Hud, BoardInput, Labels; frame loop; autosave
+  dev-tools.ts       Dev server only: window.tc (look, tileScreen, grow, hour, perf, models)
+  game/              Pure logic. No DOM, no Three.js, no Math.random, driven by dt.
+    config.ts        Map size, seed, clock, agent caps, traffic speeds, auto-grow, save key
+    rng.ts noise.ts  Seeded random numbers and value noise
+    terrain.ts       Generated map: tile kinds, heights per tile corner, districts, start forests
+    districts.ts     District names, centres and auto-grow themes
+    catalog.ts       Building kinds, footprints, residents, my-house levels
+    city.ts          City state and all placement rules (buildings, roads, bridges, trees, remove, bulldoze, my house)
+    autogrow.ts      Road lattice and block filling, using only City's public methods
+    traffic.ts       Cars and walkers moving on smooth curves tile by tile
+    clock.ts         Time of day, night amount, share of lit windows
+    save.ts          Save format (run-length encoded layers) and validation
+    game.ts          Game: city + clock + traffic + auto-grow, player actions, save/load
+  render/            Three.js view. Reads game state, never changes it.
+    city-renderer.ts Scene, camera, MapControls, keyboard camera, layers, picking, perf numbers
+    night-material.ts Shared Lambert material patched for procedural windows and night glow
+    shape.ts         Builds vertex-coloured geometry from boxes, roofs, cylinders, balls
+    models.ts        Every building model, near and far (LOD) versions
+    lod-instances.ts Near/far InstancedMesh pair with per-instance frustum and distance sorting
+    building-layer.ts tree-layer.ts traffic-layer.ts road-layer.ts terrain-mesh.ts sky.ts preview.ts textures.ts
+  ui/                DOM: hud.ts, tools.ts (palette), board-input.ts (tools on the map), labels.ts, modal.ts
+tests/game/          Vitest, logic only
+```
+
+## Hard rules
+
+1. `src/game` never imports `three`, never touches `document`/`window`, never uses `Math.random` or the clock. Check: `grep -rE "from \"three\"|document\.|window\.|Math\.random\(" src/game` finds nothing.
+2. Input changes the game only through `Game` methods; the view and HUD only read.
+3. One tile = one world unit; the tile at (x, z) spans x..x+1, z..z+1. Buildable land is flat at y = 0, so picking intersects the plane y = 0.
+4. Performance: every new visual must be instanced or merged per chunk. Report draw calls and triangles from the Performance panel each round.

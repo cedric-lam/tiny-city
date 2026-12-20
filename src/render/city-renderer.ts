@@ -1,0 +1,273 @@
+// The Three.js view: scene, camera and controls, layers, lighting by time of day, picking and performance numbers.
+// It reads the game state and never changes it.
+import * as THREE from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+import type { Quality } from "../game/config";
+import type { Game } from "../game/game";
+import { BuildingLayer, ModelCache } from "./building-layer";
+import { CAMERA, QUALITY } from "./config";
+import { createNightMaterial, nightUniforms } from "./night-material";
+import { Preview } from "./preview";
+import { RoadLayer } from "./road-layer";
+import { Sky } from "./sky";
+import { buildSurroundings, buildTerrainMesh } from "./terrain-mesh";
+import { TrafficLayer } from "./traffic-layer";
+import { TreeLayer } from "./tree-layer";
+
+export interface ViewState {
+  target: [number, number, number];
+  position: [number, number, number];
+}
+
+export interface PerfNumbers {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  triangles: number;
+  cars: number;
+  walkers: number;
+}
+
+export class CityRenderer {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly controls: MapControls;
+  readonly models = new ModelCache();
+  readonly preview: Preview;
+  private sky: Sky;
+  private buildings: BuildingLayer;
+  private trees: TreeLayer;
+  private roads: RoadLayer;
+  private traffic: TrafficLayer;
+  private material = createNightMaterial();
+  private quality: Quality = "balanced";
+  private raycaster = new THREE.Raycaster();
+  private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private keys = new Set<string>();
+  private frustum = new THREE.Frustum();
+  private projScreen = new THREE.Matrix4();
+  readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0 };
+  private frames = 0;
+  private fpsTime = 0;
+  private cpuAccum = 0;
+
+  constructor(private container: HTMLElement, private game: Game) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.info.autoReset = false;
+    container.appendChild(this.renderer.domElement);
+
+    this.camera = new THREE.PerspectiveCamera(CAMERA.fov, container.clientWidth / container.clientHeight, CAMERA.near, CAMERA.far);
+    const [tx, ty, tz] = CAMERA.start.target;
+    const [ox, oy, oz] = CAMERA.start.offset;
+    this.camera.position.set(tx + ox, ty + oy, tz + oz);
+
+    this.controls = new MapControls(this.camera, this.renderer.domElement);
+    this.controls.target.set(tx, ty, tz);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.12;
+    this.controls.zoomToCursor = true;
+    this.controls.minDistance = CAMERA.minDistance;
+    this.controls.maxDistance = CAMERA.maxDistance;
+    this.controls.minPolarAngle = CAMERA.minPolar;
+    this.controls.maxPolarAngle = CAMERA.maxPolar;
+    this.controls.screenSpacePanning = false;
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    this.controls.update();
+
+    const city = game.city;
+    this.scene.add(buildTerrainMesh(city.terrain, this.material));
+    this.scene.add(buildSurroundings(city.terrain, this.material));
+    this.sky = new Sky(this.scene);
+    this.roads = new RoadLayer(city, this.material);
+    this.buildings = new BuildingLayer(city, this.models, this.material);
+    this.trees = new TreeLayer(city, this.material);
+    this.traffic = new TrafficLayer(this.material);
+    this.preview = new Preview(this.models);
+    this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
+    this.setQuality("balanced");
+
+    window.addEventListener("resize", () => this.resize());
+    window.addEventListener("keydown", (e) => {
+      if (e.target instanceof HTMLInputElement) return;
+      this.keys.add(e.key.toLowerCase());
+    });
+    window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener("blur", () => this.keys.clear());
+  }
+
+  setQuality(q: Quality): void {
+    this.quality = q;
+    const cfg = QUALITY[q];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatio));
+    this.renderer.shadowMap.enabled = cfg.shadows;
+    this.sky.sun.castShadow = cfg.shadows;
+    this.buildings.setShadows(cfg.shadows);
+    this.trees.setShadows(cfg.shadows);
+    this.traffic.setShadows(cfg.shadows);
+    this.traffic.carRange = cfg.carRange;
+    this.traffic.walkerRange = cfg.walkerRange;
+    this.buildings.forceRefresh();
+    this.trees.forceRefresh();
+    // Materials must recompile when shadows are switched.
+    this.material.needsUpdate = true;
+    this.resize();
+  }
+
+  private resize(): void {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  /** Keyboard camera: WASD / arrows pan, Q and E turn. */
+  private keyboardCamera(dt: number): void {
+    if (!this.keys.size) return;
+    const c = this.controls;
+    const dist = this.camera.position.distanceTo(c.target);
+    const forward = new THREE.Vector3().subVectors(c.target, this.camera.position).setY(0).normalize();
+    const right = new THREE.Vector3(-forward.z, 0, forward.x);
+    const move = new THREE.Vector3();
+    const k = this.keys;
+    if (k.has("w") || k.has("arrowup")) move.add(forward);
+    if (k.has("s") || k.has("arrowdown")) move.sub(forward);
+    if (k.has("d") || k.has("arrowright")) move.add(right);
+    if (k.has("a") || k.has("arrowleft")) move.sub(right);
+    if (move.lengthSq() > 0) {
+      move.normalize().multiplyScalar(CAMERA.keyPan * (dist / 100) * dt * 1.6 + dt * 4);
+      this.camera.position.add(move);
+      c.target.add(move);
+    }
+    const turn = (k.has("q") ? 1 : 0) - (k.has("e") ? 1 : 0);
+    if (turn) {
+      const offset = new THREE.Vector3().subVectors(this.camera.position, c.target);
+      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn * CAMERA.keyRotate * dt);
+      this.camera.position.copy(c.target).add(offset);
+    }
+  }
+
+  /** Keep the camera over the map. */
+  private clampTarget(): void {
+    const c = this.controls;
+    const size = this.game.city.size;
+    const before = c.target.clone();
+    c.target.x = THREE.MathUtils.clamp(c.target.x, -10, size + 10);
+    c.target.z = THREE.MathUtils.clamp(c.target.z, -10, size + 10);
+    c.target.y = 0;
+    this.camera.position.add(c.target.clone().sub(before));
+  }
+
+  render(dt: number): void {
+    const t0 = performance.now();
+    const game = this.game;
+    this.keyboardCamera(dt);
+    this.controls.update();
+    this.clampTarget();
+
+    const night = game.clock.night();
+    nightUniforms.uNight.value = night;
+    nightUniforms.uLit.value = game.clock.litWindows();
+    this.sky.update(game.clock.hour, game.clock.sunHeight(), night, this.controls.target, this.camera.position, dt);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.0, 1.25, night);
+    this.roads.setNight(night);
+
+    const cfg = QUALITY[this.quality];
+    this.roads.sync(dt);
+    this.buildings.sync(dt);
+    this.trees.sync(dt);
+    this.camera.updateMatrixWorld();
+    this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.projScreen);
+    this.buildings.refresh(this.camera.position, cfg.nearBuildings, this.frustum, this.controls.target);
+    this.trees.refresh(this.camera.position, cfg.nearTrees, this.frustum, this.controls.target);
+    this.traffic.update(game.traffic, this.controls.target, night, dt);
+
+    this.renderer.info.reset();
+    this.renderer.render(this.scene, this.camera);
+    this.trackPerf(performance.now() - t0, dt);
+  }
+
+  private trackPerf(cpuMs: number, dt: number): void {
+    this.frames++;
+    this.fpsTime += dt;
+    this.cpuAccum += cpuMs;
+    const info = this.renderer.info.render;
+    this.perf.drawCalls = info.calls;
+    this.perf.triangles = info.triangles;
+    this.perf.cars = this.traffic.drawnCars;
+    this.perf.walkers = this.traffic.drawnWalkers;
+    if (this.fpsTime >= 0.5) {
+      this.perf.fps = this.frames / this.fpsTime;
+      this.perf.frameMs = this.cpuAccum / this.frames;
+      this.frames = 0;
+      this.fpsTime = 0;
+      this.cpuAccum = 0;
+    }
+  }
+
+  /** Tile under a screen point, or null if off the map. */
+  pick(clientX: number, clientY: number): { x: number; z: number } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(this.plane, hit)) return null;
+    const x = Math.floor(hit.x);
+    const z = Math.floor(hit.z);
+    if (!this.game.city.inBounds(x, z)) return null;
+    return { x, z };
+  }
+
+  /** Screen point of a world position (for labels and for scripted checks). */
+  toScreen(x: number, y: number, z: number): { x: number; y: number; visible: boolean } {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, visible: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 };
+  }
+
+  focus(x: number, z: number, distance = 28): void {
+    const offset = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).setLength(distance);
+    this.controls.target.set(x, 0, z);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+  }
+
+  getView(): ViewState {
+    const t = this.controls.target;
+    const p = this.camera.position;
+    return { target: [t.x, t.y, t.z], position: [p.x, p.y, p.z] };
+  }
+
+  setView(v: unknown): void {
+    const view = v as ViewState | undefined;
+    const ok = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every((n) => Number.isFinite(n));
+    if (!view || !ok(view.target) || !ok(view.position)) return;
+    this.controls.target.set(...view.target);
+    this.camera.position.set(...view.position);
+    this.controls.update();
+  }
+
+  /** Triangle counts per model, for the performance report. */
+  modelTriangles(): Record<string, [number, number]> {
+    const out: Record<string, [number, number]> = {};
+    for (const [kind, v] of ModelCache.keys()) out[`${kind}:${v}`] = this.models.get(kind, v).triangles;
+    this.trees.triangles.forEach((t, i) => (out[`tree:${i + 1}`] = t));
+    return out;
+  }
+
+  get treeCount(): number {
+    return this.trees.count;
+  }
+
+  get roadChunks(): number {
+    return this.roads.chunkCount;
+  }
+}

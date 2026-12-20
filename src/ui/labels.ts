@@ -1,0 +1,45 @@
+// Floating labels: district names (fade out when zoomed in close) and a tag over your own house.
+import { DISTRICTS } from "../game/districts";
+import type { Game } from "../game/game";
+import type { CityRenderer } from "../render/city-renderer";
+
+export class Labels {
+  private districts: HTMLElement[] = [];
+  private home: HTMLElement;
+
+  constructor(root: HTMLElement, private game: Game, private view: CityRenderer) {
+    for (const d of DISTRICTS) {
+      const e = document.createElement("div");
+      e.className = "label";
+      e.textContent = d.name;
+      root.append(e);
+      this.districts.push(e);
+    }
+    this.home = document.createElement("div");
+    this.home.className = "label home";
+    this.home.textContent = "⭐ My house";
+    root.append(this.home);
+  }
+
+  update(): void {
+    const dist = this.view.camera.position.distanceTo(this.view.controls.target);
+    const fade = Math.min(1, Math.max(0, (dist - 30) / 40));
+    DISTRICTS.forEach((d, i) => {
+      const e = this.districts[i];
+      const p = this.view.toScreen(d.x, 2, d.z);
+      e.style.display = p.visible && fade > 0 ? "block" : "none";
+      e.style.left = `${p.x}px`;
+      e.style.top = `${p.y}px`;
+      e.style.opacity = String(fade);
+    });
+    const h = this.game.city.myHouse;
+    if (!h) {
+      this.home.style.display = "none";
+      return;
+    }
+    const p = this.view.toScreen(h.x + h.w / 2, 1.6 + h.w * 0.25, h.z + h.d / 2);
+    this.home.style.display = p.visible ? "block" : "none";
+    this.home.style.left = `${p.x}px`;
+    this.home.style.top = `${p.y}px`;
+  }
+}

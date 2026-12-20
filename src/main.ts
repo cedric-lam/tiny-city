@@ -1,0 +1,129 @@
+// Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
+import type { Quality } from "./game/config";
+import { Game } from "./game/game";
+import { CityRenderer } from "./render/city-renderer";
+import { BoardInput } from "./ui/board-input";
+import { Hud } from "./ui/hud";
+import { Labels } from "./ui/labels";
+import { confirmBox } from "./ui/modal";
+
+const QUALITY_KEY = "tiny-city.quality";
+const AUTOSAVE_DELAY = 1.2;
+
+const app = document.getElementById("app")!;
+const game = new Game();
+const view = new CityRenderer(app, game);
+const input = new BoardInput(game, view, view.renderer.domElement);
+const labels = new Labels(document.body, game, view);
+
+function readQuality(): Quality {
+  try {
+    const q = localStorage.getItem(QUALITY_KEY);
+    if (q === "low" || q === "balanced" || q === "high") return q;
+  } catch {
+    // Storage blocked: use the default.
+  }
+  return "balanced";
+}
+
+let savedStamp = -1;
+let saveTimer = -1;
+function saveNow(): void {
+  const r = game.saveTo(localStorage, view.getView());
+  if (r.ok) savedStamp = game.changeStamp;
+}
+
+const hud = new Hud(document.body, {
+  selectTool: (tool) => input.setTool(tool),
+  setClockSpeed: (i) => game.setClockSpeed(i),
+  setHour: (h) => game.clock.setHour(h),
+  toggleAutoGrow: () => game.toggleAutoGrow(),
+  save: () => {
+    saveNow();
+    game.message = { ok: true, message: `Saved ${game.city.buildings.size} buildings to this browser.` };
+  },
+  load: () => {
+    const r = game.loadFrom(localStorage);
+    if (r.ok) {
+      view.setView(r.view);
+      savedStamp = game.changeStamp;
+    }
+  },
+  newCity: async () => {
+    const yes = await confirmBox("Start a new city? Everything you built is cleared, including the save.", "Start again");
+    if (!yes) return;
+    game.newCity();
+    saveNow();
+  },
+  setQuality: (q) => {
+    game.setQuality(q);
+    view.setQuality(q);
+    hud.setQuality(q);
+    try {
+      localStorage.setItem(QUALITY_KEY, q);
+    } catch {
+      // Not important.
+    }
+  },
+  expandHouse: () => game.expandMyHouse(),
+  findHouse: () => {
+    const h = game.city.myHouse;
+    if (h) view.focus(h.x + h.w / 2, h.z + h.d / 2, 14 + h.w * 3);
+  },
+});
+input.onToolChange = (tool) => hud.setTool(tool);
+input.onRotationText = (text) => hud.setRotation(text);
+hud.setTool(input.tool);
+
+const quality = readQuality();
+game.setQuality(quality);
+view.setQuality(quality);
+hud.setQuality(quality);
+
+// Load the saved city if there is one.
+try {
+  if (localStorage.getItem("tiny-city.save")) {
+    const r = game.loadFrom(localStorage);
+    if (r.ok) view.setView(r.view);
+  } else {
+    game.message = { ok: true, message: "Welcome! Pick a tool on the left, or press Auto-grow to see a whole city." };
+  }
+} catch {
+  game.message = { ok: false, message: "This browser blocks storage, so the city cannot be saved." };
+}
+savedStamp = game.changeStamp;
+
+window.addEventListener("pagehide", () => saveNow());
+
+let last = performance.now();
+let viewSaveTimer = 0;
+function frame(now: number): void {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  game.update(dt);
+  input.update();
+  view.render(dt);
+  labels.update();
+  hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
+
+  // Autosave shortly after the last change (not on every auto-grow step), and the camera every 15 s.
+  if (game.changeStamp !== savedStamp) {
+    if (saveTimer < 0) saveTimer = AUTOSAVE_DELAY;
+    saveTimer -= dt;
+    if (saveTimer <= 0 && !game.autoGrowing) {
+      saveNow();
+      saveTimer = -1;
+    }
+  }
+  viewSaveTimer += dt;
+  if (viewSaveTimer > 15) {
+    viewSaveTimer = 0;
+    saveNow();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+if (import.meta.env.DEV) {
+  void import("./dev-tools").then((m) => m.installDevTools(game, view, input));
+}

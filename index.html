@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>Tiny City</title>
+    <style>
+      :root {
+        --panel: rgba(9, 13, 20, 0.9);
+        --panel-edge: rgba(120, 140, 170, 0.18);
+        --text: #c4cfdc;
+        --text-dim: #7f8ea0;
+        --accent: #e0a64a;
+        --ok: #7fcf94;
+        --bad: #e88a8a;
+        --btn: #172130;
+        --btn-hover: #1f2c40;
+        --btn-on: #3a2e18;
+      }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #070b12; color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; font-size: 13px; }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; touch-action: none; }
+      .panel { position: fixed; z-index: 10; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 10px; padding: 10px 12px; user-select: none; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+      .panel h2 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+      .panel h2:not(:first-child) { margin-top: 10px; }
+      button {
+        background: var(--btn); color: var(--text); border: 1px solid rgba(140, 160, 190, 0.14); border-radius: 7px;
+        padding: 5px 8px; font: inherit; cursor: pointer; text-align: left; display: inline-flex; align-items: center; gap: 6px;
+      }
+      button:hover { background: var(--btn-hover); }
+      button.on { background: var(--btn-on); border-color: var(--accent); color: #f0d6a8; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button .key { margin-left: auto; color: var(--text-dim); font-size: 11px; padding-left: 8px; }
+      #title { top: 10px; left: 10px; width: 228px; }
+      #title .name { font-size: 17px; font-weight: 700; color: #e6c48a; letter-spacing: 0.02em; }
+      #title .stats { color: var(--text-dim); margin-top: 3px; line-height: 1.5; }
+      #palette { top: 92px; left: 10px; width: 228px; max-height: calc(100vh - 110px); overflow-y: auto; }
+      #palette .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+      #palette .grid button { width: 100%; }
+      #palette .rot { margin-top: 8px; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
+      #side { top: 10px; right: 10px; width: 236px; }
+      #side .row { display: flex; gap: 4px; flex-wrap: wrap; }
+      #side .row button { flex: 1; justify-content: center; }
+      #clock { font-size: 22px; font-weight: 600; color: #e6c48a; font-variant-numeric: tabular-nums; }
+      #clock-phase { color: var(--text-dim); margin-left: 6px; font-size: 12px; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); }
+      #perf { font-family: Consolas, monospace; font-size: 11.5px; color: var(--text-dim); line-height: 1.5; white-space: pre; }
+      #myhouse { display: none; }
+      #myhouse .level { color: #e6c48a; margin-bottom: 6px; }
+      #message {
+        position: fixed; z-index: 10; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 640px;
+        background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 9px; padding: 8px 14px; text-align: center; line-height: 1.4;
+      }
+      #message.ok { color: var(--ok); }
+      #message.bad { color: var(--bad); }
+      #message .hint { display: block; color: var(--text-dim); font-size: 12px; }
+      #hover {
+        position: fixed; z-index: 12; pointer-events: none; transform: translate(14px, 14px); padding: 4px 8px; border-radius: 6px;
+        background: rgba(7, 10, 16, 0.92); border: 1px solid var(--panel-edge); font-size: 12px; white-space: nowrap; display: none;
+      }
+      #hover .bad { color: var(--bad); }
+      #hover .dim { color: var(--text-dim); }
+      .label { position: fixed; z-index: 5; pointer-events: none; transform: translate(-50%, -50%); white-space: nowrap; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; color: rgba(220, 200, 160, 0.7); text-shadow: 0 1px 4px #000; }
+      .label.home { letter-spacing: 0.02em; text-transform: none; font-size: 13px; color: #f0c870; background: rgba(9, 13, 20, 0.8); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(224, 166, 74, 0.5); }
+      #modal { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(2, 4, 8, 0.6); }
+      #modal .box { background: #0d1320; border: 1px solid var(--panel-edge); border-radius: 12px; padding: 18px 20px; width: 340px; line-height: 1.5; }
+      #modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+      #modal .danger { background: #3a1a1a; border-color: #8a3a3a; color: #f0c0c0; }
+      #help { color: var(--text-dim); font-size: 12px; line-height: 1.5; }
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-thumb { background: #1f2a3a; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
