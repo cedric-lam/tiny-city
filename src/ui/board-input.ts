@@ -59,6 +59,7 @@ export class BoardInput {
 
   private key(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.view.previewOn) return;
     const k = e.key.toLowerCase();
     if (k === "escape") return this.cancel();
     if (k === "r" && this.tool.type === "build") {

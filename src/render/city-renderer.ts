@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import type { Quality } from "../game/config";
 import type { Game } from "../game/game";
+import { AnimePreview } from "./anime/anime-preview";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
@@ -51,6 +52,10 @@ export class CityRenderer {
   private frames = 0;
   private fpsTime = 0;
   private cpuAccum = 0;
+  /** Anime-style prototype district (art-direction gate). Built the first time it is opened. */
+  private anime: AnimePreview | null = null;
+  previewOn = false;
+  private savedView: ViewState | null = null;
 
   constructor(private container: HTMLElement, private game: Game) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -117,6 +122,7 @@ export class CityRenderer {
     this.trees.forceRefresh();
     // Materials must recompile when shadows are switched.
     this.material.needsUpdate = true;
+    if (this.previewOn) this.applyPreviewRendering();
     this.resize();
   }
 
@@ -165,11 +171,57 @@ export class CityRenderer {
     this.camera.position.add(c.target.clone().sub(before));
   }
 
+  /** Switch between the city and the anime-style prototype district. The city and its save are not touched. */
+  setPreview(on: boolean): void {
+    if (on === this.previewOn) return;
+    if (on) {
+      this.anime ??= new AnimePreview();
+      this.savedView = this.getView();
+      this.previewOn = true;
+      // Same camera angle and distance as a new city (the default zoom).
+      const c = this.anime.centre;
+      const [ox, oy, oz] = CAMERA.start.offset;
+      this.controls.target.copy(c);
+      this.camera.position.set(c.x + ox, c.y + oy, c.z + oz);
+      this.controls.update();
+      this.applyPreviewRendering();
+    } else {
+      this.previewOn = false;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.setQuality(this.quality);
+      if (this.savedView) this.setView(this.savedView);
+    }
+  }
+
+  private applyPreviewRendering(): void {
+    if (!this.anime) return;
+    // Neutral tone mapping keeps the anime colours saturated (ACES washes them towards grey).
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    const shadows = QUALITY[this.quality].shadows;
+    this.renderer.shadowMap.enabled = shadows;
+    this.anime.setShadows(shadows);
+    this.anime.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m) m.needsUpdate = true;
+    });
+  }
+
   render(dt: number): void {
     const t0 = performance.now();
     const game = this.game;
     this.keyboardCamera(dt);
     this.controls.update();
+    if (this.previewOn && this.anime) {
+      this.clampTo(this.anime.bounds);
+      this.anime.update(game.clock.hour, dt, this.camera, this.renderer);
+      this.renderer.toneMappingExposure = this.anime.exposure;
+      this.renderer.info.reset();
+      this.renderer.render(this.anime.scene, this.camera);
+      this.perf.cars = 0;
+      this.perf.walkers = 0;
+      this.trackPerf(performance.now() - t0, dt, true);
+      return;
+    }
     this.clampTarget();
 
     const night = game.clock.night();
@@ -195,15 +247,26 @@ export class CityRenderer {
     this.trackPerf(performance.now() - t0, dt);
   }
 
-  private trackPerf(cpuMs: number, dt: number): void {
+  private clampTo(b: { x0: number; x1: number; z0: number; z1: number }): void {
+    const c = this.controls;
+    const before = c.target.clone();
+    c.target.x = THREE.MathUtils.clamp(c.target.x, b.x0, b.x1);
+    c.target.z = THREE.MathUtils.clamp(c.target.z, b.z0, b.z1);
+    c.target.y = 0;
+    this.camera.position.add(c.target.clone().sub(before));
+  }
+
+  private trackPerf(cpuMs: number, dt: number, preview = false): void {
     this.frames++;
     this.fpsTime += dt;
     this.cpuAccum += cpuMs;
     const info = this.renderer.info.render;
     this.perf.drawCalls = info.calls;
     this.perf.triangles = info.triangles;
-    this.perf.cars = this.traffic.drawnCars;
-    this.perf.walkers = this.traffic.drawnWalkers;
+    if (!preview) {
+      this.perf.cars = this.traffic.drawnCars;
+      this.perf.walkers = this.traffic.drawnWalkers;
+    }
     if (this.fpsTime >= 0.5) {
       this.perf.fps = this.frames / this.fpsTime;
       this.perf.frameMs = this.cpuAccum / this.frames;
@@ -215,6 +278,8 @@ export class CityRenderer {
 
   /** Tile under a screen point, or null if off the map. */
   pick(clientX: number, clientY: number): { x: number; z: number } | null {
+    // The preview district is not part of the city: nothing can be built there.
+    if (this.previewOn) return null;
     const rect = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
@@ -234,6 +299,7 @@ export class CityRenderer {
   }
 
   focus(x: number, z: number, distance = 28): void {
+    if (this.previewOn) return;
     const offset = new THREE.Vector3().subVectors(this.camera.position, this.controls.target).setLength(distance);
     this.controls.target.set(x, 0, z);
     this.camera.position.copy(this.controls.target).add(offset);
@@ -241,6 +307,7 @@ export class CityRenderer {
   }
 
   getView(): ViewState {
+    if (this.previewOn && this.savedView) return this.savedView;
     const t = this.controls.target;
     const p = this.camera.position;
     return { target: [t.x, t.y, t.z], position: [p.x, p.y, p.z] };

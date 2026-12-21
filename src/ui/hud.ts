@@ -16,6 +16,7 @@ export interface HudActions {
   setQuality(q: Quality): void;
   expandHouse(): void;
   findHouse(): void;
+  togglePreview(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
@@ -34,6 +35,8 @@ export class Hud {
   private speedButtons: HTMLButtonElement[] = [];
   private qualityButtons = new Map<Quality, HTMLButtonElement>();
   private growButton: HTMLButtonElement;
+  private previewButton: HTMLButtonElement;
+  private palette: HTMLElement;
   private perf: HTMLElement;
   private message: HTMLElement;
   private myHouse: HTMLElement;
@@ -52,6 +55,7 @@ export class Hud {
     root.append(title);
 
     const palette = el("div", { id: "palette", class: "panel" });
+    this.palette = palette;
     for (const group of PALETTE) {
       palette.append(el("h2", {}, group.title));
       const grid = el("div", { class: "grid" });
@@ -107,6 +111,11 @@ export class Hud {
     fresh.addEventListener("click", () => actions.newCity());
     fileRow.append(save, load, fresh);
     side.append(fileRow);
+    this.previewButton = el("button", { id: "anime-preview", title: "Art-direction test: one prototype district in the anime style. Your city is not changed." }, "🌸 Anime style preview");
+    this.previewButton.style.width = "100%";
+    this.previewButton.style.marginTop = "4px";
+    this.previewButton.addEventListener("click", () => actions.togglePreview());
+    side.append(this.previewButton);
 
     this.myHouse = el("div", { id: "myhouse" });
     this.myHouse.append(el("h2", {}, "My house"));
@@ -164,6 +173,13 @@ export class Hud {
 
   setRotation(text: string): void {
     this.rotInfo.textContent = text;
+  }
+
+  setPreview(on: boolean): void {
+    this.previewButton.classList.toggle("on", on);
+    this.previewButton.textContent = on ? "⬅ Back to my city" : "🌸 Anime style preview";
+    this.palette.classList.toggle("disabled", on);
+    this.growButton.disabled = on;
   }
 
   setQuality(q: Quality): void {

@@ -66,6 +66,17 @@ const hud = new Hud(document.body, {
     }
   },
   expandHouse: () => game.expandMyHouse(),
+  togglePreview: () => {
+    const on = !view.previewOn;
+    input.setTool({ type: "none" });
+    if (on && game.autoGrowing) game.toggleAutoGrow();
+    view.setPreview(on);
+    hud.setPreview(on);
+    if (on && game.clock.night() > 0.5) game.clock.setHour(13);
+    game.message = on
+      ? { ok: true, message: "Anime style preview: one prototype district. Try Day and Dusk. Your city is not changed." }
+      : { ok: true, message: "Back to your city." };
+  },
   findHouse: () => {
     const h = game.city.myHouse;
     if (h) view.focus(h.x + h.w / 2, h.z + h.d / 2, 14 + h.w * 3);

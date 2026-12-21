@@ -186,8 +186,37 @@ export class Shape {
     return this;
   }
 
-  toGeometry(): THREE.BufferGeometry {
+  /**
+   * `outline` adds `aOutline`: the normal averaged over every vertex at the same position.
+   * The ink-outline shell is pushed out along it, so box corners stay closed.
+   */
+  toGeometry(outline = false): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
+    if (outline) {
+      const sums = new Map<number, number[]>();
+      const keys = new Float64Array(this.vertexCount);
+      for (let i = 0; i < this.vertexCount; i++) {
+        const k =
+          Math.round(this.pos[i * 3] * 512) * 73856093 +
+          Math.round(this.pos[i * 3 + 1] * 512) * 19349663 +
+          Math.round(this.pos[i * 3 + 2] * 512) * 83492791;
+        keys[i] = k;
+        let acc = sums.get(k);
+        if (!acc) sums.set(k, (acc = [0, 0, 0]));
+        acc[0] += this.nor[i * 3];
+        acc[1] += this.nor[i * 3 + 1];
+        acc[2] += this.nor[i * 3 + 2];
+      }
+      const out = new Float32Array(this.vertexCount * 3);
+      for (let i = 0; i < this.vertexCount; i++) {
+        const a = sums.get(keys[i])!;
+        const len = Math.hypot(a[0], a[1], a[2]) || 1;
+        out[i * 3] = a[0] / len;
+        out[i * 3 + 1] = a[1] / len;
+        out[i * 3 + 2] = a[2] / len;
+      }
+      g.setAttribute("aOutline", new THREE.BufferAttribute(out, 3));
+    }
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));

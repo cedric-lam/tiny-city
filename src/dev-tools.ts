@@ -27,6 +27,9 @@ export function installDevTools(game: Game, view: CityRenderer, input: BoardInpu
       while (game.autoGrowing && n++ < maxSteps) game.update(0.05);
       return game.city.stats();
     },
+    preview(on = true) {
+      if (view.previewOn !== on) (document.getElementById("anime-preview") as HTMLButtonElement).click();
+    },
     hour(h: number) {
       game.clock.setHour(h);
     },

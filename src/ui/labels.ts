@@ -22,6 +22,11 @@ export class Labels {
   }
 
   update(): void {
+    if (this.view.previewOn) {
+      for (const e of this.districts) e.style.display = "none";
+      this.home.style.display = "none";
+      return;
+    }
     const dist = this.view.camera.position.distanceTo(this.view.controls.target);
     const fade = Math.min(1, Math.max(0, (dist - 30) / 40));
     DISTRICTS.forEach((d, i) => {
