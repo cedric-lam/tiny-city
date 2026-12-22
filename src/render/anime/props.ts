@@ -13,6 +13,13 @@ export interface Ctx {
   detail: boolean;
   /** World positions of cherry trees, for falling petals. */
   sakura: [number, number][];
+  /** Soft light halos at dusk: x, y, z, size, colour per entry (local space). */
+  glows: number[];
+}
+
+/** A soft halo around a light, drawn at dusk and night (fake bloom, one draw call for the whole district). */
+export function glow(c: Ctx, x: number, y: number, z: number, size: number, colour: number): void {
+  c.glows.push(x, y, z, size, colour);
 }
 
 export const COL = {
@@ -76,20 +83,24 @@ export function hipRoof(s: Shape, cx: number, y0: number, cz: number, sx: number
   }
 }
 
-function darker(c: number, k = 0.78): number {
+export function darker(c: number, k = 0.78): number {
   const r = ((c >> 16) & 255) * k, g = ((c >> 8) & 255) * k, b = (c & 255) * k;
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 }
 
 /** One window: white frame and a glass pane, lit at dusk with probability `lit`. */
-function windowAt(c: Ctx, face: number, px: number, pz: number, u: number, y: number, w: number, h: number, lit: number): void {
+export function windowAt(c: Ctx, face: number, px: number, pz: number, u: number, y: number, w: number, h: number, lit: number): void {
   faceQuad(c.f, face, px, pz, u - w / 2 - 0.014, u + w / 2 + 0.014, y - h / 2 - 0.014, y + h / 2 + 0.014, COL.frame, 0, 0.004);
   const isLit = c.r.next() < lit;
+  if (isLit && c.detail && c.r.next() < 0.3) {
+    const [nx, nz] = FACE[face];
+    glow(c, px + nz * u + nx * 0.05, y, pz - nx * u + nz * 0.05, Math.max(w, h) * 2.6, 0xffb860);
+  }
   faceQuad(c.f, face, px, pz, u - w / 2, u + w / 2, y - h / 2, y + h / 2, isLit ? COL.glass : COL.glassDark, isLit ? A_GLOW_WINDOW_LIT : A_GLOW_WINDOW, 0.007);
 }
 
 /** Windows on the four faces of a box body. `per` = windows per floor on [front, right, back, left]. */
-function bodyWindows(c: Ctx, cx: number, cz: number, w: number, d: number, y0: number, floors: number, fh: number, per: [number, number, number, number], lit = 0.5, skipGroundFront = false): void {
+export function bodyWindows(c: Ctx, cx: number, cz: number, w: number, d: number, y0: number, floors: number, fh: number, per: [number, number, number, number], lit = 0.5, skipGroundFront = false): void {
   const faces: [number, number, number][] = [
     [cx, cz + d / 2, w],
     [cx + w / 2, cz, d],
@@ -173,6 +184,7 @@ function nobori(c: Ctx, x: number, z: number, colour: number): void {
 
 /** Paper lantern (chochin). */
 function lantern(c: Ctx, x: number, y: number, z: number, r: number, colour = COL.lantern): void {
+  glow(c, x, y, z, r * 9, colour === COL.lantern ? 0xff7048 : 0xffe0a8);
   c.s.ball(x, y, z, r, colour, { rings: 3, segments: 5, sy: 1.3, glow: A_GLOW_LIGHT });
   c.s.box(x, y + r * 1.25, z, r * 1.1, r * 0.25, r * 1.1, 0x1a1a1a);
   c.s.box(x, y - r * 1.5, z, r * 1.1, r * 0.25, r * 1.1, 0x1a1a1a);
@@ -198,6 +210,7 @@ export function utilityPole(c: Ctx, transformer: boolean, light: boolean, warnin
   if (light) {
     s.box(0, 0.66, 0.08, 0.018, 0.018, 0.16, 0x6a6a66);
     s.box(0, 0.64, 0.17, 0.05, 0.03, 0.07, 0xfff2d4, { glow: A_GLOW_LIGHT });
+    glow(c, 0, 0.62, 0.17, 0.55, 0xffe6b0);
   }
   if (warning && c.detail) {
     s.box(0, 0.25, 0.035, 0.07, 0.2, 0.01, 0xffd84a);
@@ -211,6 +224,7 @@ export function shotengaiLamp(c: Ctx, bannerColour: number): void {
   const { s, f } = c;
   s.cylinder(0, 0, 0, 0.018, 0.016, 0.82, 6, 0xe8e2d0);
   s.ball(0, 0.84, 0, 0.055, 0xfff4dc, { rings: 3, segments: 6, glow: A_GLOW_LIGHT });
+  glow(c, 0, 0.84, 0, 0.6, 0xffe0b0);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     s.ball(Math.cos(a) * 0.06, 0.72 + (i % 2) * 0.03, Math.sin(a) * 0.06, 0.035, pick(c.r, COL.sakura), { rings: 2, segments: 4 });
@@ -256,15 +270,22 @@ function blockWall(c: Ctx, gapAt: number): void {
 
 export interface HouseOpts {
   sakura?: boolean;
+  walls?: readonly number[];
+  roofs?: readonly number[];
+  /** Chance of a third storey. */
+  tall?: number;
+  lit?: number;
 }
 
 /** Detached two-storey house with a warm tiled roof, block wall and small front garden. */
 export function house(c: Ctx, opts: HouseOpts = {}): void {
   const { s, f, r, detail } = c;
-  const wall = pick(r, COL.walls);
-  const roof = pick(r, COL.roofs);
+  const wall = pick(r, opts.walls ?? COL.walls);
+  const roof = pick(r, opts.roofs ?? COL.roofs);
   flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, r.next() < 0.6 ? COL.garden : COL.gravel);
-  const floors = r.next() < 0.14 ? 1 : 2;
+  const roll = r.next();
+  const floors = roll < 0.1 ? 1 : roll < 0.1 + (opts.tall ?? 0) ? 3 : 2;
+  const lit = opts.lit ?? 0.7;
   const fh = 0.29;
   const w = 0.6 + r.next() * 0.14;
   const d = 0.5 + r.next() * 0.1;
@@ -285,7 +306,7 @@ export function house(c: Ctx, opts: HouseOpts = {}): void {
   const doorU = -w * 0.28;
   faceQuad(f, 0, bx, bz + d / 2, doorU - 0.055, doorU + 0.055, 0.02, 0.22, COL.door);
   if (detail) {
-    bodyWindows(c, bx, bz, w, d, 0.02, floors, fh, [2, 1, 1, 1], 0.55, false);
+    bodyWindows(c, bx, bz, w, d, 0.02, floors, fh, [2, 1, 1, 1], lit, false);
     s.box(bx + doorU, 0.235, bz + d / 2 + 0.04, 0.16, 0.02, 0.08, darker(roof, 0.9));
     if (floors === 2 && r.next() < 0.6) {
       const y = 0.02 + fh;
@@ -306,17 +327,17 @@ export function house(c: Ctx, opts: HouseOpts = {}): void {
     }
     if (r.next() < 0.35) for (let i = 0; i < 3; i++) s.box(-0.36 + i * 0.07, 0.02, 0.36, 0.05, 0.05, 0.05, pick(r, [0xb86a4a, 0x6a8a5a, 0xd8c8a8]));
   } else {
-    bodyWindows(c, bx, bz, w, d, 0.02, floors, fh, [2, 1, 0, 0], 0.55, false);
+    bodyWindows(c, bx, bz, w, d, 0.02, floors, fh, [2, 1, 0, 0], lit, false);
     if (opts.sakura) cherryTree(c, 0.3, 0.28, 0.85);
   }
 }
 
 /** Small walk-up apartment block, two tiles wide (local x from -1 to 1), open corridors facing the road. */
-export function apartment(c: Ctx): void {
+export function apartment(c: Ctx, floorsWanted?: number, walls?: readonly number[]): void {
   const { s, f, r, detail } = c;
-  const wall = pick(r, [0xf4ecd8, 0xe8e4dc, 0xf6dcc0, 0xdde6ea, 0xe8d4c4]);
+  const wall = pick(r, walls ?? [0xf4ecd8, 0xe8e4dc, 0xf6dcc0, 0xdde6ea, 0xe8d4c4]);
   flat(f, -0.99, -0.49, 0.99, 0.49, 0.02, COL.concrete);
-  const floors = r.next() < 0.3 ? 2 : 3;
+  const floors = floorsWanted ?? (r.next() < 0.3 ? 2 : 3);
   const fh = 0.3;
   const h = floors * fh;
   const w = 1.6;
@@ -335,11 +356,11 @@ export function apartment(c: Ctx): void {
     for (let u = 0; u < units; u++) {
       const cu = -0.08 + ((u + 0.5) / units - 0.5) * w;
       faceQuad(f, 0, -0.08, front, cu - 0.24 - 0.04, cu - 0.24 + 0.04, y + 0.01, y + 0.22, 0x8a7a6a);
-      if (detail) windowAt(c, 0, cu - 0.08, front, 0, y + 0.17, 0.12, 0.08, 0.5);
+      if (detail) windowAt(c, 0, cu - 0.08, front, 0, y + 0.17, 0.12, 0.08, 0.7);
     }
   }
   if (detail) {
-    bodyWindows(c, -0.08, bz, w, d, 0.02, floors, fh, [0, 1, 4, 1], 0.55);
+    bodyWindows(c, -0.08, bz, w, d, 0.02, floors, fh, [0, 1, 4, 1], 0.7);
     for (let fl = 0; fl < floors; fl++) s.box(0.82, 0.02 + fl * fh, bz + 0.05, 0.16, fh, 0.28, 0xb8bcc0);
     s.cylinder(-0.5, 0.07 + h, bz - 0.05, 0.1, 0.1, 0.16, 8, 0xd8dcd8);
     for (let i = 0; i < floors * 2; i++) s.box(-0.8 + i * 0.25, 0.04 + (i % floors) * fh, bz - d / 2 - 0.05, 0.1, 0.08, 0.06, 0xecece6);
@@ -365,17 +386,17 @@ interface ShopStyle {
 }
 
 const SHOPS: Record<ShopKind, ShopStyle> = {
-  ramen: { wall: 0xf4e6c8, sign: "ramen", vsign: "ramenV", awning: [0xd8322c, 0xf6efe0], interior: 0xffd890, noren: 0xc8241e, lanterns: 2, floors: 2 },
+  ramen: { wall: 0xffe2b0, sign: "ramen", vsign: "ramenV", awning: [0xd8322c, 0xf6efe0], interior: 0xffd890, noren: 0xc8241e, lanterns: 2, floors: 2 },
   izakaya: { wall: 0x8a5a3c, sign: "izakaya", vsign: "izakayaV", awning: [0x3a2a24, 0x5a4234], interior: 0xffc070, noren: 0x1e2a4a, lanterns: 3, floors: 2 },
   yakitori: { wall: 0x7a4a32, sign: "sake", vsign: "yakitori", awning: [0x2a1c18, 0x4a3428], interior: 0xffb860, noren: 0xf6efe0, lanterns: 4, floors: 2 },
-  cafe: { wall: 0xf2e2c8, sign: "cafe", vsign: "cafeV", awning: [0x3a7a4a, 0xf4ecd8], interior: 0xffe0a8, lanterns: 0, floors: 2 },
-  bakery: { wall: 0xfff0d4, sign: "bakery", awning: [0xd84a3a, 0xfff6e8], interior: 0xffe6b0, lanterns: 0, floors: 2 },
-  books: { wall: 0xdfe4ea, sign: "books", vsign: "booksV", awning: [0x2a4a7a, 0xe8ecf2], interior: 0xfff0d0, lanterns: 0, floors: 3 },
-  sushi: { wall: 0xf6f2e8, sign: "sushi", awning: [0x2a2a2a, 0x4a4a4a], interior: 0xffe8c0, noren: 0x1e2a4a, lanterns: 1, floors: 2 },
+  cafe: { wall: 0xffd8a8, sign: "cafe", vsign: "cafeV", awning: [0x3a7a4a, 0xf4ecd8], interior: 0xffe0a8, lanterns: 0, floors: 2 },
+  bakery: { wall: 0xfff0b8, sign: "bakery", awning: [0xd84a3a, 0xfff6e8], interior: 0xffe6b0, lanterns: 0, floors: 2 },
+  books: { wall: 0xbcd8f4, sign: "books", vsign: "booksV", awning: [0x2a4a7a, 0xe8ecf2], interior: 0xfff0d0, lanterns: 0, floors: 3 },
+  sushi: { wall: 0xfff6e0, sign: "sushi", awning: [0x2a2a2a, 0x4a4a4a], interior: 0xffe8c0, noren: 0x1e2a4a, lanterns: 1, floors: 2 },
   udon: { wall: 0xeadcc0, sign: "udon", awning: [0x2a4a8a, 0xf6efe0], interior: 0xffe0a0, noren: 0x2a4a8a, lanterns: 1, floors: 2 },
-  pharmacy: { wall: 0xeef4f8, sign: "pharmacy", vsign: "pharmacyV", awning: [0x2a7ad8, 0xffffff], interior: 0xf4fbff, lanterns: 0, floors: 3 },
-  flowers: { wall: 0xf4f0e4, sign: "flowers", awning: [0x4aa86a, 0xf4f0e4], interior: 0xfff2d8, lanterns: 0, floors: 2 },
-  clothes: { wall: 0xf8e4ea, sign: "clothes", awning: [0xe86a9a, 0xffffff], interior: 0xfff0f4, lanterns: 0, floors: 3 },
+  pharmacy: { wall: 0xd4ecff, sign: "pharmacy", vsign: "pharmacyV", awning: [0x2a7ad8, 0xffffff], interior: 0xf4fbff, lanterns: 0, floors: 3 },
+  flowers: { wall: 0xd8f4c8, sign: "flowers", awning: [0x4aa86a, 0xf4f0e4], interior: 0xfff2d8, lanterns: 0, floors: 2 },
+  clothes: { wall: 0xffd0e0, sign: "clothes", awning: [0xe86a9a, 0xffffff], interior: 0xfff0f4, lanterns: 0, floors: 3 },
   karaoke: { wall: 0x4a3a6a, sign: "izakaya", vsign: "karaoke", awning: [0x5a2a9a, 0x7a4aba], interior: 0xffd0ff, lanterns: 0, floors: 3 },
 };
 
@@ -389,11 +410,11 @@ export const MAIN_STREET_SHOPS: ShopKind[] = ["ramen", "cafe", "bakery", "books"
 export const LANE_SHOPS: ShopKind[] = ["izakaya", "yakitori", "izakaya", "ramen", "yakitori", "sushi", "izakaya"];
 
 /** Narrow two- or three-storey shop with flat at the top, sign board, awning, noren and lanterns. */
-export function shop(c: Ctx, kind: ShopKind): void {
+export function shop(c: Ctx, kind: ShopKind, floorsWanted?: number): void {
   const { s, f, r, detail, signs } = c;
   const st = SHOPS[kind];
   flat(f, -0.5, -0.5, 0.5, 0.5, 0.02, 0xd8d0c0);
-  const floors = st.floors + (r.next() < 0.25 ? 1 : 0);
+  const floors = floorsWanted ?? st.floors + (r.next() < 0.25 ? 1 : 0);
   const fh = 0.3;
   const h = floors * fh;
   const w = 0.96;
@@ -408,6 +429,7 @@ export function shop(c: Ctx, kind: ShopKind): void {
   }
   // Shop front.
   faceQuad(f, 0, 0, front, -0.42, 0.16, 0.03, 0.2, st.interior, A_GLOW_LIGHT);
+  if (detail) glow(c, -0.13, 0.14, front + 0.08, 0.7, st.interior);
   faceQuad(f, 0, 0, front, 0.2, 0.4, 0.02, 0.21, st.noren ? 0x5a3a28 : st.interior, st.noren ? 0 : A_GLOW_LIGHT);
   s.box(0, 0.232, front + 0.025, w - 0.04, 0.11, 0.05, SIGN_BOARD[kind] ?? 0x2a2a2a);
   signs.wall(st.sign, 0, 0.287, front + 0.051, w - 0.1, 0.095, 0);
@@ -432,7 +454,7 @@ export function shop(c: Ctx, kind: ShopKind): void {
     signs.wall(st.vsign, 0.4 + 0.016, 0.55, front + 0.07, 0.11, 0.4, 1);
     signs.wall(st.vsign, 0.4 - 0.016, 0.55, front + 0.07, 0.11, 0.4, 3);
   }
-  bodyWindows(c, 0, bz, w, d, 0.02 + fh, floors - 1, fh, [2, 0, detail ? 1 : 0, 0], 0.6);
+  bodyWindows(c, 0, bz, w, d, 0.02 + fh, floors - 1, fh, [2, 1, detail ? 1 : 0, 1], 0.75);
   if (detail) {
     if (r.next() < 0.5) nobori(c, -0.4, front + 0.3, pick(r, [0xd8322c, 0x2a6ad0, 0xf0c030, 0x3aa860]));
     if (kind === "flowers") for (let i = 0; i < 5; i++) s.box(-0.36 + i * 0.12, 0.02, front + 0.08, 0.08, 0.07, 0.08, pick(r, [0xf06a8a, 0xffd04a, 0xf4f0ff, 0xb070e0, 0x6ac06a]));
@@ -453,6 +475,8 @@ export function konbini(c: Ctx): void {
   s.box(0, 0.02, bz, 2.7, 0.44, d, 0xfafaf6);
   s.box(0, 0.46, bz, 2.74, 0.03, d + 0.04, 0xd8d8d4);
   faceQuad(f, 0, 0, front, -1.25, 0.95, 0.04, 0.3, 0xeef8ff, A_GLOW_LIGHT);
+  for (const x of [-0.9, -0.2, 0.5]) glow(c, x, 0.2, front + 0.1, 0.9, 0xe8f6ff);
+  glow(c, 1.3, 1.1, 0.8, 0.8, 0xffffff);
   faceQuad(f, 0, 0, front, 1.0, 1.25, 0.03, 0.3, 0xdff2ff, A_GLOW_LIGHT);
   for (const face of [0, 1, 3]) {
     const px = face === 1 ? 1.35 : face === 3 ? -1.35 : 0;
@@ -520,6 +544,7 @@ export function park(c: Ctx): void {
   for (const [x, z] of [[0.35, 2.4], [-0.35, -0.6], [2.8, 0.6], [-2.8, 0.6]]) {
     s.cylinder(x, 0.02, z, 0.014, 0.014, 0.5, 5, 0x3a4a3a, { cap: false });
     s.ball(x, 0.53, z, 0.045, 0xfff0d0, { rings: 3, segments: 6, glow: A_GLOW_LIGHT });
+    glow(c, x, 0.53, z, 0.6, 0xffe0b0);
   }
   // Cherry trees around the edge and along the path.
   const spots: [number, number][] = [

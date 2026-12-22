@@ -8,8 +8,8 @@ export const WORLD_SEED = 20261220;
 
 /** Time of day, in hours (0 to 24). */
 export const CLOCK = {
-  /** A new city starts at night. */
-  startHour: 21.5,
+  /** A new city starts in the afternoon (Cedric, 2026-12-21; the brief said night). */
+  startHour: 14,
   /** Real seconds per in-game hour at speed 1 (24 min per full day). */
   secondsPerHour: 60,
   speeds: [0, 1, 4, 20] as const,

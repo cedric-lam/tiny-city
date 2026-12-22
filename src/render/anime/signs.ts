@@ -34,6 +34,13 @@ export const SIGNS = {
   konbini: { text: "まちマート", bg: "#ffffff", fg: "#1f7a46", border: "#2f8a56" },
   open24: { text: "24H", bg: "#2f6ad0", fg: "#ffffff" },
   arch: { text: "さくら通り商店街", bg: "#fff2f6", fg: "#d0406a", border: "#e86a9a" },
+  station: { text: "さくら台駅", bg: "#ffffff", fg: "#1a3a7a", border: "#2a6ad0" },
+  stationEn: { text: "SAKURADAI", bg: "#2a6ad0", fg: "#ffffff" },
+  dept: { text: "さくら百貨店", bg: "#fff8ec", fg: "#b8203a", border: "#d8a040" },
+  deptV: { text: "百貨店", bg: "#b8203a", fg: "#fff8ec", vertical: true },
+  bank: { text: "さくら銀行", bg: "#ffffff", fg: "#c0305a" },
+  tower: { text: "TOWER", bg: "#e8432c", fg: "#ffffff" },
+  bus: { text: "バス", bg: "#2a8a4a", fg: "#ffffff" },
   stop: { text: "止まれ", bg: "#000000", fg: "#ffffff", clear: true },
   tobidashi: { text: "とびだし注意", bg: "#ffd84a", fg: "#1a1a1a", vertical: true },
 } satisfies Record<string, SignStyle>;

@@ -23,12 +23,13 @@ src/
     models.ts        Every building model, near and far (LOD) versions
     lod-instances.ts Near/far InstancedMesh pair with per-instance frustum and distance sorting
     anime/           Art-direction gate: prototype district in the anime style (own scene, opened by the 🌸 button)
-      config.ts        Light keyframes by hour, outline colour/width, district size
+      config.ts        Light keyframes by hour, outline, saturation, district size, preview camera, preview shadow budget
       toon.ts          Cel-shaded material with glowing signs/windows; ink-outline shell material
       signs.ts         Japanese sign text drawn on a canvas atlas with the system font
       props.ts         Houses, small apartments, shops, izakaya, konbini, park and shrine, poles, cherry trees
-      district.ts      Street layout, lots, utility poles and wires, merged into a few meshes
-      anime-preview.ts Scene, gradient sky with cel clouds, lights following the clock, petals
+      landmarks.ts     Station and plaza, department store, office tower, TV tower, mansions, avenue trees/lamps, railway, train
+      district.ts      Zoned street layout (main street, side streets, alley, avenue, railway), lots, poles and wires, merged into 16x16 chunks
+      anime-preview.ts Scene, cumulus sky, lights following the clock, glow halos, trains, petals, shadows that follow the camera
     building-layer.ts tree-layer.ts traffic-layer.ts road-layer.ts terrain-mesh.ts sky.ts preview.ts textures.ts
   ui/                DOM: hud.ts, tools.ts (palette), board-input.ts (tools on the map), labels.ts, modal.ts
 tests/game/          Vitest, logic only

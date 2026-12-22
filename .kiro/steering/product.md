@@ -11,7 +11,7 @@ A large, relaxing 3D city builder in the browser (SimCity scale, Animal Crossing
 | Build palette | Road, Bridge, House, Apartments, My house, Office tower, Clothing, Furniture, Appliances, Cafe, Bakery, Grocery, Bookshop, Bank, Museum, Park, Tree, Remove, Bulldoze. |
 | Rules | Buildings go on empty grass only (trees are cleared). Roads on grass only; Bridge must cross water and runs straight. No money yet (item 2). |
 | My house | One per city. Levels 1 to 4 (2x2 cottage to 5x5 manor). Expand grows right and down if there is room. Bulldoze never removes it; Remove asks first. |
-| Day and night | Starts at 21:30. 24 real minutes per day at 1x; stop, 4x, 20x, a slider and Night/Dawn/Day/Dusk buttons. Warm lit windows, street lamps, car headlights. |
+| Day and night | Starts at 14:00 (Cedric asked for a daytime start). 24 real minutes per day at 1x; stop, 4x, 20x, a slider and Night/Dawn/Day/Dusk buttons. Warm lit windows, street lamps, car headlights. |
 | Save | Autosave to localStorage about a second after each change, every 15 s for the camera, and when the tab closes. Save and Load buttons too. |
 | Auto-grow | Grows a demo city outwards from Downtown (or from My house) to about 4,200 buildings, bridging the river. |
 | Traffic | Walkers on pavements and cars (driving on the left) on roads, numbers follow residents and buildings, capped per quality level. |

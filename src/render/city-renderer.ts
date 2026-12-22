@@ -5,6 +5,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import type { Quality } from "../game/config";
 import type { Game } from "../game/game";
 import { AnimePreview } from "./anime/anime-preview";
+import { PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
@@ -178,11 +179,11 @@ export class CityRenderer {
       this.anime ??= new AnimePreview();
       this.savedView = this.getView();
       this.previewOn = true;
-      // Same camera angle and distance as a new city (the default zoom).
-      const c = this.anime.centre;
-      const [ox, oy, oz] = CAMERA.start.offset;
-      this.controls.target.copy(c);
-      this.camera.position.set(c.x + ox, c.y + oy, c.z + oz);
+      // Close enough that shop signs read straight away.
+      const [tx, ty, tz] = PREVIEW_CAMERA.target;
+      const [ox, oy, oz] = PREVIEW_CAMERA.offset;
+      this.controls.target.set(tx, ty, tz);
+      this.camera.position.set(tx + ox, ty + oy, tz + oz);
       this.controls.update();
       this.applyPreviewRendering();
     } else {
@@ -197,9 +198,9 @@ export class CityRenderer {
     if (!this.anime) return;
     // Neutral tone mapping keeps the anime colours saturated (ACES washes them towards grey).
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    const shadows = QUALITY[this.quality].shadows;
-    this.renderer.shadowMap.enabled = shadows;
-    this.anime.setShadows(shadows);
+    // The preview has its own shadow budget: Balanced gets a smaller map that follows the camera.
+    this.renderer.shadowMap.enabled = !!PREVIEW_SHADOWS[this.quality];
+    this.anime.setQuality(this.quality);
     this.anime.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
       if (m) m.needsUpdate = true;
@@ -213,7 +214,7 @@ export class CityRenderer {
     this.controls.update();
     if (this.previewOn && this.anime) {
       this.clampTo(this.anime.bounds);
-      this.anime.update(game.clock.hour, dt, this.camera, this.renderer);
+      this.anime.update(game.clock.hour, dt, this.camera, this.controls.target, this.renderer);
       this.renderer.toneMappingExposure = this.anime.exposure;
       this.renderer.info.reset();
       this.renderer.render(this.anime.scene, this.camera);

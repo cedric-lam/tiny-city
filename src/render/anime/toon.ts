@@ -1,6 +1,6 @@
 // Cel-shaded material with glowing signs and windows, and the ink-outline shell material.
 import * as THREE from "three";
-import { OUTLINE, TOON_BANDS } from "./config";
+import { OUTLINE, SATURATION, TOON_BANDS } from "./config";
 
 /** aGlow values used by the anime models (the Shape glow attribute). */
 export const A_GLOW_LIGHT = 4; // always self-lit: signs, lanterns, shop fronts, lamps
@@ -9,7 +9,8 @@ export const A_GLOW_WINDOW = 6; // glass that stays dark
 
 export const toonUniforms = {
   uGlow: { value: 0 },
-  uWarm: { value: new THREE.Color(0xffc070) },
+  uWarm: { value: new THREE.Color(0xffc468) },
+  uSat: { value: SATURATION },
 };
 
 function gradientMap(): THREE.DataTexture {
@@ -29,10 +30,12 @@ export function createToonMaterial(): THREE.MeshToonMaterial {
       .replace("#include <common>", "#include <common>\nattribute float aGlow;\nvarying float vGlow;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform vec3 uWarm;\nvarying float vGlow;")
+      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSat;\nuniform vec3 uWarm;\nvarying float vGlow;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+float aLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+diffuseColor.rgb = max(mix(vec3(aLum), diffuseColor.rgb, uSat), 0.0);
 float aSelf = 0.0;
 float aWin = 0.0;
 if (vGlow > 5.5) { aSelf = 0.18 * (1.0 - uGlow); }
@@ -43,7 +46,7 @@ else if (vGlow > 3.5) { aSelf = 1.0; }`,
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
 totalEmissiveRadiance += diffuseColor.rgb * aSelf * (0.22 + uGlow * 0.9);
-totalEmissiveRadiance += uWarm * aWin * 0.85;`,
+totalEmissiveRadiance += uWarm * aWin * 1.9;`,
       );
   };
   m.customProgramCacheKey = () => "tiny-city-toon";
