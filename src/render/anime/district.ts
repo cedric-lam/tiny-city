@@ -127,7 +127,8 @@ export function buildDistrict(): DistrictBuild {
 
   /** Build a model in local space and drop it into the district at (cx, cz) turned `rot` quarter turns. */
   const put = (cx: number, cz: number, rot: number, detail: boolean, build: (c: Ctx) => void) => {
-    const c: Ctx = { s: new Shape(), f: new Shape(), signs: new SignList(), r, detail, sakura: [], glows: [] };
+    const dr = new Rng((Math.round(cx * 2) * 73856093) ^ (Math.round(cz * 2) * 19349663) ^ 0x51ed);
+    const c: Ctx = { s: new Shape(), f: new Shape(), signs: new SignList(), r, dr, detail, sakura: [], glows: [], lines: [] };
     build(c);
     const ch = chunkFor(Math.floor(cx), Math.floor(cz));
     if (detail) ch.core = true;
@@ -139,6 +140,10 @@ export function buildDistrict(): DistrictBuild {
       return [x + cx, z + cz];
     };
     for (const [x, z] of c.sakura) sakura.push(turn(x, z));
+    for (let i = 0; i < c.lines.length; i += 3) {
+      const [x, z] = turn(c.lines[i], c.lines[i + 2]);
+      wires.push(x, c.lines[i + 1], z);
+    }
     for (let i = 0; i < c.glows.length; i += 5) {
       const [x, z] = turn(c.glows[i], c.glows[i + 2]);
       glows.push(x, c.glows[i + 1], z, c.glows[i + 3], c.glows[i + 4]);
@@ -525,17 +530,14 @@ export function buildDistrict(): DistrictBuild {
       flat(surroundFlat, x + 0.12, z + 0.12, x + 3.88, z + 2.88, 0.008, pick(r, greens));
     }
   }
+  // The round hills of round 2 are replaced by layered ridgelines (anime-preview.ts). The random draws stay,
+  // so everything placed after this keeps its round-2 position.
   const hills = new Shape();
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + r.next() * 0.3;
-    const dist = 230 + r.next() * 110;
-    const rad = 60 + r.next() * 50;
-    hills.ball(24 + Math.cos(a) * dist, -rad * 0.6, 18 + Math.sin(a) * dist, rad, pick(r, [0x6f9a78, 0x648c78, 0x7aa47e, 0x628a7a]), { rings: 6, segments: 12, sy: 0.7 });
-  }
+  for (let i = 0; i < 16; i++) for (let k = 0; k < 4; k++) r.next();
   for (let i = 0; i < 70; i++) {
     const a = r.next() * Math.PI * 2;
     const dist = 50 + r.next() * 40;
-    const c: Ctx = { s: hills, f: surroundFlat, signs, r, detail: false, sakura: [], glows: [] };
+    const c: Ctx = { s: hills, f: surroundFlat, signs, r, dr: r, detail: false, sakura: [], glows: [], lines: [] };
     roundTree(c, 24 + Math.cos(a) * dist, 18 + Math.sin(a) * dist, 2 + r.next() * 1.5);
   }
 

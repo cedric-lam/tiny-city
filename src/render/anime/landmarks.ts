@@ -1,7 +1,7 @@
 // Taller landmark buildings and the station area for the prototype district: they give the skyline its rhythm.
 // Same conventions as props.ts: built around the lot centre, front facing +z, `s` solid, `f` flat.
 import { Shape } from "../shape";
-import { COL, bodyWindows, cherryTree, darker, faceQuad, flat, glow, keiCar, pick, roundTree, type Ctx } from "./props";
+import { COL, type Ctx, acUnit, antenna, blockDetail, cherryTree, darker, entrance, faceQuad, flat, glow, keiCar, line, pick, roundTree, bodyWindows, waterTank } from "./props";
 import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
 
 /** Railway station on a 13 x 3 lot. The platform and canopy stick out behind it over the track. */
@@ -109,6 +109,12 @@ export function deptStore(c: Ctx): void {
   glow(c, 2.35, 0.37 + h, -0.15, 3.2, 0xffe0c0);
   s.box(2.22, 0.9, 2.0, 0.08, 1.4, 0.3, 0xb8203a, { glow: A_GLOW_LIGHT });
   signs.wall("deptV", 2.265, 1.6, 2.0, 0.26, 1.3, 1);
+  // Back wall AC units and roof plant.
+  if (c.detail) {
+    for (let fl = 1; fl < floors; fl++) for (const u of [-1.9, 1.9]) if (c.dr.next() < 0.5) acUnit(c, 2, 0, -2.2, u, 0.03 + fl * fh);
+    for (const x of [-0.4, 0.1]) c.f.box(x, 0.12 + h, -1.6, 0.32, 0.14, 0.28, 0xdadcdc, { top: 0x9aa0a6 });
+    antenna(c, 1.6, 0.48 + h, -1.6, 0.5, 0.4);
+  }
   // Rooftop: garden, a small penthouse and a water tank.
   flat(f, -2.1, -1.9, 0.4, 0.4, 0.13 + h, 0x8cc46a);
   s.box(1.3, 0.12 + h, -1.2, 1.2, 0.36, 1.2, 0xe8dcc4);
@@ -144,7 +150,15 @@ export function officeTower(c: Ctx): void {
     s.box(x, 1.12 + h, z, 0.06, 0.06, 0.06, 0xff3030, { glow: A_GLOW_LIGHT });
     glow(c, x, 1.15 + h, z, 0.6, 0xff4040);
   }
-  if (c.detail) for (const x of [-1.5, 1.5]) roundTree(c, x, 1.75, 1.3);
+  if (c.detail) {
+    for (const x of [-1.5, 1.5]) roundTree(c, x, 1.75, 1.3);
+    // Roof plant: cooling units, a maintenance rail and two antennas.
+    const ry = 1.12 + h;
+    for (const [x, z] of [[-0.8, -1.2], [-0.8, -0.7], [0.8, -1.2]]) c.f.box(x, ry, z, 0.36, 0.14, 0.3, 0xdadcdc, { top: 0x9aa0a6 });
+    line(c, -1.12, ry + 0.02, 0.8, 1.12, ry + 0.02, 0.8);
+    line(c, -1.12, ry + 0.02, -1.4, 1.12, ry + 0.02, -1.4);
+    for (const x of [-0.25, 0.3]) { line(c, x, ry + 0.3, -0.3, x, ry + 0.9, -0.3); line(c, x - 0.08, ry + 0.7, -0.3, x + 0.08, ry + 0.7, -0.3); }
+  }
 }
 
 /** Red and white broadcast tower on a 3 x 3 lot, visible from all over town. */
@@ -206,6 +220,15 @@ export function mansion(c: Ctx, floors: number, walls?: readonly number[]): void
   s.box(0.7, 0.24, front + 0.2, 0.36, 0.03, 0.3, darker(wall, 0.7));
   if (detail) {
     s.box(-0.5, 0.08 + h, bz, 0.4, 0.14, 0.3, 0xc8ccd0);
+    blockDetail(c, 0, bz, 1.78, d, floors, fh, wall, 0.08 + h);
+    waterTank(c, 0.45, 0.08 + h, bz - 0.15, 0.11);
+    entrance(c, 0, 0, front, 0.7, 0.2, 0.22, 0x9ab8c8);
+    // Balcony partitions between flats and a handrail line on the balcony fronts.
+    for (let fl = 1; fl < floors; fl++) {
+      const y = 0.02 + fl * fh;
+      for (const u of [-0.297, 0.297]) f.quad([u, y + 0.025, front], [u, y + 0.025, front + 0.155], [u, y + 0.25, front + 0.155], [u, y + 0.25, front], 0xdedcd6);
+      line(c, -0.89, y + 0.115, front + 0.162, 0.89, y + 0.115, front + 0.162);
+    }
     for (let i = 0; i < 5; i++) s.box(-0.85 + i * 0.07, 0.02, 0.85, 0.02, 0.07, 0.12, pick(r, [0x3a6ad0, 0xd84a3a, 0x2a2a2a, 0xe8e8e8]));
     keiCar(c, 0.1, 0.62, "x");
     if (r.next() < 0.5) cherryTree(c, 0.75, 0.75, 0.9);

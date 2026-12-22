@@ -10,11 +10,20 @@ export interface Ctx {
   f: Shape;
   signs: SignList;
   r: Rng;
+  /** Random numbers for decoration only (round 3). Separate from `r` so the layout stays as approved in round 2. */
+  dr: Rng;
   detail: boolean;
   /** World positions of cherry trees, for falling petals. */
   sakura: [number, number][];
   /** Soft light halos at dusk: x, y, z, size, colour per entry (local space). */
   glows: number[];
+  /** Thin ink lines (antennas, railings): two points per segment, x y z x y z (local space). No triangles. */
+  lines: number[];
+}
+
+/** One thin ink line from a to b. */
+export function line(c: Ctx, ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
+  c.lines.push(ax, ay, az, bx, by, bz);
 }
 
 /** A soft halo around a light, drawn at dusk and night (fake bloom, one draw call for the whole district). */
@@ -88,10 +97,26 @@ export function darker(c: number, k = 0.78): number {
   return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 }
 
-/** One window: white frame and a glass pane, lit at dusk with probability `lit`. */
+/** Pale curtain colours seen through the glass by day (they turn warm at dusk with the rest of the window). */
+const CURTAINS = [0xf4ecdc, 0xeef0ea, 0xf2dcd2, 0xdde6e2, 0xf0e4c4];
+
+/** One window: white frame and a glass pane, lit at dusk with probability `lit`.
+ *  With detail: a sill, and some windows get a curtain or a middle bar, so rows of windows don't look stamped. */
 export function windowAt(c: Ctx, face: number, px: number, pz: number, u: number, y: number, w: number, h: number, lit: number): void {
-  faceQuad(c.f, face, px, pz, u - w / 2 - 0.014, u + w / 2 + 0.014, y - h / 2 - 0.014, y + h / 2 + 0.014, COL.frame, 0, 0.004);
+  // With detail the frame reaches further down: a sill for free (same two triangles).
+  faceQuad(c.f, face, px, pz, u - w / 2 - 0.014, u + w / 2 + 0.014, y - h / 2 - (c.detail ? 0.032 : 0.014), y + h / 2 + 0.014, COL.frame, 0, 0.004);
   const isLit = c.r.next() < lit;
+  if (c.detail) {
+    const v = c.dr.next();
+    const g = isLit ? A_GLOW_WINDOW_LIT : A_GLOW_WINDOW;
+    if (v < 0.35) {
+      const left = c.dr.next() < 0.5;
+      const cw = w * (0.3 + c.dr.next() * 0.25);
+      faceQuad(c.f, face, px, pz, left ? u - w / 2 : u + w / 2 - cw, left ? u - w / 2 + cw : u + w / 2, y - h / 2, y + h / 2, pick(c.dr, CURTAINS), g, 0.009);
+    } else if (v < 0.5 && w > 0.1) {
+      faceQuad(c.f, face, px, pz, u - 0.008, u + 0.008, y - h / 2, y + h / 2, COL.frame, 0, 0.01);
+    }
+  }
   if (isLit && c.detail && c.r.next() < 0.3) {
     const [nx, nz] = FACE[face];
     glow(c, px + nz * u + nx * 0.05, y, pz - nx * u + nz * 0.05, Math.max(w, h) * 2.6, 0xffb860);
@@ -118,6 +143,68 @@ export function bodyWindows(c: Ctx, cx: number, cz: number, w: number, d: number
       for (let i = 0; i < n; i++) windowAt(c, f, px, pz, ((i + 0.5) / n - 0.5) * width, y, ww, fh * 0.42, lit);
     }
   }
+}
+
+// ---- building detail -------------------------------------------------------------
+
+/** Point on wall `face` through (px, pz), `u` along it and `out` in front of it. */
+export function onFace(face: number, px: number, pz: number, u: number, out: number): [number, number] {
+  const [nx, nz] = FACE[face];
+  return [px + nz * u + nx * out, pz - nx * u + nz * out];
+}
+
+/** Outdoor air-conditioner unit standing against a wall: pale box with a dark fan grille. */
+export function acUnit(c: Ctx, face: number, px: number, pz: number, u: number, y: number): void {
+  // Front, top and two ends only: the back is against the wall (10 triangles with the grille).
+  const out = 0.065, y1 = y + 0.075, u0 = u - 0.055, u1 = u + 0.055;
+  const [ax, az] = onFace(face, px, pz, u0, 0), [bx, bz] = onFace(face, px, pz, u1, 0);
+  const [cx, cz] = onFace(face, px, pz, u1, out), [dx, dz] = onFace(face, px, pz, u0, out);
+  c.f.quad([dx, y, dz], [cx, y, cz], [cx, y1, cz], [dx, y1, dz], 0xe9e7e0);
+  c.f.quad([dx, y1, dz], [cx, y1, cz], [bx, y1, bz], [ax, y1, az], 0xf4f2ec);
+  c.f.quad([cx, y, cz], [bx, y, bz], [bx, y1, bz], [cx, y1, cz], 0xdcdad2);
+  c.f.quad([ax, y, az], [dx, y, dz], [dx, y1, dz], [ax, y1, az], 0xdcdad2);
+  faceQuad(c.f, face, px, pz, u - 0.035, u + 0.025, y + 0.012, y + 0.062, 0x8c9094, 0, out + 0.002);
+}
+
+/** Thin bands between floors and a darker plinth along the bottom, on all four faces of a box body. */
+export function wallBands(c: Ctx, cx: number, cz: number, w: number, d: number, y0: number, floors: number, fh: number, wall: number, every = 1): void {
+  const faces: [number, number, number][] = [[cx, cz + d / 2, w], [cx + w / 2, cz, d], [cx, cz - d / 2, w], [cx - w / 2, cz, d]];
+  const band = darker(wall, 0.9);
+  const plinth = darker(wall, 0.72);
+  for (let f = 0; f < 4; f++) {
+    const [px, pz, width] = faces[f];
+    faceQuad(c.f, f, px, pz, -width / 2, width / 2, y0, y0 + 0.045, plinth, 0, 0.003);
+    if (f === 2) continue; // floor bands on the back are rarely seen
+    for (let fl = every; fl < floors; fl += every) faceQuad(c.f, f, px, pz, -width / 2, width / 2, y0 + fl * fh - 0.012, y0 + fl * fh + 0.012, band, 0, 0.003);
+  }
+}
+
+/** TV antenna on a roof: a mast with two crossbars, in ink lines. */
+export function antenna(c: Ctx, x: number, y: number, z: number, h = 0.28, turn = 0): void {
+  const dx = Math.cos(turn) * 0.09, dz = Math.sin(turn) * 0.09;
+  line(c, x, y, z, x, y + h, z);
+  for (const k of [0.75, 1]) line(c, x - dx, y + h * k, z - dz, x + dx, y + h * k, z + dz);
+  line(c, x - dx * 0.6, y + h * 0.55, z - dz * 0.6, x + dx * 0.6, y + h * 0.55, z + dz * 0.6);
+}
+
+/** Rooftop water tank on short legs (the solid part casts a shadow and gets an ink outline). */
+export function waterTank(c: Ctx, x: number, y: number, z: number, r = 0.1): void {
+  for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) line(c, x + lx * r, y, z + lz * r, x + lx * r, y + 0.06, z + lz * r);
+  c.s.cylinder(x, y + 0.06, z, r, r, r * 1.3, 8, 0xd4d8d6, { top: 0xe6e8e6 });
+  c.f.cylinder(x, y + 0.06 + r * 0.55, z, r + 0.003, r + 0.003, 0.012, 8, 0x9aa4a8, { cap: false });
+}
+
+/** Front entrance: door frame, step, a little lamp (glows at dusk) and a name plate.
+ *  `door` = colour of a new door leaf, or null when the building already drew its door. */
+export function entrance(c: Ctx, face: number, px: number, pz: number, u: number, w: number, h: number, door: number | null): void {
+  faceQuad(c.f, face, px, pz, u - w / 2 - 0.018, u + w / 2 + 0.018, 0.02, h + 0.018, COL.frame, 0, 0.002);
+  if (door !== null) faceQuad(c.f, face, px, pz, u - w / 2, u + w / 2, 0.02, h, door, 0, 0.006);
+  faceQuad(c.f, face, px, pz, u + w / 2 - 0.02, u + w / 2 - 0.008, h * 0.45, h * 0.55, 0xd8c070, 0, 0.009);
+  // Step: a pale slab on the ground in front of the door.
+  const [ax, az] = onFace(face, px, pz, u - w / 2 - 0.03, 0), [bx, bz] = onFace(face, px, pz, u + w / 2 + 0.03, 0.07);
+  flat(c.f, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), 0.03, 0xd2ccc0);
+  faceQuad(c.f, face, px, pz, u + w / 2 + 0.03, u + w / 2 + 0.06, h - 0.04, h - 0.005, 0xfff0c8, A_GLOW_LIGHT, 0.008);
+  faceQuad(c.f, face, px, pz, u - w / 2 - 0.075, u - w / 2 - 0.03, h * 0.55, h * 0.7, 0xf4f0e4, 0, 0.008);
 }
 
 // ---- small props -----------------------------------------------------------------
@@ -308,6 +395,7 @@ export function house(c: Ctx, opts: HouseOpts = {}): void {
   if (detail) {
     bodyWindows(c, bx, bz, w, d, 0.02, floors, fh, [2, 1, 1, 1], lit, false);
     s.box(bx + doorU, 0.235, bz + d / 2 + 0.04, 0.16, 0.02, 0.08, darker(roof, 0.9));
+    houseDetail(c, bx, bz, w, d, floors, fh, wall, doorU, ry + rh);
     if (floors === 2 && r.next() < 0.6) {
       const y = 0.02 + fh;
       const bw = w * 0.55;
@@ -363,6 +451,7 @@ export function apartment(c: Ctx, floorsWanted?: number, walls?: readonly number
     bodyWindows(c, -0.08, bz, w, d, 0.02, floors, fh, [0, 1, 4, 1], 0.7);
     for (let fl = 0; fl < floors; fl++) s.box(0.82, 0.02 + fl * fh, bz + 0.05, 0.16, fh, 0.28, 0xb8bcc0);
     s.cylinder(-0.5, 0.07 + h, bz - 0.05, 0.1, 0.1, 0.16, 8, 0xd8dcd8);
+    blockDetail(c, -0.08, bz, w, d, floors, fh, wall, 0.07 + h);
     for (let i = 0; i < floors * 2; i++) s.box(-0.8 + i * 0.25, 0.04 + (i % floors) * fh, bz - d / 2 - 0.05, 0.1, 0.08, 0.06, 0xecece6);
     for (let i = 0; i < 4; i++) s.box(-0.7 + i * 0.07, 0.02, 0.38, 0.02, 0.07, 0.12, pick(r, [0x3a6ad0, 0xd84a3a, 0x2a2a2a, 0xe8e8e8]));
     if (r.next() < 0.5) roundTree(c, 0.6, 0.34, 0.8);
@@ -461,7 +550,68 @@ export function shop(c: Ctx, kind: ShopKind, floorsWanted?: number): void {
     if (kind === "izakaya" || kind === "yakitori") for (let i = 0; i < 2; i++) s.box(-0.3 + i * 0.1, 0.02 + i * 0, front + 0.06, 0.08, 0.06 + i * 0.03, 0.06, i ? 0xf0c030 : 0xd8342c);
     if (kind === "cafe") s.box(-0.3, 0.02, front + 0.08, 0.06, 0.12, 0.03, 0x3a2a24);
     if (r.next() < 0.4) s.box(w / 2 - 0.06, 0.04 + h - fh * 0.6, bz - 0.2, 0.06, 0.06, 0.1, 0xecece6);
+    shopDetail(c, kind, w, d, bz, floors, fh, st, !!st.vsign);
   }
+}
+
+const TENANTS: SignName[] = ["dentist", "eikaiwa", "salon", "juku", "fudosan", "clinic"];
+
+/** Upper floors of a shop: floor bands, AC units on the side, roof clutter, a tenant sign, a side sign, an A-board. */
+function shopDetail(c: Ctx, kind: ShopKind, w: number, d: number, bz: number, floors: number, fh: number, st: ShopStyle, hasVSign: boolean): void {
+  const { f, dr, signs } = c;
+  const front = bz + d / 2;
+  const h = floors * fh;
+  wallBands(c, 0, bz, w, d, 0.02 + fh, floors - 1, fh, st.wall);
+  // Awning end flaps and a scalloped valance edge.
+  for (const x of [-0.46, 0.46]) f.quad([x, 0.15, front + 0.152], [x, 0.15, front + 0.002], [x, 0.225, front + 0.002], [x, 0.17, front + 0.152], st.awning[0]);
+  for (let i = 0; i < 6; i++) {
+    const x0 = -0.46 + (0.92 * i) / 6;
+    f.tri([x0, 0.15, front + 0.153], [x0 + 0.153, 0.15, front + 0.153], [x0 + 0.077, 0.128, front + 0.153], st.awning[i % 2]);
+  }
+  for (let fl = 1; fl < floors; fl++) if (dr.next() < 0.6) acUnit(c, dr.next() < 0.5 ? 1 : 3, dr.next() < 0.5 ? w / 2 : -w / 2, bz, (dr.next() - 0.5) * d * 0.6, 0.03 + fl * fh);
+  if (dr.next() < 0.5) waterTank(c, -0.2 + dr.next() * 0.3, 0.07 + h, bz - 0.15, 0.08);
+  else antenna(c, 0.25, 0.07 + h, bz - 0.1, 0.24, dr.next() * 3);
+  if (floors >= 3 && kind !== "karaoke" && dr.next() < 0.7) signs.wall(pick(dr, TENANTS), -0.18, 0.02 + fh * 1.55, front + 0.011, 0.3, 0.08, 0);
+  if (!hasVSign && floors >= 2) {
+    // Projecting sign board at first-floor height, seen side-on from the street.
+    c.s.box(0.44, 0.36, front + 0.1, 0.025, 0.2, 0.14, SIGN_BOARD[kind] ?? 0xf6f4ee);
+  }
+  if (dr.next() < 0.6) {
+    f.quad([0.06, 0.02, front + 0.32], [0.16, 0.02, front + 0.32], [0.14, 0.13, front + 0.29], [0.08, 0.13, front + 0.29], 0x3a3230);
+    f.quad([0.085, 0.06, front + 0.312], [0.135, 0.06, front + 0.312], [0.13, 0.115, front + 0.297], [0.09, 0.115, front + 0.297], 0xf6f2e4);
+  }
+  for (const x of [-0.46, -0.4]) if (dr.next() < 0.5) {
+    c.f.cylinder(x, 0.02, front + 0.24, 0.022, 0.018, 0.04, 6, 0xb86a4a);
+    c.f.ball(x, 0.08, front + 0.24, 0.035, pick(dr, COL.leaf), { rings: 2, segments: 5 });
+  }
+}
+
+/** Walk-up and mansion blocks: floor bands, AC units on the side and back, roof antenna and railing. */
+export function blockDetail(c: Ctx, cx: number, bz: number, w: number, d: number, floors: number, fh: number, wall: number, roofY: number): void {
+  const { dr } = c;
+  wallBands(c, cx, bz, w, d, 0.02, floors, fh, wall);
+  for (let fl = 0; fl < floors; fl++) {
+    for (const face of [1, 3]) if (dr.next() < 0.55) acUnit(c, face, face === 1 ? cx + w / 2 : cx - w / 2, bz, (dr.next() - 0.5) * d * 0.5, 0.03 + fl * fh);
+    for (let k = 0; k < 2; k++) if (dr.next() < 0.5) acUnit(c, 2, cx, bz - d / 2, (dr.next() - 0.5) * w * 0.8, 0.03 + fl * fh + 0.12);
+  }
+  antenna(c, cx + w * 0.3, roofY, bz, 0.3, dr.next() * 3);
+  if (dr.next() < 0.5) antenna(c, cx - w * 0.1, roofY, bz - d * 0.2, 0.22, dr.next() * 3);
+  // Roof railing: a top rail on posts.
+  const x0 = cx - w / 2 + 0.03, x1 = cx + w / 2 - 0.03, z0 = bz - d / 2 + 0.03, z1 = bz + d / 2 - 0.03, y = roofY + 0.06;
+  line(c, x0, y, z0, x1, y, z0); line(c, x1, y, z0, x1, y, z1); line(c, x1, y, z1, x0, y, z1); line(c, x0, y, z1, x0, y, z0);
+  for (let i = 0; i <= 6; i++) { const x = x0 + ((x1 - x0) * i) / 6; line(c, x, roofY - 0.01, z1, x, y, z1); }
+}
+
+/** House extras: floor band and plinth, framed front door with a lamp, back AC unit, TV antenna, gutter. */
+function houseDetail(c: Ctx, bx: number, bz: number, w: number, d: number, floors: number, fh: number, wall: number, doorU: number, ridgeY: number): void {
+  const { dr } = c;
+  wallBands(c, bx, bz, w, d, 0.02, floors, fh, wall);
+  entrance(c, 0, bx, bz + d / 2, doorU, 0.11, 0.2, null);
+  if (dr.next() < 0.7) acUnit(c, 2, bx, bz - d / 2, (dr.next() - 0.5) * w * 0.5, 0.03);
+  if (floors >= 2 && dr.next() < 0.5) acUnit(c, dr.next() < 0.5 ? 1 : 3, dr.next() < 0.5 ? bx + w / 2 : bx - w / 2, bz, 0.1, 0.03 + fh);
+  if (dr.next() < 0.65) antenna(c, bx + (dr.next() - 0.5) * w * 0.5, ridgeY - 0.01, bz, 0.26, dr.next() * 3);
+  // Down pipe at the front corner.
+  line(c, bx + w / 2 - 0.02, 0.02, bz + d / 2 + 0.02, bx + w / 2 - 0.02, 0.02 + floors * fh, bz + d / 2 + 0.02);
 }
 
 /** Convenience store on a 3 x 2 lot: building at the back, car park in front, pole sign. */

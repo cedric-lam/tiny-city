@@ -43,6 +43,13 @@ export const SIGNS = {
   bus: { text: "バス", bg: "#2a8a4a", fg: "#ffffff" },
   stop: { text: "止まれ", bg: "#000000", fg: "#ffffff", clear: true },
   tobidashi: { text: "とびだし注意", bg: "#ffd84a", fg: "#1a1a1a", vertical: true },
+  // Tenant signs in upper-floor windows (round 3).
+  dentist: { text: "歯科", bg: "#ffffff", fg: "#2a8ac8" },
+  eikaiwa: { text: "英会話", bg: "#f4f8ff", fg: "#d0402a" },
+  salon: { text: "美容室", bg: "#fdf4f0", fg: "#8a5a6a" },
+  juku: { text: "学習塾", bg: "#fffbe8", fg: "#2a5aa8" },
+  fudosan: { text: "不動産", bg: "#ffffff", fg: "#2a7a4a" },
+  clinic: { text: "内科", bg: "#ffffff", fg: "#3a9a6a" },
 } satisfies Record<string, SignStyle>;
 
 export type SignName = keyof typeof SIGNS;
