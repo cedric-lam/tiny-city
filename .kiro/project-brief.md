@@ -40,6 +40,7 @@ bigger house, nicer furniture → more residents → bigger, prettier city.
 - 2026-12-21: art direction changed to an anime city (Cedric). Gate: one prototype district behind the 🌸 Anime style preview button, same branch / PR #1. Waiting for Cedric to approve the look before the style is rolled out to the whole city.
 - 2026-12-21: anime gate round 2 (Cedric): varied heights and landmarks, varied street widths, colour zoning, Shinkai sky with halos, closer camera, brighter dusk windows, preview shadows on Balanced. Game now starts at 14:00 at Cedric's request (overrides "night default" in item 1). Still waiting for approval before rollout.
 - 2026-12-21: anime gate round 3 (Cedric): stable daytime shadows (top priority), building detail, softer daytime palette, hazy field plain with layered ridges. Dusk lighting and sky kept as round 2. Still prototype district only; rollout later in stages with fps per stage.
+- 2026-12-23: anime gate round 4 (Cedric): removed the remaining daytime shadow tick (two shadow maps cross-faded per clock step, eased toon bands, exact re-centring). Switchable fallback in the preview: "☀ Day shadows" off = cel shade only by day, dusk unchanged; default on. Still prototype district only; Cedric records video on the Surface before approving rollout.
 
 ## Items (do only the item Cedric names)
 1. Foundation at scale: large terrain with river/coast and districts, orbit/pan/zoom,

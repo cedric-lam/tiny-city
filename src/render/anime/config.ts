@@ -69,9 +69,16 @@ export const DISTRICT = { x0: -10, x1: 58, z0: -10, z1: 46, coreX0: 0, coreX1: 4
  *  About 15 degrees above the ground, so the top fifth of the screen is sky. */
 export const PREVIEW_CAMERA = { target: [26.5, 0, 14] as [number, number, number], offset: [8, 4.3, 13.5] as [number, number, number] };
 
-/** The sun's light moves in steps of this many degrees, so the shadow map stays identical between steps.
- *  At 1x speed a step comes about every 0.75 s and moves a shadow edge by about one shadow texel. */
-export const SUN_STEP_DEG = 0.25;
+/** Sun shadows are drawn for clock times this many hours apart (0.0125 h: about 0.25 degrees of sun, 0.75 s at 1x)
+ *  and cross-faded in between, so edges slide instead of jumping. Each shadow map is redrawn once per step. */
+export const SHADOW_HOUR_STEP = 0.0125;
+
+/** The shadow area is re-centred on the camera target once the target is this far from its centre. */
+export const SHADOW_RECENTRE = 4;
+
+/** Shadow edge filter: a taps x taps grid of hardware-filtered lookups, `spacing` shadow texels apart.
+ *  Round 3: 2 taps, 1 texel (a hard edge about 2 texels wide). */
+export const SHADOW_FILTER = { taps: 2, spacing: 1 };
 
 /** Sun shadows per quality: map size, half-width of the area around the camera target that gets shadows,
  *  and the camera distance beyond which nothing casts (zoomed out the shadow pass would cost about 220k triangles). */

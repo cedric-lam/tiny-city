@@ -8,6 +8,7 @@ import { Labels } from "./ui/labels";
 import { confirmBox } from "./ui/modal";
 
 const QUALITY_KEY = "tiny-city.quality";
+const DAY_SHADOWS_KEY = "tiny-city.anime-day-shadows";
 const AUTOSAVE_DELAY = 1.2;
 
 const app = document.getElementById("app")!;
@@ -31,6 +32,13 @@ let saveTimer = -1;
 function saveNow(): void {
   const r = game.saveTo(localStorage, view.getView());
   if (r.ok) savedStamp = game.changeStamp;
+}
+
+let dayShadows = true;
+try {
+  dayShadows = localStorage.getItem(DAY_SHADOWS_KEY) !== "off";
+} catch {
+  // Storage blocked: shadows on.
 }
 
 const hud = new Hud(document.body, {
@@ -77,6 +85,16 @@ const hud = new Hud(document.body, {
       ? { ok: true, message: "Anime style preview: one prototype district. Try Day and Dusk. Your city is not changed." }
       : { ok: true, message: "Back to your city." };
   },
+  toggleDayShadows: () => {
+    dayShadows = !dayShadows;
+    view.setPreviewDayShadows(dayShadows);
+    hud.setDayShadows(dayShadows);
+    try {
+      localStorage.setItem(DAY_SHADOWS_KEY, dayShadows ? "on" : "off");
+    } catch {
+      // Not important.
+    }
+  },
   findHouse: () => {
     const h = game.city.myHouse;
     if (h) view.focus(h.x + h.w / 2, h.z + h.d / 2, 14 + h.w * 3);
@@ -85,6 +103,8 @@ const hud = new Hud(document.body, {
 input.onToolChange = (tool) => hud.setTool(tool);
 input.onRotationText = (text) => hud.setRotation(text);
 hud.setTool(input.tool);
+view.setPreviewDayShadows(dayShadows);
+hud.setDayShadows(dayShadows);
 
 const quality = readQuality();
 game.setQuality(quality);

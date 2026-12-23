@@ -4,11 +4,11 @@
 import * as THREE from "three";
 import type { Quality } from "../../game/config";
 import { glowTexture } from "../textures";
-import { DISTRICT, FOG, HALO, LIGHT_KEYS, PREVIEW_SHADOWS, SUN_STEP_DEG, type LightKey } from "./config";
+import { DISTRICT, FOG, HALO, LIGHT_KEYS, PREVIEW_SHADOWS, SHADOW_HOUR_STEP, SHADOW_RECENTRE, type LightKey } from "./config";
 import { buildDistrict } from "./district";
 import { trainShape } from "./landmarks";
 import { COL } from "./props";
-import { createOutlineMaterial, createToonMaterial, outlineUniforms, syncOutline, toonUniforms, useStableShadows } from "./toon";
+import { createOutlineMaterial, createToonMaterial, outlineUniforms, syncOutline, toonUniforms, useBlendedSun, useStableShadows } from "./toon";
 
 const COLOUR_KEYS = ["skyTop", "skyHorizon", "cloud", "cloudShade", "fog", "sun", "hemiSky", "hemiGround"] as const;
 const NUMBER_KEYS = ["sunIntensity", "hemiIntensity", "glow", "exposure", "elevation", "azimuth", "sat", "soft", "fogNear", "fogFar"] as const;
@@ -179,6 +179,7 @@ function ridgeGeometry(cx: number, cz: number): THREE.BufferGeometry {
 function fieldGround(material: THREE.MeshToonMaterial): void {
   material.onBeforeCompile = (shader) => {
     useStableShadows(shader);
+    useBlendedSun(shader);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vField;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvField = (modelMatrix * vec4(position, 1.0)).xz;");
@@ -218,7 +219,18 @@ export class AnimePreview {
   readonly centre = new THREE.Vector3(24, 0, 18);
   readonly bounds = { x0: DISTRICT.x0 - 6, x1: DISTRICT.x1 + 6, z0: DISTRICT.z0 - 6, z1: DISTRICT.z1 + 6 };
   readonly hemi = new THREE.HemisphereLight();
+  /** Lights the scene; no shadow map of its own. */
   readonly sun = new THREE.DirectionalLight();
+  /** Shadow-only lights (intensity 0): shadow maps for two neighbouring sun steps, cross-faded in the shader. */
+  private shadowLights = [new THREE.DirectionalLight(0xffffff, 0), new THREE.DirectionalLight(0xffffff, 0)];
+  /** Sun step each shadow light currently holds, and its shadow-area centre. */
+  private held = [NaN, NaN];
+  private focus = [new THREE.Vector3(), new THREE.Vector3()];
+  private lightScratch: Light;
+  /** Day shadows (Cedric's fallback switch): false = no cast shadows by day, cel shade tones only; dusk unchanged. */
+  dayShadows = true;
+  /** Hours between shadow steps (a field so checks can compare without a rebuild). */
+  hourStep = SHADOW_HOUR_STEP;
   private skyMaterial: THREE.ShaderMaterial;
   private ridgeMaterial: THREE.ShaderMaterial;
   private sky: THREE.Mesh;
@@ -230,7 +242,6 @@ export class AnimePreview {
   private snapBasis = new THREE.Matrix4();
   private snapRight = new THREE.Vector3();
   private snapUp = new THREE.Vector3();
-  private snapFocus = new THREE.Vector3();
   private castersOn = true;
   private signs: THREE.Mesh;
   private halos: THREE.Points;
@@ -297,8 +308,7 @@ export class AnimePreview {
     for (const z of built.tracks) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(tSolid, toon);
-      body.castShadow = true;
-      this.casters.push(body);
+      // No train shadow: the shadow maps are only redrawn when the sun steps, so a moving shadow would lag.
       const ol = new THREE.Mesh(tSolid, outlineMat);
       ol.renderOrder = 1;
       g.add(body, ol, new THREE.Mesh(tFlat, toon));
@@ -361,13 +371,20 @@ export class AnimePreview {
     // Push the lookup out along the surface normal by about two shadow texels (Balanced: 0.025 per texel),
     // so walls and roofs never shadow themselves when the sun is low. Less than that left striped acne
     // on roofs in the afternoon that changed with every sun step.
-    this.sun.shadow.bias = -0.0002;
-    this.sun.shadow.normalBias = 0.05;
+    for (const l of this.shadowLights) {
+      l.shadow.bias = -0.0002;
+      l.shadow.normalBias = 0.05;
+      l.shadow.autoUpdate = false;
+      this.scene.add(l, l.target);
+    }
+    // Added after the shadow lights: three lists shadow-casting lights first, so the sun is the last one.
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.scene.fog = new THREE.Fog(0xffffff, FOG.near, FOG.far);
 
     this.light = {} as Light;
     for (const k of COLOUR_KEYS) this.light[k] = new THREE.Color();
+    this.lightScratch = {} as Light;
+    for (const k of COLOUR_KEYS) this.lightScratch[k] = new THREE.Color();
 
     // Falling petals around the cherry trees.
     this.sakura = built.sakura.length ? built.sakura : [[24, 18]];
@@ -390,34 +407,89 @@ export class AnimePreview {
 
   setQuality(q: Quality): void {
     const cfg = PREVIEW_SHADOWS[q];
-    this.sun.castShadow = !!cfg;
+    for (const l of this.shadowLights) l.castShadow = !!cfg;
+    this.held = [NaN, NaN];
     if (!cfg) return;
     this.shadowFar = cfg.maxDistance;
-    if (this.sun.shadow.mapSize.x !== cfg.mapSize) {
-      this.sun.shadow.mapSize.set(cfg.mapSize, cfg.mapSize);
-      this.sun.shadow.map?.dispose();
-      (this.sun.shadow as unknown as { map: null }).map = null;
+    for (const l of this.shadowLights) {
+      if (l.shadow.mapSize.x !== cfg.mapSize) {
+        l.shadow.mapSize.set(cfg.mapSize, cfg.mapSize);
+        l.shadow.map?.dispose();
+        (l.shadow as unknown as { map: null }).map = null;
+      }
+      const sc = l.shadow.camera;
+      sc.left = -cfg.extent; sc.right = cfg.extent; sc.top = cfg.extent; sc.bottom = -cfg.extent; sc.near = 1; sc.far = 300;
+      sc.updateProjectionMatrix();
     }
-    const sc = this.sun.shadow.camera;
-    sc.left = -cfg.extent; sc.right = cfg.extent; sc.top = cfg.extent; sc.bottom = -cfg.extent; sc.near = 1; sc.far = 300;
-    sc.updateProjectionMatrix();
+  }
+
+  /** Cedric's fallback switch: cast shadows by day on or off (dusk always has them). */
+  setDayShadows(on: boolean): void {
+    this.dayShadows = on;
+    this.held = [NaN, NaN];
+  }
+
+  /** Sun direction (towards the sun) at a clock time. */
+  private sunDirAt(hour: number, out: THREE.Vector3): THREE.Vector3 {
+    const L = lightAt(hour, this.lightScratch);
+    const el = THREE.MathUtils.degToRad(L.elevation), az = THREE.MathUtils.degToRad(L.azimuth);
+    return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
   }
 
   /**
-   * Centre of the shadow area: the camera target, snapped to whole shadow-map texels in the light's own axes.
-   * Panning then moves the shadow map by whole texels, so every shadow edge lands on the same texels as before
-   * and nothing shimmers. (Snapping to whole tiles, as before, shifted the map by a fraction of a texel.)
+   * Keep the two shadow maps ready for the sun steps either side of `hour`, and return the cross-fade weight of
+   * map 1. A map is redrawn only when the step it must hold changes, or when its area is re-centred.
    */
-  private shadowFocus(target: THREE.Vector3, dir: THREE.Vector3): THREE.Vector3 {
-    const sc = this.sun.shadow.camera;
-    const texel = (sc.right - sc.left) / this.sun.shadow.mapSize.x;
+  private updateShadowMaps(hour: number, target: THREE.Vector3, castersOn: boolean): number {
+    const hs = this.hourStep;
+    const k = Math.floor(hour / hs);
+    const t = hour / hs - k;
+    // A re-centre can wait a frame (the old area still covers the view), so at most one map is redrawn for it
+    // per frame and the two passes don't land on the same frame. A map that is empty or holds the wrong step
+    // is always redrawn.
+    let recentres = this.held.some((h, i) => h !== k + (i === (k & 1) ? 0 : 1)) ? 0 : 1;
+    for (const j of [k, k + 1]) {
+      const i = j & 1;
+      const light = this.shadowLights[i];
+      const dir = this.sunDirAt(j * hs, this.tmpDir);
+      const f = this.focus[i];
+      let dirty = this.held[i] !== j;
+      if (Number.isNaN(this.held[i])) f.set(target.x, 0, target.z);
+      else if ((dirty || recentres > 0) && Math.hypot(target.x - f.x, target.z - f.z) > SHADOW_RECENTRE) {
+        this.moveFocus(f, target, dir, light);
+        if (!dirty) recentres--;
+        dirty = true;
+      }
+      if (!dirty) continue;
+      this.held[i] = j;
+      light.position.copy(f).addScaledVector(dir, 120);
+      light.target.position.copy(f);
+      light.target.updateMatrixWorld();
+      light.updateMatrixWorld();
+      light.shadow.needsUpdate = castersOn;
+      if (!castersOn) this.held[i] = NaN;
+    }
+    return k & 1 ? 1 - t : t;
+  }
+  private tmpDir = new THREE.Vector3();
+
+  /**
+   * Move a shadow area's centre towards the camera target by whole shadow-map texels along that light's own axes,
+   * so the texel grid lands where it was and edges don't re-quantise.
+   */
+  private moveFocus(f: THREE.Vector3, target: THREE.Vector3, dir: THREE.Vector3, light: THREE.DirectionalLight): void {
+    const sc = light.shadow.camera;
+    const texel = (sc.right - sc.left) / light.shadow.mapSize.x;
     // The same axes three gives the shadow camera: it looks along -dir with world up.
     const m = this.snapBasis.lookAt(dir, ORIGIN, UP);
     const right = this.snapRight.setFromMatrixColumn(m, 0);
     const up = this.snapUp.setFromMatrixColumn(m, 1);
-    const p = this.snapFocus.set(target.x, 0, target.z);
-    const a = p.dot(right), b = p.dot(up);
-    return p.addScaledVector(right, Math.round(a / texel) * texel - a).addScaledVector(up, Math.round(b / texel) * texel - b);
+    const dx = target.x - f.x, dz = target.z - f.z;
+    const a = dx * right.x + dz * right.z, b = dx * up.x + dz * up.z;
+    f.addScaledVector(right, Math.round(a / texel) * texel).addScaledVector(up, Math.round(b / texel) * texel);
+    // Back down to the ground along the light direction itself: that leaves the texel grid where it is
+    // (setting y = 0 directly shifted it by a fraction of a texel, so every edge jumped on a re-centre).
+    f.addScaledVector(dir, -f.y / dir.y);
   }
 
   update(hour: number, dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, renderer: THREE.WebGLRenderer): void {
@@ -426,22 +498,22 @@ export class AnimePreview {
     const el = THREE.MathUtils.degToRad(L.elevation);
     const az = THREE.MathUtils.degToRad(L.azimuth);
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    // Light and shadows use the sun direction rounded to small steps. A sun that turns a little every frame
-    // redraws the shadow map at a new angle each frame and every shadow edge shimmers; this way the map is
-    // the same frame after frame and edges move one texel at a time. The sky keeps the smooth direction.
-    const step = SUN_STEP_DEG;
-    const qel = THREE.MathUtils.degToRad(step > 0 ? Math.round(L.elevation / step) * step : L.elevation);
-    const qaz = THREE.MathUtils.degToRad(step > 0 ? Math.round(L.azimuth / step) * step : L.azimuth);
-    const lightDir = new THREE.Vector3(Math.sin(qaz) * Math.cos(qel), Math.sin(qel), Math.cos(qaz) * Math.cos(qel));
-    const focus = this.shadowFocus(target, lightDir);
-    // Zoomed far out, stop casting instead of switching the light off, so no shaders recompile.
-    const castersOn = camera.position.distanceTo(target) < this.shadowFar;
+    // Shadows: two maps for neighbouring sun steps, cross-faded (see updateShadowMaps). By day they can be switched
+    // off (Cedric's fallback); they fade in with the dusk glow either way, so dusk is unchanged.
+    const amount = this.dayShadows ? 1 : L.glow;
+    toonUniforms.uShadowAmount.value = amount;
+    // Zoomed far out (Balanced) or with day shadows off, nothing casts: the maps are simply not redrawn.
+    const castersOn = camera.position.distanceTo(target) < this.shadowFar && amount > 0.001;
     if (castersOn !== this.castersOn) {
       this.castersOn = castersOn;
       for (const m of this.casters) m.castShadow = castersOn;
+      this.held = [NaN, NaN];
     }
-    this.sun.position.copy(focus).addScaledVector(lightDir, 120);
-    this.sun.target.position.copy(focus);
+    if (!castersOn) toonUniforms.uShadowAmount.value = 0;
+    toonUniforms.uShadowBlend.value = this.updateShadowMaps(hour, target, castersOn);
+    // The sun lights the town from its smooth direction.
+    this.sun.position.copy(target).addScaledVector(dir, 120);
+    this.sun.target.position.copy(target);
     this.sun.color.copy(L.sun);
     this.sun.intensity = L.sunIntensity;
     this.hemi.color.copy(L.hemiSky);

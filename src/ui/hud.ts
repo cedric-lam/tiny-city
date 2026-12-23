@@ -17,6 +17,8 @@ export interface HudActions {
   expandHouse(): void;
   findHouse(): void;
   togglePreview(): void;
+  /** Anime preview only: daytime cast shadows on/off (round-4 fallback to compare). */
+  toggleDayShadows(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
@@ -36,6 +38,7 @@ export class Hud {
   private qualityButtons = new Map<Quality, HTMLButtonElement>();
   private growButton: HTMLButtonElement;
   private previewButton: HTMLButtonElement;
+  private dayShadowsButton: HTMLButtonElement;
   private palette: HTMLElement;
   private perf: HTMLElement;
   private message: HTMLElement;
@@ -116,6 +119,13 @@ export class Hud {
     this.previewButton.style.marginTop = "4px";
     this.previewButton.addEventListener("click", () => actions.togglePreview());
     side.append(this.previewButton);
+    this.dayShadowsButton = el("button", { id: "anime-day-shadows", title: "Preview only. Off: no cast shadows by day, just the cel shade on walls facing away from the sun. Dusk is the same either way." }, "");
+    this.dayShadowsButton.style.width = "100%";
+    this.dayShadowsButton.style.marginTop = "4px";
+    this.dayShadowsButton.style.display = "none";
+    this.dayShadowsButton.addEventListener("click", () => actions.toggleDayShadows());
+    side.append(this.dayShadowsButton);
+    this.setDayShadows(true);
 
     this.myHouse = el("div", { id: "myhouse" });
     this.myHouse.append(el("h2", {}, "My house"));
@@ -180,6 +190,11 @@ export class Hud {
     this.previewButton.textContent = on ? "⬅ Back to my city" : "🌸 Anime style preview";
     this.palette.classList.toggle("disabled", on);
     this.growButton.disabled = on;
+    this.dayShadowsButton.style.display = on ? "" : "none";
+  }
+
+  setDayShadows(on: boolean): void {
+    this.dayShadowsButton.textContent = on ? "☀ Day shadows: on" : "☀ Day shadows: off (cel only)";
   }
 
   setQuality(q: Quality): void {

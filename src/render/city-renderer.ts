@@ -55,6 +55,7 @@ export class CityRenderer {
   private cpuAccum = 0;
   /** Anime-style prototype district (art-direction gate). Built the first time it is opened. */
   private anime: AnimePreview | null = null;
+  private animeDayShadows = true;
   previewOn = false;
   private savedView: ViewState | null = null;
 
@@ -177,6 +178,7 @@ export class CityRenderer {
     if (on === this.previewOn) return;
     if (on) {
       this.anime ??= new AnimePreview();
+      this.anime.setDayShadows(this.animeDayShadows);
       this.savedView = this.getView();
       this.previewOn = true;
       // Close enough that shop signs read straight away.
@@ -192,6 +194,12 @@ export class CityRenderer {
       this.setQuality(this.quality);
       if (this.savedView) this.setView(this.savedView);
     }
+  }
+
+  /** Anime preview: daytime cast shadows on or off (dusk is unchanged either way). */
+  setPreviewDayShadows(on: boolean): void {
+    this.animeDayShadows = on;
+    this.anime?.setDayShadows(on);
   }
 
   private applyPreviewRendering(): void {

@@ -1,6 +1,6 @@
 // Cel-shaded material with glowing signs and windows, and the ink-outline shell material.
 import * as THREE from "three";
-import { OUTLINE, SATURATION, TOON_BANDS } from "./config";
+import { OUTLINE, SATURATION, SHADOW_FILTER, TOON_BANDS } from "./config";
 
 /** aGlow values used by the anime models (the Shape glow attribute). */
 export const A_GLOW_LIGHT = 4; // always self-lit: signs, lanterns, shop fronts, lamps
@@ -11,51 +11,104 @@ export const toonUniforms = {
   uGlow: { value: 0 },
   /** 1 = cel shadows: a shadowed surface gets the shade-side band, never darker (day). 0 = plain shadows (dusk, as round 2). */
   uShadowFill: { value: 1 },
+  /** Cross-fade between the two sun shadow maps: 0 = the current sun step, 1 = the next one. */
+  uShadowBlend: { value: 0 },
+  /** How much cast shadow shows: 1 = full; less by day when Cedric switches day shadows off (fallback). */
+  uShadowAmount: { value: 1 },
   uWarm: { value: new THREE.Color(0xffc468) },
   uSat: { value: SATURATION },
   uSoft: { value: 0 },
 };
 
 // three's PCF filter rotates its 5 samples by screen-space noise. That noise reshuffles every time the shadow map
-// changes (the sun moves a little each frame), so shadow edges sparkle. This replaces it with a fixed 2x2 grid of
-// hardware-filtered taps: a smooth tent filter with no noise, so edges glide instead of shimmering.
+// changes (the sun moves a little each frame), so shadow edges sparkle. This replaces it with a fixed grid of
+// hardware-filtered taps (SHADOW_FILTER) with binomial weights: a smooth, noise-free soft edge.
 const SHADOW_NOISE_BLOCK = /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;[\s\S]*?\) \* 0\.2;/;
+/** GLSL for an n x n grid of shadow taps `spacing` texels apart, weighted by binomial coefficients per axis. */
+function shadowFilterGlsl(n: number, spacing: number): string {
+  const w: number[] = [1];
+  for (let i = 1; i < n; i++) w.push((w[i - 1] * (n - i)) / i);
+  const total = w.reduce((a, b) => a + b, 0) ** 2;
+  const lines: string[] = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const ox = (i - (n - 1) / 2) * spacing, oy = (j - (n - 1) / 2) * spacing;
+    lines.push(`${((w[i] * w[j]) / total).toFixed(6)} * texture( shadowMap, vec3( shadowCoord.xy + vec2( ${ox.toFixed(3)}, ${oy.toFixed(3)} ) * texelSize, shadowCoord.z ) )`);
+  }
+  return `shadow = ${lines.join(" +\n\t\t\t\t\t")};`;
+}
+
 const STABLE_PCF_CHUNK = (() => {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
   if (!SHADOW_NOISE_BLOCK.test(chunk)) {
     console.warn("[anime preview] three's shadow filter changed; stable shadow filter not applied");
     return chunk;
   }
-  return chunk.replace(
-    SHADOW_NOISE_BLOCK,
-    `vec2 aOff = radius * 0.5;
-				shadow = (
-					texture( shadowMap, vec3( shadowCoord.xy + vec2( -aOff.x, -aOff.y ), shadowCoord.z ) ) +
-					texture( shadowMap, vec3( shadowCoord.xy + vec2( aOff.x, -aOff.y ), shadowCoord.z ) ) +
-					texture( shadowMap, vec3( shadowCoord.xy + vec2( -aOff.x, aOff.y ), shadowCoord.z ) ) +
-					texture( shadowMap, vec3( shadowCoord.xy + vec2( aOff.x, aOff.y ), shadowCoord.z ) )
-				) * 0.25;`,
-  );
+  return chunk.replace(SHADOW_NOISE_BLOCK, shadowFilterGlsl(SHADOW_FILTER.taps, SHADOW_FILTER.spacing));
 })();
 
-// The sun's shadow is kept in its own variable instead of being multiplied into the light colour, so the
-// toon lighting below can combine it with the light band.
-const DIR_SHADOW_MULTIPLY = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap";
-const LIGHTS_BEGIN = THREE.ShaderChunk.lights_fragment_begin.includes(DIR_SHADOW_MULTIPLY)
-  ? THREE.ShaderChunk.lights_fragment_begin.replace(DIR_SHADOW_MULTIPLY, "aSunShadow = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap")
+// The preview lights the scene with one sun (the last directional light, no shadow map) and takes its shadow from
+// two unlit shadow-only lights: one holds the shadow map for the current sun step, the other for the next step. Their shadows are cross-faded, so a shadow edge slides over smoothly
+// instead of jumping a texel when the sun steps (round 4: the remaining tick). The shadow is then either kept in
+// aSunShadow for the cel lighting below (A_CEL_SHADOW) or multiplied into the light as three normally does.
+const DIR_BLOCK = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\n#endif/;
+const SHADOW_ARGS = (i: number) =>
+  `directionalShadowMap[ ${i} ], directionalLightShadows[ ${i} ].shadowMapSize, directionalLightShadows[ ${i} ].shadowIntensity, directionalLightShadows[ ${i} ].shadowBias, directionalLightShadows[ ${i} ].shadowRadius, vDirectionalShadowCoord[ ${i} ]`;
+const BLENDED_DIR_LIGHT = `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+	getDirectionalLightInfo( directionalLights[ NUM_DIR_LIGHTS - 1 ], directLight );
+	float aDirShadow = 1.0;
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+	if ( receiveShadow ) {
+		aDirShadow = getShadow( ${SHADOW_ARGS(0)} );
+		#if NUM_DIR_LIGHT_SHADOWS > 1
+		aDirShadow = mix( aDirShadow, getShadow( ${SHADOW_ARGS(1)} ), uShadowBlend );
+		#endif
+		aDirShadow = mix( 1.0, aDirShadow, uShadowAmount );
+	}
+	#endif
+	#ifdef A_CEL_SHADOW
+	aSunShadow = aDirShadow;
+	#else
+	directLight.color *= aDirShadow;
+	#endif
+	RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#endif`;
+const LIGHTS_BEGIN = DIR_BLOCK.test(THREE.ShaderChunk.lights_fragment_begin)
+  ? THREE.ShaderChunk.lights_fragment_begin.replace(DIR_BLOCK, BLENDED_DIR_LIGHT)
   : null;
-if (!LIGHTS_BEGIN) console.warn("[anime preview] three's light chunk changed; cel shadows not applied");
+if (!LIGHTS_BEGIN) console.warn("[anime preview] three's light chunk changed; blended cel shadows not applied");
+
+/** Sun lighting with the two cross-faded shadow maps, for any lit preview material (call from onBeforeCompile). */
+export function useBlendedSun(shader: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {
+  if (!LIGHTS_BEGIN) return;
+  shader.uniforms.uShadowBlend = toonUniforms.uShadowBlend;
+  shader.uniforms.uShadowAmount = toonUniforms.uShadowAmount;
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uShadowBlend;\nuniform float uShadowAmount;")
+    .replace("#include <lights_fragment_begin>", LIGHTS_BEGIN);
+}
 const SHADE_BAND = (TOON_BANDS[0] / 255).toFixed(4);
+const BAND_EASE = "0.04";
+// Band thresholds of a NearestFilter gradient map with n texels sit at uv i/n, i.e. dot(N,L) = 2i/n - 1.
+const TOON_BAND_GLSL = (() => {
+  const b = TOON_BANDS.map((v) => v / 255), n = b.length, h = Number(BAND_EASE) / 2;
+  let e = `float aToonBand( float d ) {\n  float t = ${b[0].toFixed(4)};\n`;
+  for (let i = 1; i < n; i++) { const th = (2 * i) / n - 1; e += `  t += ${(b[i] - b[i - 1]).toFixed(4)} * smoothstep( ${(th - h).toFixed(4)}, ${(th + h).toFixed(4)}, d );\n`; }
+  return e + "  return t;\n}\n";
+})();
 const TOON_LIGHT = `
-varying vec3 vViewPosition;
+${TOON_BAND_GLSL}varying vec3 vViewPosition;
 uniform float uShadowFill;
 float aSunShadow = 1.0;
 struct ToonMaterial { vec3 diffuseColor; };
 void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
-  vec3 band = getGradientIrradiance( geometryNormal, directLight.direction );
+  // Toon bands, as three's gradient map gives them, but each step eased over a sliver of sun angle
+  // (BAND_EASE of dot(N, L)). A flat face still gets one flat tone; when the moving sun carries it across a
+  // band it now fades over a few seconds instead of popping in one frame (the round-4 16:30 tick).
+  float dotNL = dot( geometryNormal, directLight.direction );
+  vec3 band = vec3( aToonBand( dotNL ) );
   // A face turned away from the sun is in its own shadow: say so, instead of reading the shadow map, which
-  // at a low sun gives a dotted, flickering pattern on those walls.
-  float facing = step( 0.0, dot( geometryNormal, directLight.direction ) );
+  // at a low sun gives a dotted, flickering pattern on those walls. Eased for the same reason.
+  float facing = smoothstep( 0.0, ${BAND_EASE}, dotNL );
   vec3 plain = band * aSunShadow * facing;
   // Cel shadow: in shadow, a lit face drops to the shade-side band; a face already on the shade side is not
   // touched, so it cannot pick up acne from its own depth in the shadow map.
@@ -94,9 +147,8 @@ export function createToonMaterial(): THREE.MeshToonMaterial {
     Object.assign(shader.uniforms, toonUniforms);
     useStableShadows(shader);
     if (LIGHTS_BEGIN) {
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <lights_toon_pars_fragment>", TOON_LIGHT)
-        .replace("#include <lights_fragment_begin>", LIGHTS_BEGIN);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <lights_toon_pars_fragment>", "#define A_CEL_SHADOW\n" + TOON_LIGHT);
+      useBlendedSun(shader);
     }
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aGlow;\nvarying float vGlow;")
