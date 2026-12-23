@@ -29,7 +29,7 @@ src/
       props.ts         Houses, small apartments, shops, izakaya, konbini, park and shrine, poles, cherry trees; building detail (AC units, bands, antennas, tanks, entrances)
       landmarks.ts     Station and plaza, department store, office tower, TV tower, mansions, avenue trees/lamps, railway, train
       district.ts      Zoned street layout (main street, side streets, alley, avenue, railway), lots, poles and wires, merged into 16x16 chunks
-      anime-preview.ts Scene, cumulus sky, ridgelines, field ground, lights following the clock, glow halos, trains, petals, stable shadows (sun lights smoothly; two shadow-only lights hold maps for neighbouring clock steps, cross-faded; re-centred by whole texels), day-shadows fallback switch
+      anime-preview.ts Scene, cumulus sky, ridgelines, field ground, lights following the clock, glow halos, trains, petals, stable shadows (sun lights smoothly; two shadow-only lights hold maps for neighbouring clock steps, cross-faded; re-centred by whole texels; held and faded over the after-sunset light swing, SHADOW_DUSK_HOLD), day-shadows fallback switch
     building-layer.ts tree-layer.ts traffic-layer.ts road-layer.ts terrain-mesh.ts sky.ts preview.ts textures.ts
   ui/                DOM: hud.ts, tools.ts (palette), board-input.ts (tools on the map), labels.ts, modal.ts
 tests/game/          Vitest, logic only

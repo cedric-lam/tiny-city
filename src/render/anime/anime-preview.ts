@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { Quality } from "../../game/config";
 import { glowTexture } from "../textures";
-import { DISTRICT, FOG, HALO, LIGHT_KEYS, PREVIEW_SHADOWS, SHADOW_HOUR_STEP, SHADOW_RECENTRE, type LightKey } from "./config";
+import { DISTRICT, FOG, HALO, LIGHT_KEYS, PREVIEW_SHADOWS, SHADOW_DUSK_HOLD, SHADOW_HOUR_STEP, SHADOW_RECENTRE, type LightKey } from "./config";
 import { buildDistrict } from "./district";
 import { trainShape } from "./landmarks";
 import { COL } from "./props";
@@ -429,6 +429,20 @@ export class AnimePreview {
     this.held = [NaN, NaN];
   }
 
+  /**
+   * Clock time the cast shadows are drawn for, and how strongly they show (SHADOW_DUSK_HOLD): the real time,
+   * except during the after-sunset swing, where the shadows hold the sunset (first half) or night (second half)
+   * direction and fade out and back in, so they never sweep.
+   */
+  private shadowClock(hour: number): [number, number] {
+    const { from, to, fade } = SHADOW_DUSK_HOLD;
+    const h = ((hour % 24) + 24) % 24, day = hour - h;
+    if (h <= from || h >= to) return [hour, 1];
+    const s = (x: number) => x * x * (3 - 2 * x);
+    if (h < (from + to) / 2) return [day + from, 1 - s(Math.min(1, (h - from) / fade))];
+    return [day + to, s(Math.max(0, 1 - (to - h) / fade))];
+  }
+
   /** Sun direction (towards the sun) at a clock time. */
   private sunDirAt(hour: number, out: THREE.Vector3): THREE.Vector3 {
     const L = lightAt(hour, this.lightScratch);
@@ -500,7 +514,8 @@ export class AnimePreview {
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     // Shadows: two maps for neighbouring sun steps, cross-faded (see updateShadowMaps). By day they can be switched
     // off (Cedric's fallback); they fade in with the dusk glow either way, so dusk is unchanged.
-    const amount = this.dayShadows ? 1 : L.glow;
+    const [shadowHour, shadowFade] = this.shadowClock(hour);
+    const amount = (this.dayShadows ? 1 : L.glow) * shadowFade;
     toonUniforms.uShadowAmount.value = amount;
     // Zoomed far out (Balanced) or with day shadows off, nothing casts: the maps are simply not redrawn.
     const castersOn = camera.position.distanceTo(target) < this.shadowFar && amount > 0.001;
@@ -510,7 +525,7 @@ export class AnimePreview {
       this.held = [NaN, NaN];
     }
     if (!castersOn) toonUniforms.uShadowAmount.value = 0;
-    toonUniforms.uShadowBlend.value = this.updateShadowMaps(hour, target, castersOn);
+    toonUniforms.uShadowBlend.value = this.updateShadowMaps(shadowHour, target, castersOn);
     // The sun lights the town from its smooth direction.
     this.sun.position.copy(target).addScaledVector(dir, 120);
     this.sun.target.position.copy(target);

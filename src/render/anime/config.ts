@@ -73,6 +73,13 @@ export const PREVIEW_CAMERA = { target: [26.5, 0, 14] as [number, number, number
  *  and cross-faded in between, so edges slide instead of jumping. Each shadow map is redrawn once per step. */
 export const SHADOW_HOUR_STEP = 0.0125;
 
+/** Round 5: after sunset the light swings about 90 degrees across the sky (sunset 18.2 h to the night light at
+ *  19.6 h), so long shadows swept across the town several texels per step and the cross-fade showed them in two
+ *  places at once: the dusk flicker. Over that swing the cast shadows stay where they were at sunset and fade out
+ *  (from `from` over `fade` hours), then fade back in already pointing the night way (ending at `to`).
+ *  The light itself (colours, wall shading, sky, windows) is not changed. */
+export const SHADOW_DUSK_HOLD = { from: 18.2, to: 19.6, fade: 0.25 };
+
 /** The shadow area is re-centred on the camera target once the target is this far from its centre. */
 export const SHADOW_RECENTRE = 4;
 
