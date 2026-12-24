@@ -1,0 +1,15 @@
+{
+  "format": "tiny-city-pack",
+  "version": 1,
+  "id": "seaside",
+  "name": "Seaside summer",
+  "author": "Example",
+  "items": [
+    { "id": "parasol", "kind": "furniture", "name": "Beach parasol", "price": 600, "deco": 4 },
+    { "id": "jinbei", "kind": "clothing", "name": "Jinbei summer set", "price": 800 },
+    { "id": "kakigori", "kind": "food", "name": "Shaved ice", "price": 150 },
+    { "id": "octopus", "kind": "fish", "name": "Little octopus", "price": 650, "seasons": ["summer"], "museum": true },
+    { "id": "seaglass", "kind": "art", "name": "Sea glass", "price": 400, "museum": true }
+  ],
+  "dialogue": ["The sea breeze is lovely today.", "Have you tried the shaved ice by the harbour?"]
+}

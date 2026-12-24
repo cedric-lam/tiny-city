@@ -388,7 +388,7 @@ export class Life {
     this.loan = num(d.loan, 0, 0, LOAN_MAX * 2);
     this.instalment = this.loan ? num(d.instalment, Math.ceil(this.loan / LOAN_DAYS), 1, LOAN_MAX) : 0;
     this.lastDay = num(d.lastDay, -1, -1, 1e7);
-    const okId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_.:-]{1,48}$/.test(v);
+    const okId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_.:-]{1,72}$/.test(v);
     if (d.inventory && typeof d.inventory === "object") {
       for (const [k, v] of Object.entries(d.inventory as Record<string, unknown>)) if (okId(k) && typeof v === "number" && v > 0) this.inventory[k] = Math.min(999, Math.floor(v));
     }

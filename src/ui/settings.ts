@@ -3,9 +3,33 @@
 import { EVENTS, NIGHT_MARKET, SEASONS, WEATHERS, eventsOn, monthDay, type EventId, type Season, type Weather } from "../game/calendar";
 import type { Game } from "../game/game";
 import { el } from "./hud";
-import { getLang, onLangChange, t, type StringKey } from "./i18n";
+import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i18n";
+import { confirmBox } from "./modal";
+import { parsePack, type ContentPack } from "../game/content-pack";
 
 const KEY = "tiny-city.settings";
+const PACKS_KEY = "tiny-city.packs";
+
+/** Packs kept in this browser (raw JSON, re-checked on every start). */
+function storedPacks(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PACKS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Validate the stored packs and give their items to the game. */
+export function applyPacks(game: Game): ContentPack[] {
+  const packs: ContentPack[] = [];
+  for (const raw of storedPacks()) {
+    const r = parsePack(raw);
+    if (r.ok && !packs.some((p) => p.id === r.pack.id)) packs.push(r.pack);
+  }
+  game.life.extraItems = packs.flatMap((p) => p.items);
+  return packs;
+}
 
 export interface Settings {
   textScale: number;
@@ -44,7 +68,14 @@ export class SettingsSheet {
   private open = false;
   private timer = 0;
 
+  private packs: ContentPack[] = [];
+  private packErrors: string[] = [];
+  /** Set by main: camera view for exports, and what to do after an import. */
+  getView: () => unknown = () => undefined;
+  onImported: (view: unknown) => void = () => {};
+
   constructor(private game: Game, private settings: Settings, private apply: (s: Settings) => void) {
+    this.packs = applyPacks(game);
     this.root = el("div", { id: "settings", class: "sheet", role: "dialog" });
     this.root.style.display = "none";
     const head = el("div", { class: "sheet-head" });
@@ -173,5 +204,91 @@ export class SettingsSheet {
     });
     world.append(el("div", { class: "note" }, t("world.animeOnly")));
     b.append(world);
+
+    const file = el("section");
+    file.append(el("h2", {}, t("file.title")));
+    const exp = el("button", { id: "file-export" }, t("file.export"));
+    exp.addEventListener("click", () => {
+      const blob = new Blob([this.game.exportText(this.getView())], { type: "application/json" });
+      const a = el("a", { href: URL.createObjectURL(blob), download: `tiny-city-day${this.game.clock.day + 1}.tinycity.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+    const imp = el("input", { type: "file", accept: ".json,application/json", id: "file-import" });
+    imp.style.display = "none";
+    imp.addEventListener("change", async () => {
+      const f = imp.files?.[0];
+      imp.value = "";
+      if (!f || f.size > 5_000_000) return;
+      const text = await f.text();
+      if (!(await confirmBox(t("file.confirm"), t("file.replace")))) return;
+      const r = this.game.importText(text);
+      if (r.ok) this.onImported(r.view);
+      this.render();
+      const note = this.root.querySelector("#file-status");
+      if (note) note.textContent = translateMessage(r.message);
+    });
+    const impBtn = el("button", {}, t("file.import"));
+    impBtn.addEventListener("click", () => imp.click());
+    const fr = el("div", { class: "row wrap" });
+    fr.append(exp, impBtn, imp);
+    file.append(fr, el("div", { class: "note", id: "file-status", role: "status" }), el("div", { class: "note" }, t("file.note")));
+    b.append(file);
+
+    const packs = el("section");
+    packs.append(el("h2", {}, t("pack.title")));
+    const pin = el("input", { type: "file", accept: ".json,application/json", id: "pack-file" });
+    pin.style.display = "none";
+    pin.addEventListener("change", async () => {
+      const f = pin.files?.[0];
+      pin.value = "";
+      if (!f) return;
+      const text = f.size > 300_000 ? "x".repeat(300_000) : await f.text();
+      const r = parsePack(text);
+      this.packErrors = r.ok ? [] : r.errors;
+      if (r.ok) {
+        const kept = storedPacks().filter((raw) => {
+          const p = parsePack(raw);
+          return !(p.ok && p.pack.id === r.pack.id);
+        });
+        kept.push(text);
+        try {
+          localStorage.setItem(PACKS_KEY, JSON.stringify(kept));
+        } catch {
+          this.packErrors = ["storage full"];
+        }
+        this.packs = applyPacks(this.game);
+      }
+      this.render();
+    });
+    const pbtn = el("button", { id: "pack-load" }, t("pack.load"));
+    pbtn.addEventListener("click", () => pin.click());
+    packs.append(pbtn, pin);
+    if (!this.packs.length) packs.append(el("div", { class: "note" }, t("pack.none")));
+    for (const p of this.packs) {
+      const r = el("div", { class: "row wrap" });
+      r.append(el("span", { class: "grow" }, t("pack.loaded", { name: p.name, items: p.items.length, lines: p.dialogue.length })));
+      const rm = el("button", {}, t("pack.remove"));
+      rm.addEventListener("click", () => {
+        const kept = storedPacks().filter((raw) => {
+          const x = parsePack(raw);
+          return !(x.ok && x.pack.id === p.id);
+        });
+        localStorage.setItem(PACKS_KEY, JSON.stringify(kept));
+        this.packs = applyPacks(this.game);
+        this.render();
+      });
+      r.append(rm);
+      packs.append(r);
+    }
+    if (this.packErrors.length) {
+      packs.append(el("div", { class: "note status", role: "alert" }, t("pack.rejected")));
+      const ul = el("ul", { class: "news", id: "pack-errors" });
+      for (const e of this.packErrors) ul.append(el("li", {}, e));
+      packs.append(ul);
+    }
+    b.append(packs);
   }
 }

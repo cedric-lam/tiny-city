@@ -142,6 +142,11 @@ const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
 });
+settingsSheet.getView = () => view.getView();
+settingsSheet.onImported = (v) => {
+  view.setView(v);
+  saveNow();
+};
 hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
 const lifePanel = new LifePanel(game);
 hud.addSideButton("life.open", () => lifePanel.toggle(), "open-life");

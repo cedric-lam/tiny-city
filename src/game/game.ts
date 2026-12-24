@@ -305,6 +305,17 @@ export class Game {
     return { ok: true, message: "Saved." };
   }
 
+  /** The city as a JSON file to share or keep (same format as the browser save). */
+  exportText(view?: unknown): string {
+    return JSON.stringify(makeSave(this.city, this.clock.hour, this.clock.speedIndex, view, this.clock.day, this.saveExtensions()));
+  }
+
+  /** Load a city file. Checked like a save: nothing changes if it is bad. */
+  importText(json: string): Result & { view?: unknown } {
+    const store: KeyValueStore = { getItem: () => json, setItem: () => {} };
+    return this.loadFrom(store);
+  }
+
   /** Load the saved city. Returns the saved view state too. Nothing changes if the save is bad. */
   loadFrom(store: KeyValueStore): Result & { view?: unknown } {
     let json: string | null;
