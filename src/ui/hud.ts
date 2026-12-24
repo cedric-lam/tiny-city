@@ -1,8 +1,10 @@
 // DOM panels: title and stats, build palette, time, city actions, quality, performance, my house, messages.
-import { MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL } from "../game/catalog";
+// All text comes from i18n (t / translateMessage); a language change relabels everything in place.
+import { MY_HOUSE_MAX_LEVEL } from "../game/catalog";
 import { CLOCK, type Quality } from "../game/config";
 import type { Game } from "../game/game";
 import type { PerfNumbers } from "../render/city-renderer";
+import { LANGS, getLang, onLangChange, t, translateMessage, type Lang, type StringKey } from "./i18n";
 import { PALETTE, PAN_HINT, type Tool, type ToolButton } from "./tools";
 
 export interface HudActions {
@@ -17,13 +19,21 @@ export interface HudActions {
   expandHouse(): void;
   findHouse(): void;
   togglePreview(): void;
-  /** Anime preview only: daytime cast shadows on/off (round-4 fallback to compare). */
+  /** Anime look only: daytime cast shadows on/off (round-4 fallback to compare). */
   toggleDayShadows(): void;
   /** Anime city or the classic look (fallback until Cedric approves the anime city). */
   toggleCityStyle(): void;
+  setLang(l: Lang): void;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
+/** My-house level names. */
+const LEVEL_NAMES: Record<Lang, string[]> = {
+  en: ["Cosy cottage", "Family home with garden", "Villa with pool", "Grand manor"],
+  "zh-Hant": ["溫馨小屋", "附花園的家庭住宅", "連泳池的別墅", "豪華大宅"],
+  ja: ["こぢんまりした家", "庭付きの家", "プール付きの邸宅", "大きなお屋敷"],
+};
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   if (text) e.textContent = text;
@@ -42,8 +52,10 @@ export class Hud {
   private previewButton: HTMLButtonElement;
   private dayShadowsButton: HTMLButtonElement;
   private styleButton: HTMLButtonElement;
+  private extraRow: HTMLElement;
   private previewShown = false;
   private animeStyle = true;
+  private dayShadowsOn = true;
   private palette: HTMLElement;
   private perf: HTMLElement;
   private message: HTMLElement;
@@ -52,8 +64,23 @@ export class Hud {
   private expandButton: HTMLButtonElement;
   private rotInfo: HTMLElement;
   private lastMessage = "";
-  private hint = PAN_HINT;
+  private hint: StringKey = PAN_HINT;
   private draggingSlider = false;
+  /** Re-apply every static label (language change). */
+  private relabels: (() => void)[] = [];
+  readonly side: HTMLElement;
+
+  /** Element whose text (and optional title) follow the language. */
+  private label<K extends keyof HTMLElementTagNameMap>(tag: K, key: StringKey | null, attrs: Record<string, string> = {}, titleKey?: StringKey): HTMLElementTagNameMap[K] {
+    const e = el(tag, attrs);
+    const apply = () => {
+      if (key) e.textContent = t(key);
+      if (titleKey) e.title = t(titleKey);
+    };
+    apply();
+    this.relabels.push(apply);
+    return e;
+  }
 
   constructor(root: HTMLElement, private actions: HudActions) {
     const title = el("div", { id: "title", class: "panel" });
@@ -65,7 +92,7 @@ export class Hud {
     const palette = el("div", { id: "palette", class: "panel" });
     this.palette = palette;
     for (const group of PALETTE) {
-      palette.append(el("h2", {}, group.title));
+      palette.append(this.label("h2", group.title));
       const grid = el("div", { class: "grid" });
       for (const b of group.buttons) grid.append(this.toolButton(b));
       palette.append(grid);
@@ -75,13 +102,15 @@ export class Hud {
     root.append(palette);
 
     const side = el("div", { id: "side", class: "panel" });
-    side.append(el("h2", {}, "Time"));
+    this.side = side;
+    side.append(this.label("h2", "hud.time"));
     const clockRow = el("div");
     this.clock = el("span", { id: "clock" }, "21:30");
     this.phase = el("span", { id: "clock-phase" });
     clockRow.append(this.clock, this.phase);
     side.append(clockRow);
-    this.slider = el("input", { type: "range", min: "0", max: "24", step: "0.25", "aria-label": "Time of day" });
+    this.slider = el("input", { type: "range", min: "0", max: "24", step: "0.25" });
+    this.relabels.push(() => this.slider.setAttribute("aria-label", t("hud.timeOfDay")));
     this.slider.addEventListener("input", () => actions.setHour(Number(this.slider.value)));
     this.slider.addEventListener("pointerdown", () => (this.draggingSlider = true));
     this.slider.addEventListener("pointerup", () => (this.draggingSlider = false));
@@ -89,7 +118,8 @@ export class Hud {
     const speeds = el("div", { class: "row" });
     const speedLabels = ["⏸", "1×", "4×", "20×"];
     CLOCK.speeds.forEach((_, i) => {
-      const b = el("button", { title: i === 0 ? "Stop the clock" : `Time runs ${speedLabels[i]}` }, speedLabels[i]);
+      const b = el("button", {}, speedLabels[i]);
+      this.relabels.push(() => (b.title = i === 0 ? t("hud.stop") : t("hud.runs", { speed: speedLabels[i] })));
       b.addEventListener("click", () => actions.setClockSpeed(i));
       this.speedButtons.push(b);
       speeds.append(b);
@@ -97,80 +127,116 @@ export class Hud {
     side.append(speeds);
     const nightDay = el("div", { class: "row" });
     nightDay.style.marginTop = "4px";
-    for (const [label, hour] of [["🌙 Night", 22], ["🌅 Dawn", 6.2], ["☀️ Day", 13], ["🌆 Dusk", 18.2]] as const) {
-      const b = el("button", {}, label);
+    for (const [key, hour] of [["hud.night", 22], ["hud.dawn", 6.2], ["hud.day", 13], ["hud.dusk", 18.2]] as const) {
+      const b = this.label("button", key);
       b.addEventListener("click", () => actions.setHour(hour));
       nightDay.append(b);
     }
     side.append(nightDay);
 
-    side.append(el("h2", {}, "City"));
-    this.growButton = el("button", { title: "Grow a demo city: roads, blocks and buildings that suit each district" }, "🌱 Auto-grow city");
+    side.append(this.label("h2", "hud.city"));
+    this.growButton = this.label("button", null, {}, "hud.autogrow.title");
     this.growButton.style.width = "100%";
     this.growButton.addEventListener("click", () => actions.toggleAutoGrow());
     side.append(this.growButton);
     const fileRow = el("div", { class: "row" });
     fileRow.style.marginTop = "4px";
-    const save = el("button", { title: "Save now (the city also saves itself after every change)" }, "💾 Save");
+    const save = this.label("button", "hud.save", {}, "hud.save.title");
     save.addEventListener("click", () => actions.save());
-    const load = el("button", { title: "Go back to the last save" }, "📂 Load");
+    const load = this.label("button", "hud.load", {}, "hud.load.title");
     load.addEventListener("click", () => actions.load());
-    const fresh = el("button", { title: "Start again with empty land" }, "🧹 New");
+    const fresh = this.label("button", "hud.new", {}, "hud.new.title");
     fresh.addEventListener("click", () => actions.newCity());
     fileRow.append(save, load, fresh);
     side.append(fileRow);
-    this.previewButton = el("button", { id: "anime-preview", title: "Art-direction test: one prototype district in the anime style. Your city is not changed." }, "🌸 Anime style preview");
+    this.previewButton = this.label("button", null, { id: "anime-preview" }, "hud.preview.title");
     this.previewButton.style.width = "100%";
     this.previewButton.style.marginTop = "4px";
     this.previewButton.addEventListener("click", () => actions.togglePreview());
     side.append(this.previewButton);
-    this.dayShadowsButton = el("button", { id: "anime-day-shadows", title: "Anime look only. Off: no cast shadows by day, just the cel shade on walls facing away from the sun. Dusk is the same either way." }, "");
+    this.dayShadowsButton = this.label("button", null, { id: "anime-day-shadows" }, "hud.shadows.title");
     this.dayShadowsButton.style.width = "100%";
     this.dayShadowsButton.style.marginTop = "4px";
     this.dayShadowsButton.style.display = "none";
-    this.styleButton = el("button", { id: "city-style", title: "Switch the whole city between the new anime look and the classic look. Your city and save are not changed." }, "");
+    this.styleButton = this.label("button", null, { id: "city-style" }, "hud.style.title");
     this.styleButton.style.width = "100%";
     this.styleButton.style.marginTop = "4px";
     this.styleButton.addEventListener("click", () => actions.toggleCityStyle());
     side.append(this.styleButton);
     this.dayShadowsButton.addEventListener("click", () => actions.toggleDayShadows());
     side.append(this.dayShadowsButton);
-    this.setDayShadows(true);
+    /** Buttons for panels added by later systems (report, settings...). */
+    this.extraRow = el("div", { class: "row", id: "extra-row" });
+    this.extraRow.style.marginTop = "4px";
+    side.append(this.extraRow);
 
     this.myHouse = el("div", { id: "myhouse" });
-    this.myHouse.append(el("h2", {}, "My house"));
+    this.myHouse.append(this.label("h2", "hud.myHouse"));
     this.myHouseLevel = el("div", { class: "level" });
     this.myHouse.append(this.myHouseLevel);
     const houseRow = el("div", { class: "row" });
-    this.expandButton = el("button", { title: "Grow your house and garden by one tile in each direction (right and down)" }, "⬆️ Expand");
+    this.expandButton = this.label("button", "hud.expand", {}, "hud.expand.title");
     this.expandButton.addEventListener("click", () => actions.expandHouse());
-    const find = el("button", {}, "📍 Find");
+    const find = this.label("button", "hud.find");
     find.addEventListener("click", () => actions.findHouse());
     houseRow.append(this.expandButton, find);
     this.myHouse.append(houseRow);
     side.append(this.myHouse);
 
-    side.append(el("h2", {}, "Quality"));
+    side.append(this.label("h2", "hud.quality"));
     const q = el("div", { class: "row" });
-    for (const [id, label] of [["low", "Low"], ["balanced", "Balanced"], ["high", "High"]] as [Quality, string][]) {
-      const b = el("button", { title: id === "high" ? "Shadows and sharper picture. Use if Balanced runs smoothly." : id === "low" ? "Fewer walkers and cars, lower resolution" : "Default" }, label);
+    for (const id of ["low", "balanced", "high"] as Quality[]) {
+      const b = this.label("button", `hud.${id}` as StringKey, {}, `hud.${id}.title` as StringKey);
       b.addEventListener("click", () => actions.setQuality(id));
       this.qualityButtons.set(id, b);
       q.append(b);
     }
     side.append(q);
-    side.append(el("h2", {}, "Performance"));
+
+    side.append(this.label("h2", "hud.language"));
+    const langSel = el("select", { id: "lang" });
+    for (const l of LANGS) langSel.append(el("option", { value: l.id }, l.label));
+    langSel.value = getLang();
+    langSel.addEventListener("change", () => actions.setLang(langSel.value as Lang));
+    this.relabels.push(() => (langSel.value = getLang()));
+    side.append(langSel);
+
+    side.append(this.label("h2", "hud.performance"));
     this.perf = el("div", { id: "perf" });
     side.append(this.perf);
     root.append(side);
 
-    this.message = el("div", { id: "message" });
+    this.message = el("div", { id: "message", role: "status", "aria-live": "polite" });
     root.append(this.message);
+    onLangChange(() => this.relabel());
+  }
+
+  /** A button in the side panel for a panel added by a later system. Its text follows the language. */
+  addSideButton(key: StringKey, onClick: () => void, id?: string): HTMLButtonElement {
+    const b = this.label("button", key, id ? { id } : {});
+    b.addEventListener("click", onClick);
+    this.extraRow.append(b);
+    return b;
+  }
+
+  private relabel(): void {
+    for (const f of this.relabels) f();
+    this.setPreview(this.previewShown);
+    this.setCityStyle(this.animeStyle);
+    this.setDayShadows(this.dayShadowsOn);
+    this.lastMessage = "";
   }
 
   private toolButton(b: ToolButton): HTMLButtonElement {
-    const button = el("button", { title: b.hint });
-    button.append(el("span", {}, b.icon), el("span", {}, b.label));
+    const button = el("button");
+    const name = el("span");
+    const apply = () => {
+      button.title = t(b.hint);
+      name.textContent = t(b.label);
+    };
+    apply();
+    this.relabels.push(apply);
+    button.append(el("span", {}, b.icon), name);
     if (b.key) button.append(el("span", { class: "key" }, b.key));
     button.addEventListener("click", () => this.actions.selectTool(this.isActive(b) ? { type: "none" } : b.tool));
     this.toolButtons.set(b.id, button);
@@ -187,7 +253,7 @@ export class Hud {
     this.active = tool.type === "build" ? tool.kind : tool.type;
     for (const [id, b] of this.toolButtons) b.classList.toggle("on", id === this.active);
     const all = PALETTE.flatMap((g) => g.buttons);
-    this.hint = all.find((b) => b.id === this.active)?.hint ?? PAN_HINT;
+    this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : PAN_HINT);
     this.lastMessage = "";
   }
 
@@ -197,7 +263,7 @@ export class Hud {
 
   setPreview(on: boolean): void {
     this.previewButton.classList.toggle("on", on);
-    this.previewButton.textContent = on ? "⬅ Back to my city" : "🌸 Anime style preview";
+    this.previewButton.textContent = on ? t("hud.back") : t("hud.preview");
     this.palette.classList.toggle("disabled", on);
     this.growButton.disabled = on;
     this.previewShown = on;
@@ -207,7 +273,7 @@ export class Hud {
 
   setCityStyle(anime: boolean): void {
     this.animeStyle = anime;
-    this.styleButton.textContent = anime ? "🎨 City look: anime (new)" : "🎨 City look: classic (fallback)";
+    this.styleButton.textContent = anime ? t("hud.style.anime") : t("hud.style.classic");
     this.updateShadowButton();
   }
 
@@ -216,7 +282,8 @@ export class Hud {
   }
 
   setDayShadows(on: boolean): void {
-    this.dayShadowsButton.textContent = on ? "☀ Day shadows: on" : "☀ Day shadows: off (cel only)";
+    this.dayShadowsOn = on;
+    this.dayShadowsButton.textContent = on ? t("hud.shadows.on") : t("hud.shadows.off");
   }
 
   setQuality(q: Quality): void {
@@ -225,40 +292,43 @@ export class Hud {
 
   update(game: Game, perf: PerfNumbers, extra: { trees: number; roadChunks: number }): void {
     const s = game.city.stats();
-    this.stats.textContent = `${s.buildings.toLocaleString()} buildings · ${s.residents.toLocaleString()} residents\n`;
-    this.stats.textContent += `${(s.roads + s.bridges).toLocaleString()} road tiles · ${s.bridges} bridge · ${extra.trees.toLocaleString()} trees`;
+    this.stats.textContent = t("hud.stats", { buildings: s.buildings.toLocaleString(), residents: s.residents.toLocaleString() }) + "\n";
+    this.stats.textContent += t("hud.stats2", { roads: (s.roads + s.bridges).toLocaleString(), bridges: s.bridges, trees: extra.trees.toLocaleString() });
     this.stats.style.whiteSpace = "pre-line";
 
     const clock = game.clock;
     this.clock.textContent = clock.label();
     const h = clock.hour;
-    this.phase.textContent = h >= 21 || h < 5 ? "night" : h < 7 ? "dawn" : h < 17.5 ? "day" : "evening";
+    this.phase.textContent = t(h >= 21 || h < 5 ? "phase.night" : h < 7 ? "phase.dawn" : h < 17.5 ? "phase.day" : "phase.evening");
     if (!this.draggingSlider) this.slider.value = String(Math.round(h * 4) / 4);
     this.speedButtons.forEach((b, i) => b.classList.toggle("on", i === clock.speedIndex));
     this.growButton.classList.toggle("on", game.autoGrowing);
-    this.growButton.textContent = game.autoGrowing ? "⏹ Stop auto-grow" : "🌱 Auto-grow city";
+    this.growButton.textContent = game.autoGrowing ? "⏹ " + t("hud.autogrow").replace(/^\S+\s/, "") : t("hud.autogrow");
 
     const house = game.city.myHouse;
     this.myHouse.style.display = house || game.city.myHouseLevel > 1 ? "block" : "none";
     const lvl = game.city.myHouseLevel;
-    this.myHouseLevel.textContent = `Level ${lvl} of ${MY_HOUSE_MAX_LEVEL}: ${MY_HOUSE_LEVELS[lvl - 1].name}${house ? "" : " (not placed)"}`;
+    this.myHouseLevel.textContent = house ? t("hud.level", { level: `${lvl}/${MY_HOUSE_MAX_LEVEL}`, name: LEVEL_NAMES[getLang()][lvl - 1] }) : t("hud.notPlaced");
     this.expandButton.disabled = lvl >= MY_HOUSE_MAX_LEVEL;
 
-    this.perf.textContent =
-      `${perf.fps.toFixed(0).padStart(3)} fps   cpu ${perf.frameMs.toFixed(1)} ms\n` +
-      `${perf.drawCalls} draw calls\n` +
-      `${(perf.triangles / 1000).toFixed(0)}k triangles\n` +
-      `${perf.cars} cars · ${perf.walkers} walkers shown`;
+    this.perf.textContent = t("hud.perf", {
+      fps: perf.fps.toFixed(0).padStart(3),
+      cpu: perf.frameMs.toFixed(1),
+      calls: perf.drawCalls,
+      tris: (perf.triangles / 1000).toFixed(0),
+      cars: perf.cars,
+      walkers: perf.walkers,
+    });
 
     const m = game.message;
     const key = `${m.ok}|${m.message}|${this.hint}`;
     if (key !== this.lastMessage) {
       this.lastMessage = key;
       this.message.className = m.message ? (m.ok ? "ok" : "bad") : "";
-      this.message.textContent = m.message;
+      this.message.textContent = translateMessage(m.message);
       const hint = document.createElement("span");
       hint.className = "hint";
-      hint.textContent = this.hint;
+      hint.textContent = t(this.hint);
       this.message.append(hint);
     }
   }

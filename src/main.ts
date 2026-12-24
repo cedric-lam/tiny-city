@@ -1,4 +1,5 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
+import { LANGS, setLang, type Lang } from "./ui/i18n";
 import type { Quality } from "./game/config";
 import { Game } from "./game/game";
 import { CityRenderer } from "./render/city-renderer";
@@ -10,6 +11,19 @@ import { confirmBox } from "./ui/modal";
 const QUALITY_KEY = "tiny-city.quality";
 const DAY_SHADOWS_KEY = "tiny-city.anime-day-shadows";
 const STYLE_KEY = "tiny-city.city-style";
+const LANG_KEY = "tiny-city.lang";
+
+function readLang(): Lang {
+  try {
+    const stored = localStorage.getItem(LANG_KEY);
+    if (stored && LANGS.some((l) => l.id === stored)) return stored as Lang;
+  } catch {
+    // Storage blocked: follow the browser.
+  }
+  const nav = (navigator.language || "en").toLowerCase();
+  return nav.startsWith("zh") ? "zh-Hant" : nav.startsWith("ja") ? "ja" : "en";
+}
+setLang(readLang());
 const AUTOSAVE_DELAY = 1.2;
 
 const app = document.getElementById("app")!;
@@ -85,6 +99,14 @@ const hud = new Hud(document.body, {
     game.message = on
       ? { ok: true, message: "Anime style preview: one prototype district. Try Day and Dusk. Your city is not changed." }
       : { ok: true, message: "Back to your city." };
+  },
+  setLang: (l) => {
+    setLang(l);
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      // Not important.
+    }
   },
   toggleCityStyle: () => {
     const next = view.style === "anime" ? "classic" : "anime";

@@ -1,0 +1,286 @@
+// UI text in English, Traditional Chinese and Japanese. New UI must take its text from here (t(key)), never inline.
+// Game messages are written in English by the logic layer (src/game has no UI); translateMessage() maps them to
+// the current language with the MESSAGE_PATTERNS table and falls back to English for anything not listed.
+
+export type Lang = "en" | "zh-Hant" | "ja";
+export const LANGS: { id: Lang; label: string }[] = [
+  { id: "en", label: "English" },
+  { id: "zh-Hant", label: "繁體中文" },
+  { id: "ja", label: "日本語" },
+];
+
+type Entry = Record<Lang, string>;
+
+export const STRINGS = {
+  // HUD sections
+  "hud.time": { en: "Time", "zh-Hant": "時間", ja: "時間" },
+  "hud.city": { en: "City", "zh-Hant": "城市", ja: "街" },
+  "hud.quality": { en: "Quality", "zh-Hant": "畫質", ja: "画質" },
+  "hud.performance": { en: "Performance", "zh-Hant": "效能", ja: "パフォーマンス" },
+  "hud.myHouse": { en: "My house", "zh-Hant": "我的家", ja: "マイホーム" },
+  "hud.settings": { en: "Settings", "zh-Hant": "設定", ja: "設定" },
+  "hud.language": { en: "Language", "zh-Hant": "語言", ja: "言語" },
+  "hud.timeOfDay": { en: "Time of day", "zh-Hant": "一天中的時間", ja: "時刻" },
+  "hud.stop": { en: "Stop the clock", "zh-Hant": "暫停時間", ja: "時間を止める" },
+  "hud.runs": { en: "Time runs {speed}", "zh-Hant": "時間以 {speed} 流逝", ja: "時間の速さ {speed}" },
+  "hud.night": { en: "🌙 Night", "zh-Hant": "🌙 夜晚", ja: "🌙 夜" },
+  "hud.dawn": { en: "🌅 Dawn", "zh-Hant": "🌅 黎明", ja: "🌅 夜明け" },
+  "hud.day": { en: "☀ Day", "zh-Hant": "☀ 白天", ja: "☀ 昼" },
+  "hud.dusk": { en: "🌆 Dusk", "zh-Hant": "🌆 黃昏", ja: "🌆 夕方" },
+  "phase.night": { en: "night", "zh-Hant": "夜晚", ja: "夜" },
+  "phase.dawn": { en: "dawn", "zh-Hant": "黎明", ja: "夜明け" },
+  "phase.day": { en: "day", "zh-Hant": "白天", ja: "昼" },
+  "phase.evening": { en: "evening", "zh-Hant": "傍晚", ja: "夕方" },
+  "hud.autogrow": { en: "🌱 Auto-grow city", "zh-Hant": "🌱 自動建城", ja: "🌱 自動で街づくり" },
+  "hud.autogrow.title": { en: "Grow a demo city: roads, blocks and buildings that suit each district", "zh-Hant": "自動建造示範城市：適合各區的道路、街區和建築", ja: "デモの街を自動で作ります：地区に合った道路・街区・建物" },
+  "hud.save": { en: "💾 Save", "zh-Hant": "💾 儲存", ja: "💾 保存" },
+  "hud.save.title": { en: "Save now (the city also saves itself after every change)", "zh-Hant": "立即儲存（每次改動後亦會自動儲存）", ja: "今すぐ保存（変更のたびに自動保存もされます）" },
+  "hud.load": { en: "📂 Load", "zh-Hant": "📂 載入", ja: "📂 読込" },
+  "hud.load.title": { en: "Go back to the last save", "zh-Hant": "回到上次儲存", ja: "最後の保存に戻る" },
+  "hud.new": { en: "🧹 New", "zh-Hant": "🧹 新城市", ja: "🧹 新規" },
+  "hud.new.title": { en: "Start again with empty land", "zh-Hant": "在空地上重新開始", ja: "更地からやり直す" },
+  "hud.preview": { en: "🌸 Anime style preview", "zh-Hant": "🌸 動畫風格預覽", ja: "🌸 アニメ風プレビュー" },
+  "hud.preview.title": { en: "Art-direction test: one prototype district in the anime style. Your city is not changed.", "zh-Hant": "美術測試：一個動畫風格的原型街區。你的城市不會改變。", ja: "美術テスト：アニメ風の試作地区です。あなたの街は変わりません。" },
+  "hud.back": { en: "⬅ Back to my city", "zh-Hant": "⬅ 返回我的城市", ja: "⬅ 自分の街に戻る" },
+  "hud.style.anime": { en: "🎨 City look: anime (new)", "zh-Hant": "🎨 城市外觀：動畫（新）", ja: "🎨 街の見た目：アニメ（新）" },
+  "hud.style.classic": { en: "🎨 City look: classic (fallback)", "zh-Hant": "🎨 城市外觀：經典（後備）", ja: "🎨 街の見た目：クラシック（予備）" },
+  "hud.style.title": { en: "Switch the whole city between the new anime look and the classic look. Your city and save are not changed.", "zh-Hant": "在新的動畫外觀和經典外觀之間切換。城市和存檔不會改變。", ja: "街全体をアニメ風とクラシックで切り替えます。街と保存データは変わりません。" },
+  "hud.shadows.on": { en: "☀ Day shadows: on", "zh-Hant": "☀ 日間陰影：開", ja: "☀ 昼の影：オン" },
+  "hud.shadows.off": { en: "☀ Day shadows: off (cel only)", "zh-Hant": "☀ 日間陰影：關（只有卡通明暗）", ja: "☀ 昼の影：オフ（セル陰影のみ）" },
+  "hud.shadows.title": { en: "Anime look only. Off: no cast shadows by day, just the cel shade on walls facing away from the sun. Dusk is the same either way.", "zh-Hant": "只適用於動畫外觀。關：日間沒有投影，只保留背光牆面的卡通明暗。黃昏不受影響。", ja: "アニメ風のみ。オフ：昼は落ち影なし、日の当たらない壁のセル陰影だけ。夕方は同じです。" },
+  "hud.expand": { en: "⬆ Expand", "zh-Hant": "⬆ 擴建", ja: "⬆ 増築" },
+  "hud.expand.title": { en: "Grow your house and garden by one tile in each direction (right and down)", "zh-Hant": "房子和花園向右和向下各擴大一格", ja: "家と庭を右と下に1マスずつ広げます" },
+  "hud.find": { en: "📍 Find", "zh-Hant": "📍 尋找", ja: "📍 探す" },
+  "hud.low": { en: "Low", "zh-Hant": "低", ja: "低" },
+  "hud.balanced": { en: "Balanced", "zh-Hant": "平衡", ja: "標準" },
+  "hud.high": { en: "High", "zh-Hant": "高", ja: "高" },
+  "hud.low.title": { en: "Fewer walkers and cars, lower resolution", "zh-Hant": "較少行人和汽車，較低解像度", ja: "歩行者と車を減らし、解像度を下げます" },
+  "hud.balanced.title": { en: "Default", "zh-Hant": "預設", ja: "標準設定" },
+  "hud.high.title": { en: "Shadows and sharper picture. Use if Balanced runs smoothly.", "zh-Hant": "陰影更多、畫面更清晰。平衡模式流暢時才使用。", ja: "影と高精細。標準で滑らかに動くときに。" },
+  "hud.stats": { en: "{buildings} buildings · {residents} residents", "zh-Hant": "{buildings} 座建築 · {residents} 位居民", ja: "建物 {buildings} · 住民 {residents}" },
+  "hud.stats2": { en: "{roads} road tiles · {bridges} bridge · {trees} trees", "zh-Hant": "{roads} 格道路 · {bridges} 格橋 · {trees} 棵樹", ja: "道路 {roads} · 橋 {bridges} · 木 {trees}" },
+  "hud.perf": { en: "{fps} fps  cpu {cpu} ms\n{calls} draw calls\n{tris}k triangles\n{cars} cars · {walkers} walkers shown", "zh-Hant": "{fps} fps  CPU {cpu} 毫秒\n{calls} 次繪製\n{tris}k 三角形\n顯示 {cars} 輛車 · {walkers} 位行人", ja: "{fps} fps  CPU {cpu} ms\n描画 {calls} 回\n三角形 {tris}k\n車 {cars} · 歩行者 {walkers}" },
+  "hud.level": { en: "Level {level}: {name}", "zh-Hant": "第 {level} 級：{name}", ja: "レベル {level}：{name}" },
+  "hud.notPlaced": { en: "Not placed yet. Pick ⭐ My house and click on empty land.", "zh-Hant": "尚未放置。選擇 ⭐ 我的家，再點擊空地。", ja: "まだ置いていません。⭐ マイホームを選んで空き地をクリック。" },
+  "hud.rot": { en: "Facing: {dir} (R turns)", "zh-Hant": "朝向：{dir}（按 R 旋轉）", ja: "向き：{dir}（R で回転）" },
+
+  // Palette
+  "pal.roads": { en: "Roads", "zh-Hant": "道路", ja: "道路" },
+  "pal.homes": { en: "Homes", "zh-Hant": "住宅", ja: "住まい" },
+  "pal.work": { en: "Work", "zh-Hant": "工作", ja: "仕事" },
+  "pal.shops": { en: "Shops", "zh-Hant": "商店", ja: "お店" },
+  "pal.civic": { en: "Civic", "zh-Hant": "公共", ja: "公共" },
+  "pal.services": { en: "Services", "zh-Hant": "公共服務", ja: "公共サービス" },
+  "pal.nature": { en: "Nature and clearing", "zh-Hant": "自然與清理", ja: "自然と整地" },
+  "pal.edit": { en: "Edit", "zh-Hant": "編輯", ja: "編集" },
+  "tool.road": { en: "Road", "zh-Hant": "道路", ja: "道路" },
+  "tool.bridge": { en: "Bridge", "zh-Hant": "橋", ja: "橋" },
+  "tool.tree": { en: "Tree", "zh-Hant": "樹", ja: "木" },
+  "tool.remove": { en: "Remove", "zh-Hant": "移除", ja: "撤去" },
+  "tool.bulldoze": { en: "Bulldoze", "zh-Hant": "推平", ja: "整地" },
+  "tool.move": { en: "Move", "zh-Hant": "搬移", ja: "移動" },
+  "tool.copy": { en: "Copy", "zh-Hant": "複製", ja: "コピー" },
+  "hint.build": { en: "Click to place. R turns it. It faces the nearest road by itself.", "zh-Hant": "點擊放置。按 R 旋轉。會自動面向最近的道路。", ja: "クリックで配置。R で回転。近くの道路に自動で向きます。" },
+  "hint.road": { en: "Click a start tile, then an end tile. Right-click or Esc cancels.", "zh-Hant": "先點起點，再點終點。右鍵或 Esc 取消。", ja: "始点をクリック、次に終点。右クリックか Esc で取消。" },
+  "hint.bridge": { en: "Click on one bank, then the other. Bridges run straight.", "zh-Hant": "先點一邊河岸，再點另一邊。橋只能直線。", ja: "片岸をクリックしてから対岸へ。橋はまっすぐです。" },
+  "hint.tree": { en: "Click to plant a tree on empty land.", "zh-Hant": "點擊空地種樹。", ja: "空き地をクリックして木を植えます。" },
+  "hint.remove": { en: "Click a building, road or tree to remove it.", "zh-Hant": "點擊建築、道路或樹木將其移除。", ja: "建物・道路・木をクリックして撤去。" },
+  "hint.bulldoze": { en: "Click one corner, then the other, to clear an area. Your own house is never bulldozed.", "zh-Hant": "點一角再點對角，清理一個範圍。你的家不會被推平。", ja: "角をクリックし、対角をクリックして整地。自宅は消えません。" },
+  "hint.move": { en: "Click a building to pick it up, then click where it should go. Esc puts it back.", "zh-Hant": "點擊建築拿起，再點新位置。Esc 放回原處。", ja: "建物をクリックして持ち上げ、置き場所をクリック。Esc で戻します。" },
+  "hint.copy": { en: "Click a building to copy it, then click to place copies. Esc stops.", "zh-Hant": "點擊建築複製，再點擊放置副本。Esc 停止。", ja: "建物をクリックしてコピーし、クリックで配置。Esc で終了。" },
+  "hint.pan": { en: "Drag to move the map, right-drag or Q/E to turn, wheel or pinch to zoom. WASD also moves.", "zh-Hant": "拖曳移動地圖，右鍵拖曳或 Q/E 旋轉，滾輪或雙指縮放。WASD 亦可移動。", ja: "ドラッグで移動、右ドラッグか Q/E で回転、ホイールかピンチでズーム。WASD でも移動。" },
+  "rot.auto": { en: "Facing {dir} (towards the road). Press R to turn.", "zh-Hant": "朝向{dir}（面向道路）。按 R 旋轉。", ja: "向き：{dir}（道路側）。R で回転。" },
+  "rot.manual": { en: "Facing {dir} (set with R). Press R to turn.", "zh-Hant": "朝向{dir}（用 R 設定）。按 R 旋轉。", ja: "向き：{dir}（R で指定）。R で回転。" },
+  "dir.0": { en: "south", "zh-Hant": "南", ja: "南" },
+  "dir.1": { en: "east", "zh-Hant": "東", ja: "東" },
+  "dir.2": { en: "north", "zh-Hant": "北", ja: "北" },
+  "dir.3": { en: "west", "zh-Hant": "西", ja: "西" },
+  "undo": { en: "↶ Undo", "zh-Hant": "↶ 復原", ja: "↶ 元に戻す" },
+  "redo": { en: "↷ Redo", "zh-Hant": "↷ 重做", ja: "↷ やり直す" },
+  "undo.title": { en: "Undo the last change (Ctrl+Z)", "zh-Hant": "復原上一步（Ctrl+Z）", ja: "直前の変更を元に戻す（Ctrl+Z）" },
+  "redo.title": { en: "Redo (Ctrl+Y)", "zh-Hant": "重做（Ctrl+Y）", ja: "やり直す（Ctrl+Y）" },
+  "cost": { en: "Cost {cost}", "zh-Hant": "費用 {cost}", ja: "費用 {cost}" },
+
+  // Building names
+  "kind.house": { en: "House", "zh-Hant": "住宅", ja: "一戸建て" },
+  "kind.apartment": { en: "Apartments", "zh-Hant": "公寓", ja: "アパート" },
+  "kind.myhouse": { en: "My house", "zh-Hant": "我的家", ja: "マイホーム" },
+  "kind.office": { en: "Office tower", "zh-Hant": "辦公大樓", ja: "オフィスビル" },
+  "kind.shop_clothing": { en: "Clothing", "zh-Hant": "服裝店", ja: "洋服店" },
+  "kind.shop_furniture": { en: "Furniture", "zh-Hant": "傢俬店", ja: "家具店" },
+  "kind.shop_appliance": { en: "Appliances", "zh-Hant": "電器店", ja: "家電店" },
+  "kind.cafe": { en: "Cafe", "zh-Hant": "咖啡店", ja: "喫茶店" },
+  "kind.bakery": { en: "Bakery", "zh-Hant": "麵包店", ja: "パン屋" },
+  "kind.grocery": { en: "Grocery", "zh-Hant": "超市", ja: "スーパー" },
+  "kind.bookshop": { en: "Bookshop", "zh-Hant": "書店", ja: "書店" },
+  "kind.bank": { en: "Bank", "zh-Hant": "銀行", ja: "銀行" },
+  "kind.museum": { en: "Museum", "zh-Hant": "博物館", ja: "博物館" },
+  "kind.park": { en: "Park", "zh-Hant": "公園", ja: "公園" },
+  "kind.school": { en: "School", "zh-Hant": "學校", ja: "学校" },
+  "kind.clinic": { en: "Clinic", "zh-Hant": "診所", ja: "診療所" },
+  "kind.fire": { en: "Fire station", "zh-Hant": "消防局", ja: "消防署" },
+  "kind.police": { en: "Police box", "zh-Hant": "警崗", ja: "交番" },
+  "kind.library": { en: "Library", "zh-Hant": "圖書館", ja: "図書館" },
+  "kind.power": { en: "Solar farm", "zh-Hant": "太陽能發電場", ja: "太陽光発電所" },
+  "kind.water": { en: "Water works", "zh-Hant": "水務設施", ja: "浄水場" },
+  "kind.recycling": { en: "Recycling centre", "zh-Hant": "回收中心", ja: "リサイクルセンター" },
+  "kind.station": { en: "Train station", "zh-Hant": "火車站", ja: "駅" },
+  "kind.busstop": { en: "Bus stop", "zh-Hant": "巴士站", ja: "バス停" },
+  "kind.plaza": { en: "Plaza", "zh-Hant": "廣場", ja: "広場" },
+
+  // Dashboard
+  "dash.title": { en: "📊 City report", "zh-Hant": "📊 城市報告", ja: "📊 街のレポート" },
+  "dash.open": { en: "📊 Report", "zh-Hant": "📊 報告", ja: "📊 レポート" },
+  "dash.close": { en: "Close", "zh-Hant": "關閉", ja: "閉じる" },
+  "dash.money": { en: "Money", "zh-Hant": "資金", ja: "資金" },
+  "dash.income": { en: "Income per day", "zh-Hant": "每日收入", ja: "1日の収入" },
+  "dash.upkeep": { en: "Upkeep per day", "zh-Hant": "每日維護費", ja: "1日の維持費" },
+  "dash.population": { en: "Population", "zh-Hant": "人口", ja: "人口" },
+  "dash.jobs": { en: "Jobs", "zh-Hant": "職位", ja: "仕事" },
+  "dash.happiness": { en: "Happiness", "zh-Hant": "幸福度", ja: "幸福度" },
+  "dash.landValue": { en: "Land value", "zh-Hant": "地價", ja: "地価" },
+  "dash.pollution": { en: "Pollution", "zh-Hant": "污染", ja: "汚染" },
+  "dash.noise": { en: "Noise", "zh-Hant": "噪音", ja: "騒音" },
+  "dash.demand": { en: "Demand: homes {r} · shops {c} · offices {o}", "zh-Hant": "需求：住宅 {r} · 商店 {c} · 辦公 {o}", ja: "需要：住宅 {r} · 商業 {c} · オフィス {o}" },
+  "dash.coverage": { en: "Service coverage", "zh-Hant": "服務覆蓋", ja: "サービスの範囲" },
+  "dash.tax": { en: "Tax rate", "zh-Hant": "稅率", ja: "税率" },
+  "dash.funding": { en: "Service funding", "zh-Hant": "服務資助", ja: "サービス予算" },
+  "dash.policies": { en: "Policies", "zh-Hant": "政策", ja: "政策" },
+  "dash.milestones": { en: "Milestones", "zh-Hant": "里程碑", ja: "マイルストーン" },
+  "dash.news": { en: "City news", "zh-Hant": "城市新聞", ja: "街のニュース" },
+  "dash.history": { en: "Last 30 days", "zh-Hant": "最近 30 日", ja: "最近30日" },
+  "dash.districts": { en: "Districts", "zh-Hant": "分區", ja: "地区" },
+  "dash.grant": { en: "A community grant topped up the budget. Building never stops.", "zh-Hant": "社區撥款補充了預算，建設不會停止。", ja: "地域の助成金で予算を補いました。建設は止まりません。" },
+  "svc.power": { en: "Power", "zh-Hant": "電力", ja: "電気" },
+  "svc.water": { en: "Water", "zh-Hant": "供水", ja: "水道" },
+  "svc.waste": { en: "Waste", "zh-Hant": "垃圾處理", ja: "ごみ処理" },
+  "svc.internet": { en: "Internet", "zh-Hant": "互聯網", ja: "インターネット" },
+  "svc.fire": { en: "Fire", "zh-Hant": "消防", ja: "消防" },
+  "svc.health": { en: "Clinic", "zh-Hant": "醫療", ja: "医療" },
+  "svc.education": { en: "School", "zh-Hant": "教育", ja: "教育" },
+  "svc.library": { en: "Library", "zh-Hant": "圖書館", ja: "図書館" },
+  "svc.safety": { en: "Safety", "zh-Hant": "治安", ja: "安全" },
+  "svc.transport": { en: "Transport", "zh-Hant": "交通", ja: "交通" },
+  "svc.parks": { en: "Parks", "zh-Hant": "公園", ja: "公園" },
+  "pol.greenRoofs": { en: "Green roofs (less pollution, +upkeep)", "zh-Hant": "綠化屋頂（減少污染，增加維護費）", ja: "屋上緑化（汚染減少、維持費増）" },
+  "pol.quietNights": { en: "Quiet nights (less noise, fewer night cars)", "zh-Hant": "寧靜夜晚（減少噪音和夜間車輛）", ja: "静かな夜（騒音と夜の車を減らす）" },
+  "pol.shopLocal": { en: "Shop local (shops earn more, offices less)", "zh-Hant": "支持本地小店（商店收入增加，辦公減少）", ja: "地元で買い物（お店の収入増、オフィス減）" },
+  "pol.cycling": { en: "Cycling city (more bikes, fewer cars)", "zh-Hant": "單車城市（更多單車，更少汽車）", ja: "自転車の街（自転車増、車減）" },
+
+  // Settings
+  "set.textScale": { en: "Text size", "zh-Hant": "文字大小", ja: "文字の大きさ" },
+  "set.reducedMotion": { en: "Reduce motion", "zh-Hant": "減少動態效果", ja: "動きを減らす" },
+  "set.reduceFlashing": { en: "Reduce flashing", "zh-Hant": "減少閃爍", ja: "点滅を減らす" },
+  "set.colourSafe": { en: "Colour-blind-safe colours", "zh-Hant": "色盲友善顏色", ja: "色覚に配慮した配色" },
+  "set.captions": { en: "Captions for sounds", "zh-Hant": "聲音字幕", ja: "音の字幕" },
+  "set.volume": { en: "Volume", "zh-Hant": "音量", ja: "音量" },
+  "set.music": { en: "Music", "zh-Hant": "音樂", ja: "音楽" },
+  "set.ambience": { en: "Ambience", "zh-Hant": "環境音", ja: "環境音" },
+  "set.effects": { en: "Effects", "zh-Hant": "音效", ja: "効果音" },
+  "set.mute": { en: "Mute all", "zh-Hant": "全部靜音", ja: "すべて消音" },
+  "set.open": { en: "⚙ Settings", "zh-Hant": "⚙ 設定", ja: "⚙ 設定" },
+  "on": { en: "on", "zh-Hant": "開", ja: "オン" },
+  "off": { en: "off", "zh-Hant": "關", ja: "オフ" },
+} satisfies Record<string, Entry>;
+
+export type StringKey = keyof typeof STRINGS;
+
+/** Game messages (English, from src/game) and their translations. `{0}`, `{1}`… are captured parts. */
+export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?: number[] }[] = [
+  { re: /^(.+) built in (.+)\.$/, t: { en: "{0} built in {1}.", "zh-Hant": "已在{1}建成{0}。", ja: "{1}に{0}を建てました。" }, kinds: [0], places: [1] },
+  { re: /^(.+) was removed\.$/, t: { en: "{0} was removed.", "zh-Hant": "已移除{0}。", ja: "{0}を撤去しました。" }, kinds: [0] },
+  { re: /^Your house was removed\.$/, t: { en: "Your house was removed.", "zh-Hant": "已移除你的家。", ja: "自宅を撤去しました。" } },
+  { re: /^A road is in the way\. Remove it first or pick another spot\.$/, t: { en: "A road is in the way. Remove it first or pick another spot.", "zh-Hant": "有道路擋住。請先移除或另選位置。", ja: "道路が邪魔です。先に撤去するか別の場所へ。" } },
+  { re: /^Tree planted\.$/, t: { en: "Tree planted.", "zh-Hant": "已種樹。", ja: "木を植えました。" } },
+  { re: /^Tree removed\.$/, t: { en: "Tree removed.", "zh-Hant": "已移除樹木。", ja: "木を撤去しました。" } },
+  { re: /^Nothing to remove here\.$/, t: { en: "Nothing to remove here.", "zh-Hant": "這裏沒有可移除的東西。", ja: "ここには撤去するものがありません。" } },
+  { re: /^Off the map\.$/, t: { en: "Off the map.", "zh-Hant": "超出地圖範圍。", ja: "地図の外です。" } },
+  { re: /^Saved\.$/, t: { en: "Saved.", "zh-Hant": "已儲存。", ja: "保存しました。" } },
+  { re: /^Saved (\d+) buildings to this browser\.$/, t: { en: "Saved {0} buildings to this browser.", "zh-Hant": "已把 {0} 座建築儲存到此瀏覽器。", ja: "建物 {0} 件をこのブラウザに保存しました。" } },
+  { re: /^Loaded your city: (\d+) buildings\.$/, t: { en: "Loaded your city: {0} buildings.", "zh-Hant": "已載入你的城市：{0} 座建築。", ja: "街を読み込みました：建物 {0} 件。" } },
+  { re: /^Auto-grow finished: (\d+) buildings\.$/, t: { en: "Auto-grow finished: {0} buildings.", "zh-Hant": "自動建城完成：{0} 座建築。", ja: "自動街づくり完了：建物 {0} 件。" } },
+  { re: /^Auto-grow is building the city\. Press again to stop\.$/, t: { en: "Auto-grow is building the city. Press again to stop.", "zh-Hant": "正在自動建城。再按一次停止。", ja: "自動で街を作っています。もう一度押すと停止。" } },
+  { re: /^Auto-grow stopped at (\d+) buildings\.$/, t: { en: "Auto-grow stopped at {0} buildings.", "zh-Hant": "自動建城已在 {0} 座建築時停止。", ja: "建物 {0} 件で自動街づくりを停止しました。" } },
+  { re: /^Fresh land\. Build something!$/, t: { en: "Fresh land. Build something!", "zh-Hant": "全新土地，開始建設吧！", ja: "まっさらな土地です。何か建てましょう！" } },
+  { re: /^Back to your city\.$/, t: { en: "Back to your city.", "zh-Hant": "返回你的城市。", ja: "自分の街に戻りました。" } },
+  { re: /^Welcome! Pick a tool on the left, or press Auto-grow to see a whole city\.$/, t: { en: "Welcome! Pick a tool on the left, or press Auto-grow to see a whole city.", "zh-Hant": "歡迎！在左邊選一個工具，或按「自動建城」看看整個城市。", ja: "ようこそ！左の道具を選ぶか、自動街づくりで街全体を見てみましょう。" } },
+  { re: /^No saved city yet\.$/, t: { en: "No saved city yet.", "zh-Hant": "還沒有已儲存的城市。", ja: "保存された街はまだありません。" } },
+  { re: /^Undone: (.+)\.$/, t: { en: "Undone: {0}.", "zh-Hant": "已復原：{0}。", ja: "元に戻しました：{0}。" } },
+  { re: /^Redone: (.+)\.$/, t: { en: "Redone: {0}.", "zh-Hant": "已重做：{0}。", ja: "やり直しました：{0}。" } },
+  { re: /^Nothing to undo\.$/, t: { en: "Nothing to undo.", "zh-Hant": "沒有可復原的步驟。", ja: "元に戻す操作はありません。" } },
+  { re: /^Nothing to redo\.$/, t: { en: "Nothing to redo.", "zh-Hant": "沒有可重做的步驟。", ja: "やり直す操作はありません。" } },
+  { re: /^A building is there\.$/, t: { en: "A building is there.", "zh-Hant": "那裏已有建築。", ja: "そこには建物があります。" } },
+  { re: /^That's a road\.$/, t: { en: "That's a road.", "zh-Hant": "那是道路。", ja: "そこは道路です。" } },
+  { re: /^There's already a tree there\.$/, t: { en: "There's already a tree there.", "zh-Hant": "那裏已經有樹。", ja: "そこにはもう木があります。" } },
+];
+
+const KIND_BY_LABEL: Record<string, StringKey> = {
+  House: "kind.house", Apartments: "kind.apartment", "My house": "kind.myhouse", "Office tower": "kind.office", "Clothing shop": "kind.shop_clothing",
+  "Furniture shop": "kind.shop_furniture", "Appliance shop": "kind.shop_appliance", Cafe: "kind.cafe", Bakery: "kind.bakery", Grocery: "kind.grocery",
+  Bookshop: "kind.bookshop", Bank: "kind.bank", Museum: "kind.museum", Park: "kind.park", School: "kind.school", Clinic: "kind.clinic",
+  "Fire station": "kind.fire", "Police box": "kind.police", Library: "kind.library", "Solar farm": "kind.power", "Water works": "kind.water",
+  "Recycling centre": "kind.recycling", "Train station": "kind.station", "Bus stop": "kind.busstop", Plaza: "kind.plaza", "Your house": "kind.myhouse",
+};
+
+/** District names (src/game/districts.ts). */
+export const DISTRICT_NAMES: Record<string, Entry> = {
+  Downtown: { en: "Downtown", "zh-Hant": "市中心", ja: "都心" },
+  "Old Town": { en: "Old Town", "zh-Hant": "舊城", ja: "旧市街" },
+  Riverside: { en: "Riverside", "zh-Hant": "河畔", ja: "川沿い" },
+  Harbour: { en: "Harbour", "zh-Hant": "海港", ja: "港町" },
+  Greenhill: { en: "Greenhill", "zh-Hant": "綠丘", ja: "緑ヶ丘" },
+  "Market Quarter": { en: "Market Quarter", "zh-Hant": "市集區", ja: "商店街地区" },
+  Parkside: { en: "Parkside", "zh-Hant": "公園畔", ja: "公園前" },
+  "Maple Fields": { en: "Maple Fields", "zh-Hant": "楓田", ja: "楓野" },
+  Bayview: { en: "Bayview", "zh-Hant": "灣景", ja: "湾見" },
+};
+
+export function districtName(name: string): string {
+  return DISTRICT_NAMES[name]?.[lang] ?? name;
+}
+
+let lang: Lang = "en";
+const listeners: (() => void)[] = [];
+
+export function getLang(): Lang {
+  return lang;
+}
+
+export function setLang(l: Lang): void {
+  if (!LANGS.some((x) => x.id === l) || l === lang) return;
+  lang = l;
+  if (typeof document !== "undefined") document.documentElement.lang = l;
+  for (const f of listeners) f();
+}
+
+export function onLangChange(f: () => void): void {
+  listeners.push(f);
+}
+
+function fill(s: string, vars?: Record<string, string | number>): string {
+  if (!vars) return s;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+export function t(key: StringKey, vars?: Record<string, string | number>): string {
+  const e: Entry = STRINGS[key];
+  return fill(e[lang] ?? e.en, vars);
+}
+
+/** A game message in the current language (English when it is not in the table). */
+export function translateMessage(msg: string): string {
+  if (lang === "en" || !msg) return msg;
+  for (const p of MESSAGE_PATTERNS) {
+    const m = p.re.exec(msg);
+    if (!m) continue;
+    const parts = m.slice(1).map((v, i) => (p.kinds?.includes(i) && KIND_BY_LABEL[v] ? t(KIND_BY_LABEL[v]) : p.places?.includes(i) ? districtName(v) : v));
+    return fill(p.t[lang], Object.fromEntries(parts.map((v, i) => [String(i), v])));
+  }
+  return msg;
+}
+
+/** Building name in the current language. */
+export function kindName(kind: string): string {
+  const key = `kind.${kind}` as StringKey;
+  return key in STRINGS ? t(key) : kind;
+}

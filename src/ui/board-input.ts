@@ -1,5 +1,6 @@
 // Pointer and keyboard input on the map: hover preview, click to build, two-click roads, bridges and bulldozing.
 // A drag always moves the camera; only a click (little movement) uses the tool.
+import { t as tr, type StringKey } from "./i18n";
 import { MY_HOUSE_LEVELS, type BuildingKind } from "../game/catalog";
 import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
@@ -7,7 +8,6 @@ import { confirmBox } from "./modal";
 import { PALETTE, type Tool } from "./tools";
 
 const CLICK_SLOP = 6;
-const ROT_NAMES = ["south", "east", "north", "west"];
 
 export class BoardInput {
   tool: Tool = { type: "none" };
@@ -148,7 +148,8 @@ export class BoardInput {
       preview.building(tool.kind, variant, a.x, a.z, a.w, a.d, rot, check.ok);
       reason = check.ok ? "" : check.message;
       bad = !check.ok;
-      this.onRotationText(`Facing ${ROT_NAMES[rot]}${this.manualRot === null ? " (towards the road)" : " (set with R)"}. Press R to turn.`);
+      const dir = tr(`dir.${rot & 3}` as StringKey);
+      this.onRotationText(tr(this.manualRot === null ? "rot.auto" : "rot.manual", { dir }));
     } else if (tool.type === "road" || tool.type === "bridge") {
       const s = this.start ?? t;
       const path = tool.type === "road" ? city.planRoad(s.x, s.z, t.x, t.z) : city.planBridge(s.x, s.z, t.x, t.z);

@@ -1,4 +1,5 @@
 // Floating labels: district names (fade out when zoomed in close) and a tag over your own house.
+import { districtName, onLangChange, t } from "./i18n";
 import { DISTRICTS } from "../game/districts";
 import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
@@ -11,13 +12,15 @@ export class Labels {
     for (const d of DISTRICTS) {
       const e = document.createElement("div");
       e.className = "label";
-      e.textContent = d.name;
+      e.textContent = districtName(d.name);
+      onLangChange(() => (e.textContent = districtName(d.name)));
       root.append(e);
       this.districts.push(e);
     }
     this.home = document.createElement("div");
     this.home.className = "label home";
-    this.home.textContent = "⭐ My house";
+    this.home.textContent = "⭐ " + t("kind.myhouse");
+    onLangChange(() => (this.home.textContent = "⭐ " + t("kind.myhouse")));
     root.append(this.home);
   }
 

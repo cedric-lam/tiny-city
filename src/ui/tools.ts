@@ -1,5 +1,6 @@
-// The build palette: every tool, its button label, icon and keyboard shortcut.
+// The build palette: every tool, its button label, icon and keyboard shortcut. Text comes from i18n keys.
 import type { BuildingKind } from "../game/catalog";
+import type { StringKey } from "./i18n";
 
 export type Tool =
   | { type: "none" }
@@ -8,60 +9,51 @@ export type Tool =
   | { type: "tree" }
   | { type: "remove" }
   | { type: "bulldoze" }
+  | { type: "move" }
+  | { type: "copy" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
   id: string;
-  label: string;
+  label: StringKey;
   icon: string;
   key?: string;
   tool: Tool;
-  hint: string;
+  hint: StringKey;
 }
 
-const build = (kind: BuildingKind, label: string, icon: string, key?: string): ToolButton => ({
+const build = (kind: BuildingKind, icon: string, key?: string): ToolButton => ({
   id: kind,
-  label,
+  label: `kind.${kind}` as StringKey,
   icon,
   key,
   tool: { type: "build", kind },
-  hint: "Click to place. R turns it. It faces the nearest road by itself.",
+  hint: "hint.build",
 });
 
-export const PALETTE: { title: string; buttons: ToolButton[] }[] = [
+export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
   {
-    title: "Roads",
+    title: "pal.roads",
     buttons: [
-      { id: "road", label: "Road", icon: "🛣️", key: "1", tool: { type: "road" }, hint: "Click a start tile, then an end tile. Right-click or Esc cancels." },
-      { id: "bridge", label: "Bridge", icon: "🌉", key: "2", tool: { type: "bridge" }, hint: "Click on one bank, then the other. Bridges run straight." },
+      { id: "road", label: "tool.road", icon: "🛣", key: "1", tool: { type: "road" }, hint: "hint.road" },
+      { id: "bridge", label: "tool.bridge", icon: "🌉", key: "2", tool: { type: "bridge" }, hint: "hint.bridge" },
     ],
   },
+  { title: "pal.homes", buttons: [build("house", "🏠", "3"), build("apartment", "🏢", "4"), build("myhouse", "⭐", "H")] },
+  { title: "pal.work", buttons: [build("office", "🏙", "5")] },
   {
-    title: "Homes",
-    buttons: [build("house", "House", "🏠", "3"), build("apartment", "Apartments", "🏢", "4"), build("myhouse", "My house", "⭐", "H")],
+    title: "pal.shops",
+    buttons: [build("shop_clothing", "👗"), build("shop_furniture", "🛋"), build("shop_appliance", "📺"), build("cafe", "☕"), build("bakery", "🥐"), build("grocery", "🥬"), build("bookshop", "📚")],
   },
-  { title: "Work", buttons: [build("office", "Office tower", "🏙️", "5")] },
+  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6")] },
   {
-    title: "Shops",
+    title: "pal.nature",
     buttons: [
-      build("shop_clothing", "Clothing", "👗"),
-      build("shop_furniture", "Furniture", "🛋️"),
-      build("shop_appliance", "Appliances", "📺"),
-      build("cafe", "Cafe", "☕"),
-      build("bakery", "Bakery", "🥐"),
-      build("grocery", "Grocery", "🥬"),
-      build("bookshop", "Bookshop", "📚"),
-    ],
-  },
-  { title: "Civic", buttons: [build("bank", "Bank", "🏦"), build("museum", "Museum", "🏛️"), build("park", "Park", "⛲", "6")] },
-  {
-    title: "Nature and clearing",
-    buttons: [
-      { id: "tree", label: "Tree", icon: "🌳", key: "7", tool: { type: "tree" }, hint: "Click to plant a tree on empty land." },
-      { id: "remove", label: "Remove", icon: "✖️", key: "X", tool: { type: "remove" }, hint: "Click a building, road or tree to remove it." },
-      { id: "bulldoze", label: "Bulldoze", icon: "🚜", key: "B", tool: { type: "bulldoze" }, hint: "Click one corner, then the other, to clear an area. Your own house is never bulldozed." },
+      { id: "tree", label: "tool.tree", icon: "🌳", key: "7", tool: { type: "tree" }, hint: "hint.tree" },
+      { id: "remove", label: "tool.remove", icon: "✖", key: "X", tool: { type: "remove" }, hint: "hint.remove" },
+      { id: "bulldoze", label: "tool.bulldoze", icon: "🚜", key: "B", tool: { type: "bulldoze" }, hint: "hint.bulldoze" },
     ],
   },
 ];
 
-export const PAN_HINT = "Drag to move the map, right-drag or Q/E to turn, wheel or pinch to zoom. WASD also moves.";
+export const PAN_HINT: StringKey = "hint.pan";
