@@ -233,6 +233,63 @@ export const STRINGS = {
   "news.event.autumnMarket": { en: "🍁 The autumn market sells chestnuts and sweet potatoes.", "zh-Hant": "🍁 秋日市集有栗子和番薯。", ja: "🍁 秋のマルシェで栗と焼き芋。" },
   "news.event.christmasMarket": { en: "🎄 The Christmas market opens in the plaza.", "zh-Hant": "🎄 聖誕市集在廣場開幕。", ja: "🎄 広場でクリスマスマーケット開幕。" },
   "news.event.nightMarket": { en: "🌙 Saturday night market: food stalls until late.", "zh-Hant": "🌙 週六夜市：美食攤檔開到深夜。", ja: "🌙 土曜の夜市：遅くまで屋台が並びます。" },
+  "life.open": { en: "🧺 My life", "zh-Hant": "🧺 我的生活", ja: "🧺 くらし" },
+  "life.title": { en: "🧺 My life", "zh-Hant": "🧺 我的生活", ja: "🧺 くらし" },
+  "life.wallet": { en: "Wallet", "zh-Hant": "錢包", ja: "財布" },
+  "life.savings": { en: "Savings", "zh-Hant": "存款", ja: "貯金" },
+  "life.loan": { en: "Loan", "zh-Hant": "貸款", ja: "ローン" },
+  "life.perDay": { en: "{n} a day", "zh-Hant": "每日 {n}", ja: "1日 {n}" },
+  "life.deposit": { en: "Save 1,000", "zh-Hant": "存 1,000", ja: "1,000 貯金" },
+  "life.withdraw": { en: "Take 1,000", "zh-Hant": "提 1,000", ja: "1,000 引き出す" },
+  "life.borrow": { en: "Borrow 10,000", "zh-Hant": "借 10,000", ja: "10,000 借りる" },
+  "life.repay": { en: "Repay", "zh-Hant": "還款", ja: "返済" },
+  "life.bankNote": { en: "Savings earn 0.2 % a day. One loan at a time: 5 % fee, paid over 20 days, no penalty if you miss a day.", "zh-Hant": "存款每日 0.2% 利息。每次只可一筆貸款：手續費 5%，分 20 日還，錯過一日也沒有罰款。", ja: "貯金は1日0.2%の利息。ローンは1件まで：手数料5%、20日で返済、払えない日も罰則なし。" },
+  "life.activities": { en: "Activities", "zh-Hant": "活動", ja: "アクティビティ" },
+  "life.fish": { en: "🎣 Go fishing", "zh-Hant": "🎣 去釣魚", ja: "🎣 釣りに行く" },
+  "life.bugs": { en: "🦋 Catch bugs", "zh-Hant": "🦋 捉昆蟲", ja: "🦋 虫とり" },
+  "life.shop": { en: "Shop: today's stock", "zh-Hant": "商店：今日貨品", ja: "お店：今日の品ぞろえ" },
+  "life.buy": { en: "Buy", "zh-Hant": "購買", ja: "買う" },
+  "life.inventory": { en: "Bag", "zh-Hant": "背包", ja: "持ち物" },
+  "life.empty": { en: "Empty.", "zh-Hant": "空的。", ja: "空っぽです。" },
+  "life.sell": { en: "Sell", "zh-Hant": "賣", ja: "売る" },
+  "life.donate": { en: "Donate", "zh-Hant": "捐贈", ja: "寄贈" },
+  "life.place": { en: "Place at home", "zh-Hant": "放到家中", ja: "家に置く" },
+  "life.wear": { en: "Wear", "zh-Hant": "穿上", ja: "着る" },
+  "life.home": { en: "My home: decoration {n}", "zh-Hant": "我的家：裝飾分 {n}", ja: "マイホーム：インテリア {n} 点" },
+  "life.store": { en: "Store", "zh-Hant": "收起", ja: "しまう" },
+  "life.outfit": { en: "Outfit: {name}", "zh-Hant": "服裝：{name}", ja: "服装：{name}" },
+  "life.everyday": { en: "everyday clothes", "zh-Hant": "日常服", ja: "普段着" },
+  "life.museum": { en: "Museum", "zh-Hant": "博物館", ja: "博物館" },
+  "life.col.fish": { en: "Fish", "zh-Hant": "魚類", ja: "魚" },
+  "life.col.insect": { en: "Insects", "zh-Hant": "昆蟲", ja: "虫" },
+  "life.col.fossil": { en: "Fossils", "zh-Hant": "化石", ja: "化石" },
+  "life.col.art": { en: "Art", "zh-Hant": "藝術品", ja: "美術品" },
+  "life.residents": { en: "Neighbours", "zh-Hant": "鄰居", ja: "ご近所さん" },
+  "life.talk": { en: "Chat", "zh-Hant": "聊天", ja: "話す" },
+  "life.gift": { en: "Give {item}", "zh-Hant": "送{item}", ja: "{item}をあげる" },
+  "life.likes": { en: "likes {kind}", "zh-Hant": "喜歡{kind}", ja: "{kind}が好き" },
+  "life.goals": { en: "Today's goals (+300 each)", "zh-Hant": "今日目標（每項 +300）", ja: "今日の目標（各 +300）" },
+  "life.ok": { en: "Done: {item}", "zh-Hant": "完成：{item}", ja: "完了：{item}" },
+  "life.caught": { en: "Caught: {item}!", "zh-Hant": "捉到：{item}！", ja: "つかまえた：{item}！" },
+  "life.no": { en: "Not possible right now.", "zh-Hant": "現在做不到。", ja: "今はできません。" },
+  "goal.talk2": { en: "Chat with 2 neighbours", "zh-Hant": "和 2 位鄰居聊天", ja: "ご近所さん2人と話す" },
+  "goal.catch1": { en: "Catch a fish or a bug", "zh-Hant": "捉一條魚或一隻昆蟲", ja: "魚か虫をつかまえる" },
+  "goal.donate1": { en: "Donate to the museum", "zh-Hant": "向博物館捐贈", ja: "博物館に寄贈する" },
+  "goal.buy1": { en: "Buy something at the shop", "zh-Hant": "在商店買東西", ja: "お店で買い物" },
+  "goal.save500": { en: "Save 500 at the bank", "zh-Hant": "在銀行存 500", ja: "銀行に500貯金" },
+  "pers.cheerful": { en: "cheerful", "zh-Hant": "開朗", ja: "明るい" },
+  "pers.calm": { en: "calm", "zh-Hant": "沉穩", ja: "おだやか" },
+  "pers.sporty": { en: "sporty", "zh-Hant": "愛運動", ja: "スポーツ好き" },
+  "pers.bookish": { en: "bookish", "zh-Hant": "愛讀書", ja: "本好き" },
+  "pers.artsy": { en: "artsy", "zh-Hant": "有藝術氣質", ja: "芸術家肌" },
+  "pers.foodie": { en: "foodie", "zh-Hant": "愛美食", ja: "食いしん坊" },
+  "ik.furniture": { en: "furniture", "zh-Hant": "傢俬", ja: "家具" },
+  "ik.clothing": { en: "clothes", "zh-Hant": "衣服", ja: "服" },
+  "ik.fish": { en: "fish", "zh-Hant": "魚", ja: "魚" },
+  "ik.insect": { en: "insects", "zh-Hant": "昆蟲", ja: "虫" },
+  "ik.fossil": { en: "fossils", "zh-Hant": "化石", ja: "化石" },
+  "ik.art": { en: "art", "zh-Hant": "藝術品", ja: "美術品" },
+  "ik.food": { en: "snacks", "zh-Hant": "小食", ja: "おやつ" },
   "on": { en: "on", "zh-Hant": "開", ja: "オン" },
   "off": { en: "off", "zh-Hant": "關", ja: "オフ" },
 } satisfies Record<string, Entry>;
@@ -281,6 +338,24 @@ const KIND_BY_LABEL: Record<string, StringKey> = {
   "Fire station": "kind.fire", "Police box": "kind.police", Library: "kind.library", "Solar farm": "kind.power", "Water works": "kind.water",
   "Recycling centre": "kind.recycling", "Train station": "kind.station", "Bus stop": "kind.busstop", Plaza: "kind.plaza", "Your house": "kind.myhouse",
 };
+
+/** Item names (src/game/life.ts); content-pack items show their own name. */
+const ITEM_NAMES: Record<string, [string, string, string]> = {
+  sofa: ["Soft sofa", "軟沙發", "ふかふかソファ"], lamp: ["Paper lamp", "紙燈", "和紙ランプ"], kotatsu: ["Kotatsu table", "暖桌", "こたつ"],
+  bookcase: ["Bookcase", "書櫃", "本棚"], plant: ["Potted plant", "盆栽", "観葉植物"], fridge: ["Fridge", "雪櫃", "冷蔵庫"], tv: ["Television", "電視", "テレビ"],
+  futon: ["Futon", "床鋪", "布団"], yukata: ["Summer yukata", "夏日浴衣", "浴衣"], raincoat: ["Yellow raincoat", "黃色雨衣", "黄色いレインコート"],
+  scarf: ["Wool scarf", "羊毛頸巾", "ウールのマフラー"], cap: ["Baseball cap", "棒球帽", "野球帽"], dango: ["Dango", "糰子", "だんご"],
+  carp: ["Carp", "鯉魚", "コイ"], sweetfish: ["Sweetfish", "香魚", "アユ"], catfish: ["Catfish", "鯰魚", "ナマズ"], salmon: ["Salmon", "三文魚", "サケ"],
+  smelt: ["Pond smelt", "西太公魚", "ワカサギ"], goby: ["Goby", "蝦虎魚", "ハゼ"], butterfly: ["Swallowtail", "鳳蝶", "アゲハチョウ"], cicada: ["Cicada", "蟬", "セミ"],
+  firefly: ["Firefly", "螢火蟲", "ホタル"], dragonfly: ["Red dragonfly", "紅蜻蜓", "赤とんぼ"], beetle: ["Rhino beetle", "獨角仙", "カブトムシ"],
+  ammonite: ["Ammonite", "菊石", "アンモナイト"], trilobite: ["Trilobite", "三葉蟲", "三葉虫"], print: ["Woodblock print", "木版畫", "浮世絵"], teabowl: ["Old tea bowl", "古茶碗", "古い茶碗"],
+};
+
+export function itemName(id: string, fallback: string): string {
+  const e = ITEM_NAMES[id];
+  if (!e) return fallback;
+  return e[lang === "en" ? 0 : lang === "zh-Hant" ? 1 : 2];
+}
 
 /** District names (src/game/districts.ts). */
 export const DISTRICT_NAMES: Record<string, Entry> = {

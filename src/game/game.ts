@@ -7,6 +7,7 @@ import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
 import { BRIDGE } from "./city";
 import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
+import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 
@@ -46,6 +47,7 @@ export class Game {
   readonly traffic: Traffic;
   readonly sim: Simulation;
   readonly calendar: Calendar;
+  readonly life: Life;
   private seenDay = -1;
   private readonly grower: AutoGrow;
   autoGrowing = false;
@@ -61,7 +63,8 @@ export class Game {
     this.grower = new AutoGrow(this.city);
     this.sim = new Simulation(this.city);
     this.calendar = new Calendar(seed);
-    this.systems.push(this.sim, this.calendar);
+    this.life = new Life(this.city);
+    this.systems.push(this.sim, this.calendar, this.life);
   }
 
   update(dt: number): void {
@@ -88,6 +91,7 @@ export class Game {
     }
     this.sim.update(this.lastHours, c.day, c.hour, dt);
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
+    this.life.update(c.day, this.sim.income);
   }
 
   /** Test control: jump to the first day of an event (keeps the hour). */
