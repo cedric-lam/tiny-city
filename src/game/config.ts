@@ -10,6 +10,8 @@ export const WORLD_SEED = 20261220;
 export const CLOCK = {
   /** A new city starts in the afternoon (Cedric, 2026-12-21; the brief said night). */
   startHour: 14,
+  /** A new city starts on 1 April (day 90 of the year): cherry blossom. */
+  startDayOfYear: 90,
   /** Real seconds per in-game hour at speed 1 (24 min per full day). */
   secondsPerHour: 60,
   speeds: [0, 1, 4, 20] as const,
@@ -46,4 +48,5 @@ export const AUTOGROW = {
 };
 
 export const SAVE_KEY = "tiny-city.save";
-export const SAVE_VERSION = 1;
+/** 1: round 1 to 5. 2: phase 2 (day counter, extension blocks for simulation, life, calendar). */
+export const SAVE_VERSION = 2;

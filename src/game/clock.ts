@@ -3,12 +3,30 @@ import { CLOCK } from "./config";
 
 export class Clock {
   hour: number = CLOCK.startHour;
+  /** Days since the city was founded. Day 0 is CLOCK.startDayOfYear (cherry-blossom time). */
+  day = 0;
   /** Index into CLOCK.speeds. 0 means the clock is stopped. */
   speedIndex = 1;
 
-  update(dt: number): void {
+  /** Advance; returns the in-game hours that passed (for the simulation). */
+  update(dt: number): number {
     const speed = CLOCK.speeds[this.speedIndex];
-    this.hour = (this.hour + (dt * speed) / CLOCK.secondsPerHour) % 24;
+    const hours = (dt * speed) / CLOCK.secondsPerHour;
+    const next = this.hour + hours;
+    if (next >= 24) this.day += Math.floor(next / 24);
+    this.hour = next % 24;
+    return hours;
+  }
+
+  /** Day of the year, 0..364 (no leap years in Tiny City). */
+  get dayOfYear(): number {
+    return (((this.day + CLOCK.startDayOfYear) % 365) + 365) % 365;
+  }
+
+  /** Jump to a day of the year (test control): keeps the year, moves forward to the next such day. */
+  setDayOfYear(d: number): void {
+    const target = ((Math.round(d) % 365) + 365) % 365;
+    this.day += (target - this.dayOfYear + 365) % 365;
   }
 
   setHour(hour: number): void {

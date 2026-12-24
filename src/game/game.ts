@@ -7,6 +7,15 @@ import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { makeSave, parseSave, type KeyValueStore } from "./save";
 import { Traffic } from "./traffic";
 
+/** A part of the game with state of its own that goes into the save. */
+export interface GameSystem {
+  readonly id: string;
+  save(): unknown;
+  /** Load a save block. `data` may be missing (older save) or damaged: then use defaults. Never throw. */
+  load(data: unknown): void;
+  reset(): void;
+}
+
 /** Seconds between auto-grow steps, and buildings per step. */
 const GROW_INTERVAL = 0.05;
 const GROW_BUDGET = 14;
@@ -18,6 +27,8 @@ export class Game {
   private readonly grower: AutoGrow;
   autoGrowing = false;
   private growTimer = 0;
+  /** In-game hours that passed in the last update. */
+  lastHours = 0;
   /** Last message for the HUD. */
   message: Result = { ok: true, message: "" };
 
@@ -28,7 +39,7 @@ export class Game {
   }
 
   update(dt: number): void {
-    this.clock.update(dt);
+    this.lastHours = this.clock.update(dt);
     if (this.autoGrowing) {
       this.growTimer += dt;
       while (this.growTimer >= GROW_INTERVAL) {
@@ -101,13 +112,15 @@ export class Game {
     this.grower.reset();
     this.traffic.clear();
     this.clock.setHour(CLOCK.startHour);
+    this.clock.day = 0;
+    for (const s of this.systems) s.reset();
     return this.say(true, "Fresh land. Build something!");
   }
 
   // ---- save and load -------------------------------------------------------
 
   saveTo(store: KeyValueStore, view?: unknown): Result {
-    const data = makeSave(this.city, this.clock.hour, this.clock.speedIndex, view);
+    const data = makeSave(this.city, this.clock.hour, this.clock.speedIndex, view, this.clock.day, this.saveExtensions());
     try {
       store.setItem(SAVE_KEY, JSON.stringify(data));
     } catch {
@@ -134,8 +147,26 @@ export class Game {
     this.grower.reset();
     this.traffic.clear();
     if (Number.isFinite(d.hour)) this.clock.setHour(d.hour);
+    this.clock.day = Math.floor(d.day);
+    this.loadExtensions(d.ext);
     this.setClockSpeed(d.clockSpeed);
     return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.`), view: d.view };
+  }
+
+  // ---- systems with their own save block (phase 2) -------------------------
+
+  /** Systems that keep state in the save (`ext` block, one entry per id). */
+  readonly systems: GameSystem[] = [];
+
+  private saveExtensions(): Record<string, unknown> {
+    const ext: Record<string, unknown> = {};
+    for (const s of this.systems) ext[s.id] = s.save();
+    return ext;
+  }
+
+  private loadExtensions(ext: Record<string, unknown>): void {
+    // Each system validates its own block and falls back to defaults; an old save simply has no block.
+    for (const s of this.systems) s.load(ext[s.id]);
   }
 
   private report(r: Result): Result {

@@ -16,6 +16,10 @@ export interface SaveData {
   rng: number;
   hour: number;
   clockSpeed: number;
+  /** Days since founding (v2). */
+  day: number;
+  /** Per-system blocks (v2): simulation, economy, residents, calendar... Each system checks its own block. */
+  ext: Record<string, unknown>;
   /** Camera and other view state. The logic stores it but never reads it. */
   view?: unknown;
 }
@@ -53,7 +57,7 @@ export function decodeRle(pairs: unknown, length: number, maxValue: number): Uin
   return i === length ? out : null;
 }
 
-export function makeSave(city: City, hour: number, clockSpeed: number, view?: unknown): SaveData {
+export function makeSave(city: City, hour: number, clockSpeed: number, view?: unknown, day = 0, ext: Record<string, unknown> = {}): SaveData {
   const buildings: SaveData["buildings"] = [];
   for (const b of city.buildings.values()) buildings.push([b.kind, b.x, b.z, b.rot, b.variant]);
   return {
@@ -67,6 +71,8 @@ export function makeSave(city: City, hour: number, clockSpeed: number, view?: un
     rng: city.rng.state,
     hour,
     clockSpeed,
+    day,
+    ext,
     view,
   };
 }
@@ -81,8 +87,10 @@ export function parseSave(json: string, city: City): ParsedSave {
   } catch {
     return { ok: false, message: "The save is damaged (not readable)." };
   }
-  if (!data || typeof data !== "object") return { ok: false, message: "The save is damaged." };
-  if (data.v !== SAVE_VERSION) return { ok: false, message: `The save is from another version (${data.v}).` };
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, message: "The save is damaged." };
+  const migrated = migrateSave(data as unknown as Record<string, unknown>);
+  if (!migrated.ok) return migrated;
+  data = migrated.data;
   if (data.seed !== city.seed || data.size !== city.size) return { ok: false, message: "The save belongs to a different map." };
   const n = city.size * city.size;
   const roads = decodeRle(data.roads, n, BRIDGE);
@@ -93,5 +101,23 @@ export function parseSave(json: string, city: City): ParsedSave {
     if (!Array.isArray(b) || b.length !== 5 || !BUILDING_KINDS.includes(b[0] as BuildingKind)) return { ok: false, message: "The save is damaged (a building)." };
     if (!b.slice(1).every((v) => Number.isInteger(v))) return { ok: false, message: "The save is damaged (a building)." };
   }
+  if (!Number.isFinite(data.day) || data.day < 0) return { ok: false, message: "The save is damaged (day)." };
+  if (!data.ext || typeof data.ext !== "object" || Array.isArray(data.ext)) return { ok: false, message: "The save is damaged (extensions)." };
   return { ok: true, data, roads, trees };
+}
+
+/**
+ * Bring an older save up to SAVE_VERSION, one version at a time. Returns a new object; the input is not changed.
+ * A save from a newer game is refused (we cannot know what it contains), never partly loaded.
+ */
+export function migrateSave(raw: Record<string, unknown>): { ok: true; data: SaveData } | { ok: false; message: string } {
+  const v = raw.v;
+  if (!Number.isInteger(v) || (v as number) < 1) return { ok: false, message: "The save is damaged (no version)." };
+  if ((v as number) > SAVE_VERSION) return { ok: false, message: `This save is from a newer Tiny City (version ${v}). Update the game to load it.` };
+  let d: Record<string, unknown> = { ...raw };
+  if (d.v === 1) {
+    // v1 -> v2: day counter and extension blocks did not exist.
+    d = { ...d, v: 2, day: 0, ext: {} };
+  }
+  return { ok: true, data: d as unknown as SaveData };
 }
