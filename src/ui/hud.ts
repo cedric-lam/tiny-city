@@ -33,6 +33,12 @@ const LEVEL_NAMES: Record<Lang, string[]> = {
   ja: ["こぢんまりした家", "庭付きの家", "プール付きの邸宅", "大きなお屋敷"],
 };
 
+/** JS heap in use (Chromium only; elsewhere "n/a"). */
+function memoryText(): string {
+  const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+  return m ? `${Math.round(m.usedJSHeapSize / 1048576)} MB` : "n/a";
+}
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -290,7 +296,10 @@ export class Hud {
     this.dayShadowsButton.textContent = on ? t("hud.shadows.on") : t("hud.shadows.off");
   }
 
+  private preset = "balanced";
+
   setQuality(q: Quality): void {
+    this.preset = q;
     for (const [id, b] of this.qualityButtons) b.classList.toggle("on", id === q);
   }
 
@@ -322,6 +331,12 @@ export class Hud {
       tris: (perf.triangles / 1000).toFixed(0),
       cars: perf.cars,
       walkers: perf.walkers,
+    }) + "\n" + t("hud.prof", {
+      worst: perf.worstMs.toFixed(1),
+      shadow: perf.shadowPasses,
+      sim: game.simMs.toFixed(2),
+      mem: memoryText(),
+      preset: this.preset,
     });
 
     // Locked kinds (milestone unlocks) look disabled; the hint of a building tool shows its price.

@@ -501,7 +501,9 @@ export class AnimeCity {
     this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     const nearDist = NEAR_DISTANCE[this.quality];
-    const fogFar = this.atmosphere.light.fogFar || 360;
+    // Low: shorter draw distance (the haze hides the cut) and no ink outlines on far groups.
+    const fogFar = Math.min(this.atmosphere.light.fogFar || 360, this.quality === "low" ? 190 : Infinity);
+    const farOutlines = this.quality !== "low";
     let nearN = 0, farN = 0, built = 0;
     const canBuild = () => built === 0 || performance.now() < deadline;
     for (const g of this.groups) {
@@ -546,7 +548,7 @@ export class AnimeCity {
       }
       const useFar = gVisible && !useNear && !!g.far;
       this.show(g.far?.body, useFar);
-      this.show(g.far?.outline ?? undefined, useFar);
+      this.show(g.far?.outline ?? undefined, useFar && farOutlines);
       this.show(g.far?.signs ?? undefined, useFar && gDist < 140);
       if (useFar) farN++;
     }

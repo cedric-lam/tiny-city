@@ -52,6 +52,8 @@ export class Game {
   private readonly grower: AutoGrow;
   autoGrowing = false;
   private growTimer = 0;
+  /** Milliseconds the last update took, measured by main.ts (the game itself never reads the clock). */
+  simMs = 0;
   /** In-game hours that passed in the last update. */
   lastHours = 0;
   /** Last message for the HUD. */

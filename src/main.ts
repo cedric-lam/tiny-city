@@ -191,7 +191,9 @@ let viewSaveTimer = 0;
 function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  const simStart = performance.now();
   game.update(dt);
+  game.simMs = game.simMs * 0.9 + (performance.now() - simStart) * 0.1;
   input.update();
   view.render(dt);
   labels.update();
