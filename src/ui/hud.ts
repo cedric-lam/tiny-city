@@ -19,6 +19,8 @@ export interface HudActions {
   togglePreview(): void;
   /** Anime preview only: daytime cast shadows on/off (round-4 fallback to compare). */
   toggleDayShadows(): void;
+  /** Anime city or the classic look (fallback until Cedric approves the anime city). */
+  toggleCityStyle(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
@@ -39,6 +41,9 @@ export class Hud {
   private growButton: HTMLButtonElement;
   private previewButton: HTMLButtonElement;
   private dayShadowsButton: HTMLButtonElement;
+  private styleButton: HTMLButtonElement;
+  private previewShown = false;
+  private animeStyle = true;
   private palette: HTMLElement;
   private perf: HTMLElement;
   private message: HTMLElement;
@@ -119,10 +124,15 @@ export class Hud {
     this.previewButton.style.marginTop = "4px";
     this.previewButton.addEventListener("click", () => actions.togglePreview());
     side.append(this.previewButton);
-    this.dayShadowsButton = el("button", { id: "anime-day-shadows", title: "Preview only. Off: no cast shadows by day, just the cel shade on walls facing away from the sun. Dusk is the same either way." }, "");
+    this.dayShadowsButton = el("button", { id: "anime-day-shadows", title: "Anime look only. Off: no cast shadows by day, just the cel shade on walls facing away from the sun. Dusk is the same either way." }, "");
     this.dayShadowsButton.style.width = "100%";
     this.dayShadowsButton.style.marginTop = "4px";
     this.dayShadowsButton.style.display = "none";
+    this.styleButton = el("button", { id: "city-style", title: "Switch the whole city between the new anime look and the classic look. Your city and save are not changed." }, "");
+    this.styleButton.style.width = "100%";
+    this.styleButton.style.marginTop = "4px";
+    this.styleButton.addEventListener("click", () => actions.toggleCityStyle());
+    side.append(this.styleButton);
     this.dayShadowsButton.addEventListener("click", () => actions.toggleDayShadows());
     side.append(this.dayShadowsButton);
     this.setDayShadows(true);
@@ -190,7 +200,19 @@ export class Hud {
     this.previewButton.textContent = on ? "⬅ Back to my city" : "🌸 Anime style preview";
     this.palette.classList.toggle("disabled", on);
     this.growButton.disabled = on;
-    this.dayShadowsButton.style.display = on ? "" : "none";
+    this.previewShown = on;
+    this.styleButton.disabled = on;
+    this.updateShadowButton();
+  }
+
+  setCityStyle(anime: boolean): void {
+    this.animeStyle = anime;
+    this.styleButton.textContent = anime ? "🎨 City look: anime (new)" : "🎨 City look: classic (fallback)";
+    this.updateShadowButton();
+  }
+
+  private updateShadowButton(): void {
+    this.dayShadowsButton.style.display = this.previewShown || this.animeStyle ? "" : "none";
   }
 
   setDayShadows(on: boolean): void {

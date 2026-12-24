@@ -50,12 +50,18 @@ export const SIGNS = {
   juku: { text: "学習塾", bg: "#fffbe8", fg: "#2a5aa8" },
   fudosan: { text: "不動産", bg: "#ffffff", fg: "#2a7a4a" },
   clinic: { text: "内科", bg: "#ffffff", fg: "#3a9a6a" },
+  // Full city (phase 2): shop and civic kinds the prototype did not have.
+  furniture: { text: "家具", bg: "#8a5a34", fg: "#fff4e0" },
+  appliance: { text: "家電", bg: "#e8402c", fg: "#ffffff" },
+  supermarket: { text: "スーパー", bg: "#ffffff", fg: "#d8402c", border: "#e8a040" },
+  museum: { text: "博物館", bg: "#f4efe4", fg: "#3a3a4a" },
+  school: { text: "学校", bg: "#ffffff", fg: "#2a5a9a" },
 } satisfies Record<string, SignStyle>;
 
 export type SignName = keyof typeof SIGNS;
 
 const FONT = '"Yu Gothic UI", "Yu Gothic", "Meiryo", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
-const ATLAS = 1024;
+const ATLAS = 2048;
 
 class Atlas {
   readonly texture: THREE.CanvasTexture;
@@ -77,6 +83,7 @@ class Atlas {
         y += rowH + 4;
         rowH = 0;
       }
+      if (y + h > ATLAS) console.warn(`[signs] atlas full at ${name}`);
       this.draw(g, st, x, y, w, h);
       this.uv.set(name, [x / ATLAS, 1 - (y + h) / ATLAS, (x + w) / ATLAS, 1 - y / ATLAS]);
       x += w + 4;
@@ -115,6 +122,11 @@ class Atlas {
 }
 
 let atlas: Atlas | null = null;
+
+/** A new material for sign quads (each scene tints its own by time of day). */
+export function signMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ map: getAtlas().texture, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}
 function getAtlas(): Atlas {
   return (atlas ??= new Atlas());
 }
@@ -149,6 +161,19 @@ export class SignList {
     return this;
   }
 
+  /** Scale positions and sizes about the origin (models squeezed to a game footprint). */
+  scale(sx: number, sy: number, sz: number): this {
+    for (const it of this.items) {
+      it.x *= sx;
+      it.y = it.flat ? it.y : it.y * sy;
+      it.z *= sz;
+      const along = it.face % 2 === 0 ? sx : sz;
+      it.w *= along;
+      it.h *= it.flat ? (it.face % 2 === 0 ? sz : sx) : sy;
+    }
+    return this;
+  }
+
   addTo(out: SignList, dx: number, dz: number, quarterTurns: number): void {
     const q = ((quarterTurns % 4) + 4) % 4;
     for (const it of this.items) {
@@ -160,6 +185,11 @@ export class SignList {
   }
 
   toMesh(): THREE.Mesh {
+    return new THREE.Mesh(this.toGeometry(), signMaterial());
+  }
+
+  /** Sign quads with atlas UVs (empty geometry if there are no signs). */
+  toGeometry(): THREE.BufferGeometry {
     const a = getAtlas();
     const pos: number[] = [];
     const uv: number[] = [];
@@ -201,7 +231,6 @@ export class SignList {
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeBoundingSphere();
-    const m = new THREE.MeshBasicMaterial({ map: a.texture, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    return new THREE.Mesh(g, m);
+    return g;
   }
 }

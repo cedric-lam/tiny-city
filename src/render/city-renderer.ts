@@ -4,8 +4,9 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import type { Quality } from "../game/config";
 import type { Game } from "../game/game";
+import { AnimeCity } from "./anime/anime-city";
 import { AnimePreview } from "./anime/anime-preview";
-import { PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
+import { CITY_SHADOWS, PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
@@ -28,7 +29,14 @@ export interface PerfNumbers {
   triangles: number;
   cars: number;
   walkers: number;
+  /** Shadow-map passes drawn this frame (anime city: 0 on most frames, 1 on a sun step, 2 after casters change). */
+  shadowPasses: number;
+  /** Worst CPU frame time in the last half second. */
+  worstMs: number;
 }
+
+/** "anime" = the full city in the anime style (phase 2); "classic" = the original look, kept as a fallback. */
+export type CityStyle = "anime" | "classic";
 
 export class CityRenderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -49,13 +57,17 @@ export class CityRenderer {
   private keys = new Set<string>();
   private frustum = new THREE.Frustum();
   private projScreen = new THREE.Matrix4();
-  readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0 };
+  readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0, shadowPasses: 0, worstMs: 0 };
+  private worstAccum = 0;
   private frames = 0;
   private fpsTime = 0;
   private cpuAccum = 0;
   /** Anime-style prototype district (art-direction gate). Built the first time it is opened. */
   private anime: AnimePreview | null = null;
   private animeDayShadows = true;
+  /** Full city in the anime style. Built the first time the anime style is used. */
+  private animeCity: AnimeCity | null = null;
+  style: CityStyle = "anime";
   previewOn = false;
   private savedView: ViewState | null = null;
 
@@ -125,7 +137,40 @@ export class CityRenderer {
     // Materials must recompile when shadows are switched.
     this.material.needsUpdate = true;
     if (this.previewOn) this.applyPreviewRendering();
+    else if (this.style === "anime") this.applyAnimeCityRendering();
     this.resize();
+  }
+
+  /** Switch the whole city between the anime style and the classic look (fallback). The game is not touched. */
+  setStyle(style: CityStyle): void {
+    if (style === this.style) return;
+    this.style = style;
+    if (this.previewOn) return;
+    if (style === "anime") this.applyAnimeCityRendering();
+    else {
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.scene.add(this.preview.group);
+      this.setQuality(this.quality);
+    }
+  }
+
+  /** The anime city scene, built on first use. */
+  get anime3d(): AnimeCity {
+    return (this.animeCity ??= new AnimeCity(this.game));
+  }
+
+  private applyAnimeCityRendering(): void {
+    const a = this.anime3d;
+    a.setDayShadows(this.animeDayShadows);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = !!CITY_SHADOWS[this.quality];
+    a.setQuality(this.quality);
+    // The placement ghost follows the scene that is drawn.
+    a.scene.add(this.preview.group);
+    a.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (m) m.needsUpdate = true;
+    });
   }
 
   private resize(): void {
@@ -200,6 +245,7 @@ export class CityRenderer {
   setPreviewDayShadows(on: boolean): void {
     this.animeDayShadows = on;
     this.anime?.setDayShadows(on);
+    this.animeCity?.setDayShadows(on);
   }
 
   private applyPreviewRendering(): void {
@@ -228,10 +274,24 @@ export class CityRenderer {
       this.renderer.render(this.anime.scene, this.camera);
       this.perf.cars = 0;
       this.perf.walkers = 0;
+      this.perf.shadowPasses = this.anime.atmosphere.shadowPasses;
       this.trackPerf(performance.now() - t0, dt, true);
       return;
     }
     this.clampTarget();
+
+    if (this.style === "anime") {
+      const a = this.anime3d;
+      a.update(dt, this.camera, this.controls.target, this.renderer);
+      this.renderer.toneMappingExposure = a.exposure;
+      this.renderer.info.reset();
+      this.renderer.render(a.scene, this.camera);
+      this.perf.cars = a.drawnCars;
+      this.perf.walkers = a.drawnWalkers;
+      this.perf.shadowPasses = a.stats.shadowPasses;
+      this.trackPerf(performance.now() - t0, dt, true);
+      return;
+    }
 
     const night = game.clock.night();
     nightUniforms.uNight.value = night;
@@ -269,6 +329,7 @@ export class CityRenderer {
     this.frames++;
     this.fpsTime += dt;
     this.cpuAccum += cpuMs;
+    this.worstAccum = Math.max(this.worstAccum, cpuMs);
     const info = this.renderer.info.render;
     this.perf.drawCalls = info.calls;
     this.perf.triangles = info.triangles;
@@ -279,6 +340,8 @@ export class CityRenderer {
     if (this.fpsTime >= 0.5) {
       this.perf.fps = this.frames / this.fpsTime;
       this.perf.frameMs = this.cpuAccum / this.frames;
+      this.perf.worstMs = this.worstAccum;
+      this.worstAccum = 0;
       this.frames = 0;
       this.fpsTime = 0;
       this.cpuAccum = 0;

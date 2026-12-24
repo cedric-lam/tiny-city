@@ -186,6 +186,26 @@ export class Shape {
     return this;
   }
 
+  /** Scale every vertex about the origin (normals corrected for the non-uniform scale). */
+  scale(sx: number, sy: number, sz: number): this {
+    for (let i = 0; i < this.pos.length; i += 3) {
+      this.pos[i] *= sx;
+      this.pos[i + 1] *= sy;
+      this.pos[i + 2] *= sz;
+      const nx = this.nor[i] / sx, ny = this.nor[i + 1] / sy, nz = this.nor[i + 2] / sz;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      this.nor[i] = nx / len;
+      this.nor[i + 1] = ny / len;
+      this.nor[i + 2] = nz / len;
+    }
+    return this;
+  }
+
+  /** Triangle count. */
+  get triangles(): number {
+    return this.idx.length / 3;
+  }
+
   /**
    * `outline` adds `aOutline`: the normal averaged over every vertex at the same position.
    * The ink-outline shell is pushed out along it, so box corners stay closed.

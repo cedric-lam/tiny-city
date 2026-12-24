@@ -9,6 +9,7 @@ import { confirmBox } from "./ui/modal";
 
 const QUALITY_KEY = "tiny-city.quality";
 const DAY_SHADOWS_KEY = "tiny-city.anime-day-shadows";
+const STYLE_KEY = "tiny-city.city-style";
 const AUTOSAVE_DELAY = 1.2;
 
 const app = document.getElementById("app")!;
@@ -85,6 +86,16 @@ const hud = new Hud(document.body, {
       ? { ok: true, message: "Anime style preview: one prototype district. Try Day and Dusk. Your city is not changed." }
       : { ok: true, message: "Back to your city." };
   },
+  toggleCityStyle: () => {
+    const next = view.style === "anime" ? "classic" : "anime";
+    view.setStyle(next);
+    hud.setCityStyle(next === "anime");
+    try {
+      localStorage.setItem(STYLE_KEY, next);
+    } catch {
+      // Not important.
+    }
+  },
   toggleDayShadows: () => {
     dayShadows = !dayShadows;
     view.setPreviewDayShadows(dayShadows);
@@ -105,6 +116,14 @@ input.onRotationText = (text) => hud.setRotation(text);
 hud.setTool(input.tool);
 view.setPreviewDayShadows(dayShadows);
 hud.setDayShadows(dayShadows);
+let cityStyle: "anime" | "classic" = "anime";
+try {
+  if (localStorage.getItem(STYLE_KEY) === "classic") cityStyle = "classic";
+} catch {
+  // Storage blocked: anime.
+}
+view.setStyle(cityStyle);
+hud.setCityStyle(cityStyle === "anime");
 
 const quality = readQuality();
 game.setQuality(quality);

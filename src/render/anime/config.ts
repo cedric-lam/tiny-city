@@ -95,5 +95,13 @@ export const PREVIEW_SHADOWS: Record<Quality, { mapSize: number; extent: number;
   high: { mapSize: 4096, extent: 40, maxDistance: Infinity },
 };
 
+/** Full anime city (phase 2): the same stable shadows over a wider area, so the default city view (camera about
+ *  85 tiles from its target) still gets them. Texels are 0.039 tiles on Balanced (prototype: 0.025). */
+export const CITY_SHADOWS: Record<Quality, { mapSize: number; extent: number; maxDistance: number } | null> = {
+  low: null,
+  balanced: { mapSize: 2048, extent: 40, maxDistance: 140 },
+  high: { mapSize: 4096, extent: 60, maxDistance: Infinity },
+};
+
 /** Fake bloom: halo size multiplier and strength at full glow. */
 export const HALO = { strength: 0.85 };

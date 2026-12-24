@@ -141,10 +141,16 @@ function gradientMap(): THREE.DataTexture {
   return t;
 }
 
-export function createToonMaterial(): THREE.MeshToonMaterial {
+/**
+ * `lift` (0..1) brightens every colour towards white before lighting: the classic city's terrain, roads, trees and
+ * cars were coloured for the old renderer and read too dark and saturated in the anime palette.
+ */
+export function createToonMaterial(opts: { lift?: number } = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradientMap() });
+  const lift = opts.lift ?? 0;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, toonUniforms);
+    if (lift > 0) shader.fragmentShader = "#define A_LIFT " + lift.toFixed(3) + "\n" + shader.fragmentShader;
     useStableShadows(shader);
     if (LIGHTS_BEGIN) {
       shader.fragmentShader = shader.fragmentShader.replace("#include <lights_toon_pars_fragment>", "#define A_CEL_SHADOW\n" + TOON_LIGHT);
@@ -158,6 +164,9 @@ export function createToonMaterial(): THREE.MeshToonMaterial {
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+#ifdef A_LIFT
+diffuseColor.rgb = 1.0 - (1.0 - diffuseColor.rgb) * (1.0 - A_LIFT);
+#endif
 float aLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
 diffuseColor.rgb = max(mix(vec3(aLum), diffuseColor.rgb, uSat), 0.0);
 // Daytime softening: calm the strongest colours (pale walls are left alone), then lift towards a warm cream.
@@ -177,7 +186,7 @@ totalEmissiveRadiance += diffuseColor.rgb * aSelf * (0.22 + uGlow * 0.9);
 totalEmissiveRadiance += uWarm * aWin * 1.9;`,
       );
   };
-  m.customProgramCacheKey = () => "tiny-city-toon";
+  m.customProgramCacheKey = () => (lift > 0 ? `tiny-city-toon-lift-${lift}` : "tiny-city-toon");
   return m;
 }
 
@@ -197,9 +206,15 @@ uniform vec2 uRes;
 uniform float uWidth;
 #include <fog_pars_vertex>
 void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vec4 local = vec4(position, 1.0);
+  vec3 on = aOutline;
+  #ifdef USE_INSTANCING
+  local = instanceMatrix * local;
+  on = mat3(instanceMatrix) * on;
+  #endif
+  vec4 mvPosition = modelViewMatrix * local;
   vec4 clip = projectionMatrix * mvPosition;
-  vec3 n = normalize(normalMatrix * aOutline);
+  vec3 n = normalize(normalMatrix * on);
   vec4 clipN = projectionMatrix * vec4(mvPosition.xyz + n * 0.05, 1.0);
   vec2 dir = clipN.xy / clipN.w - clip.xy / clip.w;
   float len = length(dir);

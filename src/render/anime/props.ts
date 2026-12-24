@@ -461,7 +461,7 @@ export function apartment(c: Ctx, floorsWanted?: number, walls?: readonly number
   }
 }
 
-export type ShopKind = "ramen" | "izakaya" | "yakitori" | "cafe" | "bakery" | "books" | "sushi" | "udon" | "pharmacy" | "flowers" | "clothes" | "karaoke";
+export type ShopKind = "ramen" | "izakaya" | "yakitori" | "cafe" | "bakery" | "books" | "sushi" | "udon" | "pharmacy" | "flowers" | "clothes" | "karaoke" | "furniture" | "appliance";
 
 interface ShopStyle {
   wall: number;
@@ -487,12 +487,15 @@ const SHOPS: Record<ShopKind, ShopStyle> = {
   flowers: { wall: 0xd8f4c8, sign: "flowers", awning: [0x4aa86a, 0xf4f0e4], interior: 0xfff2d8, lanterns: 0, floors: 2 },
   clothes: { wall: 0xffd0e0, sign: "clothes", awning: [0xe86a9a, 0xffffff], interior: 0xfff0f4, lanterns: 0, floors: 3 },
   karaoke: { wall: 0x4a3a6a, sign: "izakaya", vsign: "karaoke", awning: [0x5a2a9a, 0x7a4aba], interior: 0xffd0ff, lanterns: 0, floors: 3 },
+  // Full city only (2 x 1 lots, squeezed from this 1 x 1 design).
+  furniture: { wall: 0xf0dcc0, sign: "furniture", awning: [0x8a5a34, 0xf4e8d4], interior: 0xffe8c8, lanterns: 0, floors: 2 },
+  appliance: { wall: 0xf4f4f0, sign: "appliance", awning: [0xe8402c, 0xffffff], interior: 0xf4fbff, lanterns: 0, floors: 3 },
 };
 
 /** Board colour behind the shop sign, matching the sign background. */
 const SIGN_BOARD: Partial<Record<ShopKind, number>> = {
   ramen: 0xd8322c, izakaya: 0x2a1c18, yakitori: 0x1e2a4a, cafe: 0x6a4028, bakery: 0xfff0c8, books: 0x1e3a6a, sushi: 0xf8f4ea,
-  udon: 0xf8f4ea, pharmacy: 0x2a7ad8, flowers: 0x4aa86a, clothes: 0xe86a9a, karaoke: 0x2a1c18,
+  udon: 0xf8f4ea, pharmacy: 0x2a7ad8, flowers: 0x4aa86a, clothes: 0xe86a9a, karaoke: 0x2a1c18, furniture: 0x8a5a34, appliance: 0xe8402c,
 };
 
 export const MAIN_STREET_SHOPS: ShopKind[] = ["ramen", "cafe", "bakery", "books", "sushi", "udon", "pharmacy", "flowers", "clothes", "karaoke", "izakaya", "ramen", "yakitori"];
