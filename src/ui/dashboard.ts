@@ -1,0 +1,226 @@
+// City report (C3, C6): money, population, happiness, demand, service coverage, tax and funding, policies,
+// milestones, a 30-day chart, district reports and the news feed. Reads Game, changes it only through the
+// simulation's setters. All text from i18n.
+import { BUILDING_KINDS, CATALOG } from "../game/catalog";
+import type { Game } from "../game/game";
+import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
+import { el } from "./hud";
+import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
+
+const SERVICE_KEYS: Record<string, StringKey> = {
+  power: "svc.power", water: "svc.water", waste: "svc.waste", fire: "svc.fire", health: "svc.health", education: "svc.education",
+  library: "svc.library", safety: "svc.safety", transport: "svc.transport", parks: "svc.parks",
+};
+
+/** News line in the current language. */
+export function newsText(n: NewsItem): string {
+  const v = { ...(n.vars ?? {}) };
+  if (n.key === "news.milestone") {
+    const list = String(v.unlocks ?? "").split(",").filter(Boolean).map(kindName).join(", ");
+    v.unlocks = list ? t("news.unlocks", { list }) : "";
+  }
+  const key = n.key as StringKey;
+  return t(key, v);
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString();
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+export class Dashboard {
+  readonly root: HTMLElement;
+  private body: HTMLElement;
+  private open = false;
+  private timer = 0;
+
+  constructor(private game: Game) {
+    this.root = el("div", { id: "dashboard", class: "sheet", role: "dialog", "aria-modal": "false" });
+    this.root.style.display = "none";
+    const head = el("div", { class: "sheet-head" });
+    const title = el("h1");
+    const close = el("button", { id: "dash-close" });
+    close.addEventListener("click", () => this.toggle(false));
+    head.append(title, close);
+    this.body = el("div", { class: "sheet-body" });
+    this.root.append(head, this.body);
+    document.body.append(this.root);
+    const relabel = () => {
+      title.textContent = t("dash.title");
+      close.textContent = t("dash.close");
+      this.root.setAttribute("aria-label", t("dash.title"));
+      if (this.open) this.render();
+    };
+    relabel();
+    onLangChange(relabel);
+    this.root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") this.toggle(false);
+    });
+  }
+
+  toggle(on = !this.open): void {
+    this.open = on;
+    this.root.style.display = on ? "flex" : "none";
+    if (on) {
+      this.game.sim.refresh();
+      this.render();
+      (this.root.querySelector("#dash-close") as HTMLButtonElement | null)?.focus();
+    }
+  }
+
+  get isOpen(): boolean {
+    return this.open;
+  }
+
+  /** Called every frame; redraws twice a second while open (not while the player drags a slider). */
+  update(dt: number): void {
+    if (!this.open) return;
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.5;
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && this.root.contains(active)) return;
+    this.render();
+  }
+
+  private render(): void {
+    const sim = this.game.sim;
+    const b = this.body;
+    b.textContent = "";
+    const section = (key: StringKey) => {
+      const s = el("section");
+      s.append(el("h2", {}, t(key)));
+      b.append(s);
+      return s;
+    };
+    const kv = (parent: HTMLElement, key: StringKey, value: string) => {
+      const row = el("div", { class: "kv" });
+      row.append(el("span", {}, t(key)), el("b", {}, value));
+      parent.append(row);
+    };
+    /** A bar with its value written next to it (never colour alone). */
+    const bar = (parent: HTMLElement, label: string, v: number, signed = false) => {
+      const row = el("div", { class: "bar" });
+      const track = el("span", { class: "track", role: "meter", "aria-valuemin": signed ? "-100" : "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(v * 100)), "aria-label": label });
+      const fill = el("span", { class: signed ? (v >= 0 ? "fill pos" : "fill neg") : v < 0.35 ? "fill low" : "fill" });
+      fill.style.width = `${Math.min(100, Math.abs(v) * (signed ? 50 : 100))}%`;
+      if (signed) fill.style.left = v >= 0 ? "50%" : `${50 - Math.min(50, Math.abs(v) * 50)}%`;
+      track.append(fill);
+      row.append(el("span", { class: "lbl" }, label), track, el("span", { class: "val" }, signed ? `${v >= 0 ? "+" : ""}${Math.round(v * 100)}` : pct(v)));
+      parent.append(row);
+    };
+
+    const money = section("dash.money");
+    kv(money, "dash.money", fmt(sim.money));
+    kv(money, "dash.income", `+${fmt(sim.income)}`);
+    kv(money, "dash.upkeep", `-${fmt(sim.upkeep)}`);
+    const tax = el("label", { class: "slider" });
+    const taxIn = el("input", { type: "range", min: "0", max: "20", step: "1", value: String(Math.round(sim.taxRate * 100)) });
+    const taxVal = el("b", {}, `${Math.round(sim.taxRate * 100)}%`);
+    taxIn.addEventListener("input", () => {
+      sim.setTax(Number(taxIn.value) / 100);
+      taxVal.textContent = `${taxIn.value}%`;
+    });
+    taxIn.addEventListener("change", () => (taxIn.blur(), sim.refresh(), this.render()));
+    tax.append(el("span", {}, t("dash.tax")), taxIn, taxVal);
+    const fundLbl = el("label", { class: "slider" });
+    const fundIn = el("input", { type: "range", min: "50", max: "150", step: "5", value: String(Math.round(sim.funding * 100)) });
+    const fundVal = el("b", {}, `${Math.round(sim.funding * 100)}%`);
+    fundIn.addEventListener("input", () => {
+      sim.setFunding(Number(fundIn.value) / 100);
+      fundVal.textContent = `${fundIn.value}%`;
+    });
+    fundIn.addEventListener("change", () => (fundIn.blur(), sim.refresh(), this.render()));
+    fundLbl.append(el("span", {}, t("dash.funding")), fundIn, fundVal);
+    money.append(tax, fundLbl);
+
+    const people = section("dash.population");
+    kv(people, "dash.population", `${fmt(sim.population)} / ${fmt(sim.capacity)}`);
+    kv(people, "dash.jobs", `${fmt(sim.jobs)}`);
+    bar(people, t("dash.happiness"), sim.happiness);
+    bar(people, t("dash.landValue"), sim.avgLandValue);
+    bar(people, t("dash.pollution"), sim.avgPollution);
+    bar(people, t("dash.noise"), sim.avgNoise);
+    people.append(el("div", { class: "note" }, t("dash.demand", { r: Math.round(sim.demand.r * 100), c: Math.round(sim.demand.c * 100), o: Math.round(sim.demand.o * 100) })));
+    people.append(el("div", { class: "note" }, sim.incident ? t(`news.incident.${sim.incident}` as StringKey) : t("dash.incidentNone")));
+
+    const cov = section("dash.coverage");
+    for (const s of SERVICES) bar(cov, t(SERVICE_KEYS[s]), sim.serviceShare[s]);
+
+    const pol = section("dash.policies");
+    for (const p of POLICIES) {
+      const lab = el("label", { class: "check" });
+      const box = el("input", { type: "checkbox" });
+      box.checked = sim.policies[p];
+      box.addEventListener("change", () => {
+        sim.setPolicy(p, box.checked);
+        sim.refresh();
+        this.render();
+      });
+      lab.append(box, el("span", {}, p === "freeBuilding" ? t("dash.free") : t(`pol.${p}` as StringKey)));
+      pol.append(lab);
+    }
+
+    const ms = section("dash.milestones");
+    for (const m of MILESTONES) {
+      const reached = sim.milestonesReached.includes(m);
+      const unlocks = BUILDING_KINDS.filter((k) => (CATALOG[k].unlock ?? 0) === m).map(kindName);
+      ms.append(el("div", { class: reached ? "ms done" : "ms" }, `${reached ? "✔" : "○"} ${fmt(m)}${unlocks.length ? " · " + unlocks.join(", ") : ""}`));
+    }
+
+    const hist = section("dash.history");
+    const canvas = el("canvas", { width: "320", height: "110", role: "img", "aria-label": t("dash.history") });
+    hist.append(canvas);
+    this.chart(canvas);
+
+    const dist = section("dash.districts");
+    const table = el("table");
+    for (const d of sim.districts) {
+      if (!d.buildings) continue;
+      const tr = el("tr");
+      tr.append(el("td", {}, districtName(d.name)), el("td", {}, fmt(d.population)), el("td", {}, `☺ ${pct(d.happiness)}`), el("td", {}, `◆ ${pct(d.landValue)}`));
+      table.append(tr);
+    }
+    dist.append(table);
+
+    const news = section("dash.news");
+    const list = el("ul", { class: "news" });
+    for (const n of [...sim.news].reverse().slice(0, 12)) list.append(el("li", {}, `${t("dash.dayN", { day: n.day + 1 })} · ${newsText(n)}`));
+    news.append(list);
+  }
+
+  /** Population (solid) and money (dashed) over the last 30 days, each scaled to its own range. */
+  private chart(c: HTMLCanvasElement): void {
+    const g = c.getContext("2d");
+    if (!g) return;
+    const h = this.game.sim.history;
+    g.fillStyle = "#0a0f1a";
+    g.fillRect(0, 0, c.width, c.height);
+    if (h.length < 2) {
+      g.fillStyle = "#7f8ba0";
+      g.font = "12px sans-serif";
+      g.fillText("…", 10, 20);
+      return;
+    }
+    const line = (vals: number[], colour: string, dash: number[]) => {
+      const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+      g.strokeStyle = colour;
+      g.setLineDash(dash);
+      g.lineWidth = 2;
+      g.beginPath();
+      vals.forEach((v, i) => {
+        const x = 8 + (i / (vals.length - 1)) * (c.width - 16);
+        const y = c.height - 10 - ((v - lo) / span) * (c.height - 24);
+        if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      });
+      g.stroke();
+    };
+    line(h.map((d) => d.population), "#e6c48a", []);
+    line(h.map((d) => d.money), "#7ab8e8", [5, 4]);
+    g.setLineDash([]);
+    g.fillStyle = "#e6c48a";
+    g.font = "11px sans-serif";
+    g.fillText(`— ${t("dash.population")}`, 8, 12);
+    g.fillStyle = "#7ab8e8";
+    g.fillText(`- - ${t("dash.money")}`, 150, 12);
+  }
+}

@@ -1,6 +1,6 @@
 // DOM panels: title and stats, build palette, time, city actions, quality, performance, my house, messages.
 // All text comes from i18n (t / translateMessage); a language change relabels everything in place.
-import { MY_HOUSE_MAX_LEVEL } from "../game/catalog";
+import { CATALOG, MY_HOUSE_MAX_LEVEL, type BuildingKind } from "../game/catalog";
 import { CLOCK, type Quality } from "../game/config";
 import type { Game } from "../game/game";
 import type { PerfNumbers } from "../render/city-renderer";
@@ -43,6 +43,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<
 export class Hud {
   private toolButtons = new Map<string, HTMLButtonElement>();
   private stats: HTMLElement;
+  private moneyLine: HTMLElement;
   private clock: HTMLElement;
   private phase: HTMLElement;
   private slider: HTMLInputElement;
@@ -86,7 +87,8 @@ export class Hud {
     const title = el("div", { id: "title", class: "panel" });
     title.append(el("div", { class: "name" }, "Tiny City"));
     this.stats = el("div", { class: "stats" });
-    title.append(this.stats);
+    this.moneyLine = el("div", { class: "stats money", id: "money" });
+    title.append(this.stats, this.moneyLine);
     root.append(title);
 
     const palette = el("div", { id: "palette", class: "panel" });
@@ -209,6 +211,8 @@ export class Hud {
     this.message = el("div", { id: "message", role: "status", "aria-live": "polite" });
     root.append(this.message);
     onLangChange(() => this.relabel());
+    this.setPreview(false);
+    this.setDayShadows(true);
   }
 
   /** A button in the side panel for a panel added by a later system. Its text follows the language. */
@@ -320,15 +324,27 @@ export class Hud {
       walkers: perf.walkers,
     });
 
+    // Locked kinds (milestone unlocks) look disabled; the hint of a building tool shows its price.
+    for (const [id, b] of this.toolButtons) {
+      if (id in CATALOG) b.classList.toggle("locked", !game.sim.isUnlocked(id as BuildingKind));
+    }
+    let hintText = t(this.hint);
+    const kind = this.active as BuildingKind;
+    if (this.hint === "hint.build") {
+      hintText = `${t("cost", { cost: game.sim.costOf(kind).toLocaleString() })} · ${hintText}`;
+      if (!game.sim.isUnlocked(kind)) hintText = `${t("dash.unlock", { pop: game.sim.unlockedAt(kind) })} · ${hintText}`;
+    }
+    this.moneyLine.textContent = `💰 ${Math.round(game.sim.money).toLocaleString()} · ☺ ${Math.round(game.sim.happiness * 100)}% · 👥 ${game.sim.population.toLocaleString()}`;
+
     const m = game.message;
-    const key = `${m.ok}|${m.message}|${this.hint}`;
+    const key = `${m.ok}|${m.message}|${hintText}`;
     if (key !== this.lastMessage) {
       this.lastMessage = key;
       this.message.className = m.message ? (m.ok ? "ok" : "bad") : "";
       this.message.textContent = translateMessage(m.message);
       const hint = document.createElement("span");
       hint.className = "hint";
-      hint.textContent = t(this.hint);
+      hint.textContent = hintText;
       this.message.append(hint);
     }
   }

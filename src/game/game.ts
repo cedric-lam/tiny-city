@@ -1,10 +1,11 @@
 // The whole simulation: city, clock, traffic and auto-grow. main.ts calls update(dt) once per frame.
 import { AutoGrow } from "./autogrow";
-import type { BuildingKind } from "./catalog";
+import { CATALOG, type BuildingKind } from "./catalog";
 import { City, type Result } from "./city";
 import { Clock } from "./clock";
 import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { makeSave, parseSave, type KeyValueStore } from "./save";
+import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -16,6 +17,9 @@ export interface GameSystem {
   reset(): void;
 }
 
+/** Price per road and bridge tile. */
+export const ROAD_COST = { road: 40, bridge: 250 };
+
 /** Seconds between auto-grow steps, and buildings per step. */
 const GROW_INTERVAL = 0.05;
 const GROW_BUDGET = 14;
@@ -24,6 +28,7 @@ export class Game {
   readonly city: City;
   readonly clock = new Clock();
   readonly traffic: Traffic;
+  readonly sim: Simulation;
   private readonly grower: AutoGrow;
   autoGrowing = false;
   private growTimer = 0;
@@ -36,6 +41,8 @@ export class Game {
     this.city = new City(seed, size);
     this.traffic = new Traffic(this.city);
     this.grower = new AutoGrow(this.city);
+    this.sim = new Simulation(this.city);
+    this.systems.push(this.sim);
   }
 
   update(dt: number): void {
@@ -53,6 +60,7 @@ export class Game {
       }
     }
     this.traffic.update(dt);
+    this.sim.update(this.lastHours, this.clock.day, this.clock.hour, dt);
   }
 
   /** Changes whenever anything worth saving changes. */
@@ -68,16 +76,37 @@ export class Game {
   // ---- player actions (the UI calls only these) ----------------------------
 
   placeBuilding(kind: BuildingKind, hoverX: number, hoverZ: number, rot: number): Result {
+    if (!this.sim.isUnlocked(kind)) return this.say(false, `${CATALOG[kind].label} unlocks at ${this.sim.unlockedAt(kind)} residents.`);
+    const cost = this.sim.costOf(kind);
+    if (!this.sim.canAfford(kind)) return this.say(false, `Not enough money: ${CATALOG[kind].label} costs ${cost}. Income arrives every morning.`);
     const a = this.city.anchorFor(kind, hoverX, hoverZ, rot);
-    return this.report(this.city.place(kind, a.x, a.z, rot));
+    const r = this.city.place(kind, a.x, a.z, rot);
+    if (r.ok) this.sim.spend(cost);
+    return this.report(r);
+  }
+
+  /** Price of a road or bridge path (per tile). */
+  pathCost(tiles: number, bridge: boolean): number {
+    return this.sim.policies.freeBuilding ? 0 : tiles * (bridge ? ROAD_COST.bridge : ROAD_COST.road);
   }
 
   placeRoad(ax: number, az: number, bx: number, bz: number): Result {
-    return this.report(this.city.placeRoad(this.city.planRoad(ax, az, bx, bz)));
+    const path = this.city.planRoad(ax, az, bx, bz);
+    const fresh = path.filter(([x, z]) => !this.city.isRoad(x, z)).length;
+    const cost = this.pathCost(fresh, false);
+    if (this.sim.money < cost) return this.say(false, `Not enough money: this road costs ${cost}. Income arrives every morning.`);
+    const r = this.city.placeRoad(path);
+    if (r.ok) this.sim.spend(cost);
+    return this.report(r);
   }
 
   placeBridge(ax: number, az: number, bx: number, bz: number): Result {
-    return this.report(this.city.placeBridge(this.city.planBridge(ax, az, bx, bz)));
+    const path = this.city.planBridge(ax, az, bx, bz);
+    const cost = this.pathCost(path.length, true);
+    if (this.sim.money < cost) return this.say(false, `Not enough money: this bridge costs ${cost}. Income arrives every morning.`);
+    const r = this.city.placeBridge(path);
+    if (r.ok) this.sim.spend(cost);
+    return this.report(r);
   }
 
   placeTree(x: number, z: number): Result {

@@ -424,6 +424,79 @@ function myHouse(level: number, detail: boolean): Shape {
   return s;
 }
 
+/** Services and transport (phase 2): simple, readable shapes in the classic style. */
+function service(kind: BuildingKind, detail: boolean): Shape {
+  const s = new Shape();
+  const box = (w: number, d: number, h: number, wall: number, roof: number, glow = GLOW_HOUSE) => {
+    s.box(0, 0.02, -0.05, w, h, d, wall, { glow, top: roof });
+  };
+  switch (kind) {
+    case "school":
+      lot(s, 3, 2, C.path);
+      box(2.6, 0.9, 0.62, 0xf0e6d0, 0x8a5a48, GLOW_FLATS);
+      s.box(1.0, 0.64, -0.05, 0.3, 0.3, 0.3, 0xf0e6d0);
+      s.cylinder(1.0, 0.8, 0.12, 0.09, 0.09, 0.02, 10, 0xffffff, { glow: GLOW_LIGHT });
+      if (detail) for (const x of [-1.2, 1.2]) smallTree(s, x, 0.75);
+      break;
+    case "clinic":
+      lot(s, 2, 2, C.paving);
+      box(1.6, 1.4, 0.7, 0xf4f6f4, 0xc8d0d0, GLOW_FLATS);
+      s.box(0, 0.74, 0.66, 0.3, 0.1, 0.02, 0x3aa86a, { glow: GLOW_LIGHT });
+      s.box(0, 0.7, 0.66, 0.1, 0.3, 0.02, 0x3aa86a, { glow: GLOW_LIGHT });
+      break;
+    case "fire":
+      lot(s, 2, 2, C.paving);
+      box(1.7, 1.3, 0.55, 0xd84a3a, 0x8a2a24);
+      for (const x of [-0.45, 0.45]) s.box(x, 0.02, 0.61, 0.6, 0.38, 0.02, 0xe8e0d0);
+      s.box(0.6, 0.57, -0.4, 0.3, 0.5, 0.3, 0xd84a3a);
+      break;
+    case "police":
+      lot(s, 1, 1, C.paving);
+      box(0.6, 0.55, 0.36, 0xe8e4dc, 0x3a4a6a);
+      s.box(0, 0.4, 0.24, 0.08, 0.06, 0.08, C.red, { glow: GLOW_LIGHT });
+      break;
+    case "library":
+      lot(s, 2, 1, C.path);
+      box(1.8, 0.7, 0.42, 0xd9d1c0, 0x5a6a7a, GLOW_FLATS);
+      columns(s, -0.7, 0.7, 5, 0.34, 0.02, 0.36, 0.03);
+      break;
+    case "power":
+      lot(s, 3, 3, C.lawn);
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) s.quad([-1.2 + c * 1.3, 0.12, -1.1 + r * 0.6], [-0.1 + c * 1.3, 0.12, -1.1 + r * 0.6], [-0.1 + c * 1.3, 0.3, -1.3 + r * 0.6], [-1.2 + c * 1.3, 0.3, -1.3 + r * 0.6], 0x2a4a7a);
+      break;
+    case "water":
+      lot(s, 2, 2, C.paving);
+      for (const [x, z] of [[-0.45, -0.4], [0.45, -0.4], [0, 0.45]]) s.cylinder(x, 0.02, z, 0.32, 0.32, 0.4, 12, 0xc8d4dc, { top: 0x6aa8c8 });
+      break;
+    case "recycling":
+      lot(s, 2, 2, C.paving);
+      box(1.7, 1.1, 0.45, 0x6a9a5a, 0x4a6a40);
+      s.gable(0, 0.47, -0.05, 1.7, 1.1, 0.2, 0x4a6a40);
+      break;
+    case "station":
+      lot(s, 4, 2, C.plaza);
+      box(3.2, 0.9, 0.5, 0xf4efe4, 0x3a5a8a, GLOW_FLATS);
+      s.box(0, 0.02, -0.75, 3.9, 0.1, 0.4, 0xb8b2a6);
+      s.box(0, 0.6, 0.45, 1.2, 0.12, 0.02, 0xffffff, { glow: GLOW_LIGHT });
+      break;
+    case "busstop":
+      lot(s, 1, 1, C.paving);
+      s.box(0, 0.02, -0.25, 0.7, 0.3, 0.04, 0xa8c8d8);
+      s.box(0, 0.32, -0.12, 0.76, 0.03, 0.32, 0x3a8a4a);
+      s.cylinder(0.38, 0.02, 0.3, 0.015, 0.015, 0.34, 4, 0x30343a, { cap: false });
+      s.box(0.38, 0.32, 0.3, 0.1, 0.1, 0.02, 0x2a8a4a, { glow: GLOW_LIGHT });
+      break;
+    default: // plaza
+      lot(s, 2, 2, C.plaza);
+      s.cylinder(0, 0.02, 0, 0.35, 0.35, 0.06, 12, C.stone, { top: C.water });
+      if (detail) for (const [x, z] of [[-0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7]]) smallTree(s, x, z);
+      lamp(s, 0.5, 0);
+  }
+  return s;
+}
+
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza"]);
+
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 export function buildModel(kind: BuildingKind, variant: number, detail: boolean): Shape {
   switch (kind) {
@@ -442,6 +515,6 @@ export function buildModel(kind: BuildingKind, variant: number, detail: boolean)
     case "myhouse":
       return myHouse(variant, detail);
     default:
-      return shop(kind, detail);
+      return SERVICE_KINDS.has(kind) ? service(kind, detail) : shop(kind, detail);
   }
 }

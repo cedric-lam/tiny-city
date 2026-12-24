@@ -167,6 +167,22 @@ export const STRINGS = {
   "pol.shopLocal": { en: "Shop local (shops earn more, offices less)", "zh-Hant": "支持本地小店（商店收入增加，辦公減少）", ja: "地元で買い物（お店の収入増、オフィス減）" },
   "pol.cycling": { en: "Cycling city (more bikes, fewer cars)", "zh-Hant": "單車城市（更多單車，更少汽車）", ja: "自転車の街（自転車増、車減）" },
 
+  // News (keys come from game/sim.ts)
+  "news.milestone": { en: "🎉 {pop} residents! The city gets {reward} from the region.{unlocks}", "zh-Hant": "🎉 居民達 {pop} 人！地區撥款 {reward}。{unlocks}", ja: "🎉 住民 {pop} 人！地域から {reward} の交付金。{unlocks}" },
+  "news.unlocks": { en: " New: {list}.", "zh-Hant": "新解鎖：{list}。", ja: "新登場：{list}。" },
+  "news.grant": { en: "🤝 A community grant of {amount} keeps the budget healthy.", "zh-Hant": "🤝 社區撥款 {amount}，預算保持健康。", ja: "🤝 地域の助成金 {amount} で予算は安心です。" },
+  "news.daily": { en: "🗞 Morning paper: {pop} residents, {happy}% happy, {money} in the bank.", "zh-Hant": "🗞 晨報：{pop} 位居民，{happy}% 感到幸福，庫存 {money}。", ja: "🗞 朝刊：住民 {pop} 人、幸福度 {happy}%、資金 {money}。" },
+  "news.incident.roadworks": { en: "🚧 Roadworks on a few streets today: traffic is a little slower.", "zh-Hant": "🚧 今日幾條街道修路，交通稍慢。", ja: "🚧 今日は道路工事。車が少しゆっくりです。" },
+  "news.incident.festival": { en: "🏮 A street festival! Shops are busy and everyone is cheerful.", "zh-Hant": "🏮 街頭節慶！商店熱鬧，大家都很開心。", ja: "🏮 お祭りです！お店はにぎわい、みんな笑顔。" },
+  "news.incident.rain": { en: "☔ Heavy rain today. A cosy day for the cafés.", "zh-Hant": "☔ 今日大雨，正好去咖啡店。", ja: "☔ 今日は大雨。喫茶店日和です。" },
+  "news.incident.powerSaving": { en: "💡 Power-saving day: lights a little dimmer, everyone helps.", "zh-Hant": "💡 節能日：燈光稍暗，大家一起出力。", ja: "💡 節電の日：明かりを少し控えめに。" },
+  "news.incident.lostPet": { en: "🐈 A lost cat was found by neighbours and is home safe.", "zh-Hant": "🐈 走失的貓被鄰居找到，平安回家。", ja: "🐈 迷子の猫が近所の人に見つけられ、無事に帰りました。" },
+  "news.incident.cleanup": { en: "🧹 Community clean-up day: the parks sparkle (+500 donations).", "zh-Hant": "🧹 社區清潔日：公園煥然一新（+500 捐款）。", ja: "🧹 地域の清掃日：公園がぴかぴかに（寄付 +500）。" },
+  "dash.unlock": { en: "Unlocks at {pop} residents", "zh-Hant": "居民達 {pop} 人解鎖", ja: "住民 {pop} 人で解禁" },
+  "dash.free": { en: "Free building (sandbox)", "zh-Hant": "免費建設（沙盒）", ja: "無料で建設（サンドボックス）" },
+  "dash.dayN": { en: "Day {day}", "zh-Hant": "第 {day} 日", ja: "{day}日目" },
+  "dash.incidentNone": { en: "A calm day.", "zh-Hant": "平靜的一天。", ja: "穏やかな一日。" },
+
   // Settings
   "set.textScale": { en: "Text size", "zh-Hant": "文字大小", ja: "文字の大きさ" },
   "set.reducedMotion": { en: "Reduce motion", "zh-Hant": "減少動態效果", ja: "動きを減らす" },
@@ -209,6 +225,9 @@ export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?
   { re: /^Redone: (.+)\.$/, t: { en: "Redone: {0}.", "zh-Hant": "已重做：{0}。", ja: "やり直しました：{0}。" } },
   { re: /^Nothing to undo\.$/, t: { en: "Nothing to undo.", "zh-Hant": "沒有可復原的步驟。", ja: "元に戻す操作はありません。" } },
   { re: /^Nothing to redo\.$/, t: { en: "Nothing to redo.", "zh-Hant": "沒有可重做的步驟。", ja: "やり直す操作はありません。" } },
+  { re: /^(.+) unlocks at (\d+) residents\.$/, t: { en: "{0} unlocks at {1} residents.", "zh-Hant": "{0}在居民達 {1} 人時解鎖。", ja: "{0}は住民 {1} 人で解禁されます。" }, kinds: [0] },
+  { re: /^Not enough money: this (road|bridge) costs (\d+)\. Income arrives every morning\.$/, t: { en: "Not enough money: this {0} costs {1}. Income arrives every morning.", "zh-Hant": "資金不足：這段路需要 {1}。每天早上會有收入。", ja: "資金が足りません：費用 {1}。収入は毎朝入ります。" } },
+  { re: /^Not enough money: (.+) costs (\d+)\. Income arrives every morning\.$/, t: { en: "Not enough money: {0} costs {1}. Income arrives every morning.", "zh-Hant": "資金不足：{0}需要 {1}。每天早上會有收入。", ja: "資金が足りません：{0}は {1}。収入は毎朝入ります。" }, kinds: [0] },
   { re: /^A building is there\.$/, t: { en: "A building is there.", "zh-Hant": "那裏已有建築。", ja: "そこには建物があります。" } },
   { re: /^That's a road\.$/, t: { en: "That's a road.", "zh-Hant": "那是道路。", ja: "そこは道路です。" } },
   { re: /^There's already a tree there\.$/, t: { en: "There's already a tree there.", "zh-Hant": "那裏已經有樹。", ja: "そこにはもう木があります。" } },

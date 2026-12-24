@@ -1,5 +1,6 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
 import { LANGS, setLang, type Lang } from "./ui/i18n";
+import { Dashboard } from "./ui/dashboard";
 import type { Quality } from "./game/config";
 import { Game } from "./game/game";
 import { CityRenderer } from "./render/city-renderer";
@@ -133,6 +134,8 @@ const hud = new Hud(document.body, {
     if (h) view.focus(h.x + h.w / 2, h.z + h.d / 2, 14 + h.w * 3);
   },
 });
+const dashboard = new Dashboard(game);
+hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
 input.onToolChange = (tool) => hud.setTool(tool);
 input.onRotationText = (text) => hud.setRotation(text);
 hud.setTool(input.tool);
@@ -177,6 +180,7 @@ function frame(now: number): void {
   view.render(dt);
   labels.update();
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
+  dashboard.update(dt);
 
   // Autosave shortly after the last change (not on every auto-grow step), and the camera every 15 s.
   if (game.changeStamp !== savedStamp) {

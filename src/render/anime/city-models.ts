@@ -194,6 +194,112 @@ function myHouse(c: Ctx, level: number): void {
   if (c.detail) vending(c, half - 0.15, half - 0.9, 3);
 }
 
+/** Services and transport (phase 2), in the anime style. */
+function serviceModel(c: Ctx, kind: BuildingKind): void {
+  const { s, f } = c;
+  switch (kind) {
+    case "school": {
+      // Long three-storey school with a clock over the entrance and a sports ground in front.
+      flat(f, -1.49, -0.99, 1.49, 0.99, 0.02, 0xd8c8a0);
+      flat(f, -1.3, 0.25, 1.3, 0.9, 0.024, 0xc8a878);
+      const fh = 0.3, floors = 3, w = 2.6, d = 0.7, bz = -0.55;
+      s.box(0, 0.02, bz, w, floors * fh, d, 0xf2ece0, { top: 0xd8d0c4 });
+      wallBandsLite(c, w, d, bz, floors, fh);
+      bodyWindows(c, 0, bz, w, d, 0.02, floors, fh, [8, 2, 6, 2], 0.3);
+      s.box(0, floors * fh + 0.02, bz + 0.1, 0.4, 0.3, 0.3, 0xf2ece0);
+      s.cylinder(0, floors * fh + 0.2, bz + 0.26, 0.1, 0.1, 0.02, 12, 0xffffff, { glow: A_GLOW_LIGHT });
+      c.signs.wall("school", 0, 0.24, bz + d / 2 + 0.01, 0.4, 0.1);
+      if (c.detail) for (const x of [-1.2, -0.6, 0.6, 1.2]) cherryTree(c, x, 0.9, 0.8);
+      break;
+    }
+    case "clinic":
+      sub(c, 0, 0, 0, (k) => mansion(k, 3, [0xf6f8f6, 0xeef4f2]));
+      s.box(0, 1.0, 0.3, 0.26, 0.08, 0.02, 0x3aa86a, { glow: A_GLOW_LIGHT });
+      s.box(0, 0.91, 0.3, 0.08, 0.26, 0.02, 0x3aa86a, { glow: A_GLOW_LIGHT });
+      c.signs.wall("clinic", -0.55, 0.2, 0.27, 0.3, 0.1);
+      break;
+    case "fire": {
+      flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, COL.concrete);
+      const h = 0.62;
+      s.box(0, 0.02, -0.15, 1.7, h, 1.2, 0xe24a3a, { top: 0xb83a2e });
+      for (const x of [-0.45, 0.45]) faceQuad(f, 0, x, 0.45, -0.28, 0.28, 0.03, 0.4, 0xeae4da, 0, 0.006);
+      s.box(0.62, 0.02, -0.5, 0.32, 1.1, 0.32, 0xe24a3a);
+      glow(c, 0, 0.5, 0.5, 0.8, 0xff6040);
+      s.box(0, h + 0.02, 0.45, 0.2, 0.06, 0.04, 0xff3020, { glow: A_GLOW_LIGHT });
+      break;
+    }
+    case "police": {
+      // Koban: small box with a red lamp over the door.
+      flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, COL.concrete);
+      s.box(0, 0.02, -0.08, 0.62, 0.36, 0.56, 0xf0ece4, { top: 0x3a4a6a });
+      s.box(0, 0.38, -0.08, 0.68, 0.04, 0.62, 0x3a4a6a);
+      faceQuad(f, 0, 0, 0.2, -0.12, 0.12, 0.03, 0.26, 0xfff0c8, A_GLOW_LIGHT, 0.006);
+      s.box(0, 0.3, 0.22, 0.06, 0.05, 0.04, 0xff3020, { glow: A_GLOW_LIGHT });
+      glow(c, 0, 0.32, 0.26, 0.6, 0xff4030);
+      break;
+    }
+    case "library":
+      civicBlock(c, 2, 2, 0xe8e0d0, 0x4a5a6a, "books", true);
+      break;
+    case "power": {
+      flat(f, -1.49, -1.49, 1.49, 1.49, 0.02, 0xa6c27a);
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 2; k++) {
+        const x0 = -1.3 + k * 1.35, x1 = x0 + 1.15, z = -1.2 + r * 0.55;
+        s.quad([x0, 0.1, z + 0.2], [x1, 0.1, z + 0.2], [x1, 0.28, z], [x0, 0.28, z], 0x2a4a8a);
+        s.box((x0 + x1) / 2, 0.02, z + 0.1, 0.04, 0.12, 0.04, 0x8a929c);
+      }
+      break;
+    }
+    case "water":
+      flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, COL.concrete);
+      for (const [x, z] of [[-0.45, -0.4], [0.45, -0.4], [0, 0.45]]) s.cylinder(x, 0.02, z, 0.32, 0.32, 0.42, 14, 0xe4ecf0, { top: 0x7ab8d8 });
+      break;
+    case "recycling":
+      flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, COL.concrete);
+      s.box(0, 0.02, -0.15, 1.7, 0.45, 1.1, 0x7aaa6a, { top: 0x5a8a4a });
+      s.gable(0, 0.47, -0.15, 1.74, 1.14, 0.22, 0x4a7a40, false, 0x7aaa6a);
+      faceQuad(f, 0, 0, 0.4, -0.3, 0.3, 0.03, 0.36, 0xe8e4da, 0, 0.006);
+      break;
+    case "station": {
+      // Small local station: building, platform and canopy behind, lit name board.
+      flat(f, -1.99, -0.99, 1.99, 0.99, 0.02, 0xe4ddd0);
+      s.box(0, 0.02, 0.15, 2.4, 0.5, 0.7, 0xf4efe4, { top: 0xd8d2c6 });
+      s.gable(0, 0.52, 0.15, 2.5, 0.8, 0.22, 0x3a5a8a, false, 0xf4efe4);
+      faceQuad(f, 0, 0, 0.5, -0.5, 0.5, 0.03, 0.4, 0xe8f4ff, A_GLOW_LIGHT, 0.008);
+      s.box(0, 0.02, -0.65, 3.9, 0.12, 0.5, 0xc8c2b6, { top: 0xd8d2c6 });
+      flat(f, -1.9, -0.86, 1.9, -0.83, 0.122, 0xf2d24a);
+      s.box(0, 0.46, -0.65, 3.6, 0.03, 0.4, 0x5a6a7a);
+      for (let i = 0; i < 5; i++) s.box(-1.6 + i * 0.8, 0.12, -0.65, 0.04, 0.34, 0.04, 0x8a9098);
+      c.signs.wall("station", 0, 0.62, 0.51, 0.9, 0.16);
+      glow(c, 0, 0.3, 0.6, 1.4, 0xe8f4ff);
+      break;
+    }
+    case "busstop":
+      flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, COL.concrete);
+      s.box(0, 0.02, -0.25, 0.7, 0.3, 0.03, 0xb4d4e4);
+      s.box(0, 0.32, -0.12, 0.78, 0.03, 0.34, 0x2a8a4a);
+      s.box(0, 0.08, -0.18, 0.5, 0.03, 0.1, 0x9a6a44);
+      s.cylinder(0.38, 0.02, 0.3, 0.015, 0.015, 0.36, 5, 0x5a6068, { cap: false });
+      c.signs.wall("bus", 0.38, 0.33, 0.315, 0.14, 0.1);
+      break;
+    default: {
+      // Plaza: paving, fountain, benches, cherry trees, lamps.
+      flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xe0d6c4);
+      flat(f, -0.8, -0.8, 0.8, 0.8, 0.024, 0xd4c8b2);
+      s.cylinder(0, 0.02, 0, 0.36, 0.36, 0.07, 14, 0xc8c0b0, { top: 0x7ab8d8 });
+      s.cylinder(0, 0.09, 0, 0.05, 0.03, 0.18, 6, 0xc8c0b0, { cap: true });
+      for (const [x, z] of [[-0.7, -0.7], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7]] as const) cherryTree(c, x, z, 0.75);
+      for (const z of [-0.5, 0.5]) s.box(0, 0.06, z, 0.3, 0.025, 0.07, 0x9a6a44);
+      glow(c, 0, 0.2, 0, 0.9, 0xd8f0ff);
+    }
+  }
+}
+
+/** Floor bands on a block without the heavier block detail. */
+function wallBandsLite(c: Ctx, w: number, d: number, bz: number, floors: number, fh: number): void {
+  for (let fl = 1; fl < floors; fl++) c.s.box(0, fl * fh, bz, w + 0.02, 0.02, d + 0.02, 0xe0d8ca);
+}
+
 /** Two shop units side by side on a 2 x 1 lot become one wide shop squeezed from the 1 x 1 design. */
 function wideShop(c: Ctx, kind: ShopKind): void {
   sub(c, 0, 0, 0, (k) => shop(k, kind), [2, 1, 1]);
@@ -268,6 +374,8 @@ function buildInto(c: Ctx, kind: BuildingKind, variant: number, style: DistrictS
     case "myhouse":
       myHouse(c, Math.max(1, Math.min(MY_HOUSE_LEVELS.length, variant)));
       break;
+    default:
+      serviceModel(c, kind);
   }
   // A shop in a lane district sometimes gets a vending machine by the door.
   if (c.detail && CATALOG[kind].category === "shops" && CATALOG[kind].w === 1 && c.dr.next() < 0.3) vending(c, 0.38, 0.4, 0);
@@ -275,7 +383,8 @@ function buildInto(c: Ctx, kind: BuildingKind, variant: number, style: DistrictS
 
 /** Every game kind whose look depends on the district style. Parks, civic buildings and my house do not. */
 export function styled(kind: BuildingKind): boolean {
-  return kind !== "bank" && kind !== "museum" && kind !== "myhouse";
+  const c = CATALOG[kind].category;
+  return c !== "services" && kind !== "bank" && kind !== "museum" && kind !== "myhouse" && kind !== "plaza";
 }
 
 export function modelKey(kind: BuildingKind, variant: number, style: DistrictStyle): string {
