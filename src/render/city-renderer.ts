@@ -68,6 +68,10 @@ export class CityRenderer {
   /** Full city in the anime style. Built the first time the anime style is used. */
   private animeCity: AnimeCity | null = null;
   style: CityStyle = "anime";
+  /** Accessibility: no cloud drift or water ripples, no camera glide. */
+  reducedMotion = false;
+  /** Accessibility: gentler fireworks. */
+  reduceFlashing = false;
   previewOn = false;
   private savedView: ViewState | null = null;
 
@@ -139,6 +143,12 @@ export class CityRenderer {
     if (this.previewOn) this.applyPreviewRendering();
     else if (this.style === "anime") this.applyAnimeCityRendering();
     this.resize();
+  }
+
+  setAccessibility(reducedMotion: boolean, reduceFlashing: boolean): void {
+    this.reducedMotion = reducedMotion;
+    this.reduceFlashing = reduceFlashing;
+    this.controls.enableDamping = !reducedMotion;
   }
 
   /** Switch the whole city between the anime style and the classic look (fallback). The game is not touched. */
@@ -267,6 +277,7 @@ export class CityRenderer {
     this.keyboardCamera(dt);
     this.controls.update();
     if (this.previewOn && this.anime) {
+      this.anime.atmosphere.timeScale = this.reducedMotion ? 0 : 1;
       this.clampTo(this.anime.bounds);
       this.anime.update(game.clock.hour, dt, this.camera, this.controls.target, this.renderer);
       this.renderer.toneMappingExposure = this.anime.exposure;
@@ -282,6 +293,8 @@ export class CityRenderer {
 
     if (this.style === "anime") {
       const a = this.anime3d;
+      a.atmosphere.timeScale = this.reducedMotion ? 0 : 1;
+      a.fx.gentle = this.reduceFlashing;
       a.update(dt, this.camera, this.controls.target, this.renderer);
       this.renderer.toneMappingExposure = a.exposure;
       this.renderer.info.reset();

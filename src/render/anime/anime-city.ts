@@ -26,6 +26,7 @@ import { buildAnimeModel, modelKey, type AnimeModel } from "./city-models";
 import { CITY_SHADOWS } from "./config";
 import { signMaterial } from "./signs";
 import { createOutlineMaterial, createToonMaterial } from "./toon";
+import { WeatherFx } from "./weather-fx";
 
 /** Building chunk size in tiles (finer than the city's 32 so LOD and culling are tighter). */
 const CHUNK = 16;
@@ -254,6 +255,7 @@ export class AnimeCity {
   private waterMat = createWater();
   private halos: THREE.Points;
   private group = new THREE.Group();
+  readonly fx = new WeatherFx();
   private casterGroup = new THREE.Group();
   private seenRevision = -1;
   private seenHouseLevel = -1;
@@ -292,7 +294,7 @@ export class AnimeCity {
     this.halos = new THREE.Points(new THREE.BufferGeometry(), this.atmosphere.haloMaterial);
     this.halos.frustumCulled = false;
     this.halos.renderOrder = 4;
-    this.scene.add(this.halos);
+    this.scene.add(this.halos, this.fx.group);
 
     const per = Math.ceil(size / CHUNK);
     const sphereOf = (c: THREE.Vector3, r: number) => new THREE.Sphere(c, r + 4);
@@ -558,7 +560,9 @@ export class AnimeCity {
     this.stats.buildMs = performance.now() - t0;
 
     const hour = game.clock.hour;
-    const L = this.atmosphere.update(hour, dt, camera, target, renderer);
+    const look = game.calendar.current;
+    const L = this.atmosphere.update(hour, dt, camera, target, renderer, 1, look);
+    this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog);
     this.stats.shadowPasses = this.atmosphere.shadowPasses;
     this.exposure = this.atmosphere.exposure;
     this.signMat.color.setScalar(0.95 + L.glow * 0.5);

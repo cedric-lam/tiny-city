@@ -16,6 +16,10 @@ export const toonUniforms = {
   /** How much cast shadow shows: 1 = full; less by day when Cedric switches day shadows off (fallback). */
   uShadowAmount: { value: 1 },
   uWarm: { value: new THREE.Color(0xffc468) },
+  /** Seasons and weather (full city only; 0 everywhere else): autumn leaves, winter bareness, lying snow. */
+  uAutumn: { value: 0 },
+  uWinter: { value: 0 },
+  uSnowCover: { value: 0 },
   uSat: { value: SATURATION },
   uSoft: { value: 0 },
 };
@@ -157,10 +161,10 @@ export function createToonMaterial(opts: { lift?: number } = {}): THREE.MeshToon
       useBlendedSun(shader);
     }
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nvarying float vGlow;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;");
+      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying float vHeight;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;\nvHeight = position.y;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nvarying float vGlow;")
+      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nuniform float uAutumn;\nuniform float uWinter;\nuniform float uSnowCover;\nvarying float vGlow;\nvarying float vHeight;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -173,11 +177,23 @@ diffuseColor.rgb = max(mix(vec3(aLum), diffuseColor.rgb, uSat), 0.0);
 float aChroma = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(aLum), uSoft * 0.18 * smoothstep(0.2, 0.6, aChroma));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.95, 0.9), uSoft * 0.1 * (1.0 - aLum * 0.5));
+// Seasons: green that stands above the ground (leaves, hedges; not lawns) turns gold and red in autumn and
+// pale and bare in winter.
+float aLeaf = smoothstep(0.03, 0.12, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * smoothstep(0.06, 0.16, vHeight);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.5, 0.2) * (0.6 + aLum * 0.7), uAutumn * aLeaf * 0.85);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.54) * (0.7 + aLum * 0.5), uWinter * aLeaf * 0.7);
 float aSelf = 0.0;
 float aWin = 0.0;
 if (vGlow > 5.5) { aSelf = 0.18 * (1.0 - uGlow); }
 else if (vGlow > 4.5) { aWin = uGlow; diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, uGlow); }
 else if (vGlow > 3.5) { aSelf = 1.0; }`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+// Lying snow on everything that faces up (not on glowing signs and windows).
+float aUp = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.96, 1.0), uSnowCover * smoothstep(0.55, 0.85, aUp) * step(vGlow, 3.5));`,
       )
       .replace(
         "#include <emissivemap_fragment>",

@@ -68,6 +68,8 @@ export class Simulation {
   news: NewsItem[] = [];
   history: DaySnapshot[] = [];
   incident: IncidentId | null = null;
+  /** Shop income multiplier from today's events (set by the game each morning). */
+  eventBoost = 1;
 
   // Results (recomputed, not saved).
   readonly w: number;
@@ -324,7 +326,7 @@ export class Simulation {
   private computeBudget(shopJobs: number, officeJobs: number): void {
     const shopK = this.policies.shopLocal ? 1.25 : 1, officeK = this.policies.shopLocal ? 0.9 : 1;
     const festival = this.incident === "festival" ? 1.2 : 1;
-    const base = this.population * 2 + shopJobs * 6 * shopK * festival + officeJobs * 5 * officeK;
+    const base = this.population * 2 + shopJobs * 6 * shopK * festival * this.eventBoost + officeJobs * 5 * officeK;
     // Tuned so a grown city at the default 9 % earns about 1.3x its upkeep: relaxed, but taxes matter.
     this.income = Math.round(base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4));
     let upkeep = 0;
@@ -387,6 +389,11 @@ export class Simulation {
     this.hoursSince = Infinity;
     // Daily paper: one summary line.
     this.say("news.daily", { pop: this.population, happy: Math.round(this.happiness * 100), money: Math.round(this.money) }, day, hour);
+  }
+
+  /** A news line from elsewhere in the game (events). */
+  post(key: string, vars?: Record<string, string | number>): void {
+    this.say(key, vars, this.lastDay);
   }
 
   private say(key: string, vars?: Record<string, string | number>, day = this.lastDay, hour = 0): void {

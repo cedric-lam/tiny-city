@@ -1,6 +1,7 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
 import { LANGS, setLang, type Lang } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
+import { SettingsSheet, loadSettings } from "./ui/settings";
 import type { Quality } from "./game/config";
 import { Game } from "./game/game";
 import { CityRenderer } from "./render/city-renderer";
@@ -136,6 +137,11 @@ const hud = new Hud(document.body, {
 });
 const dashboard = new Dashboard(game);
 hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
+const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
+  document.body.style.setProperty("--ui-scale", String(st.textScale));
+  view.setAccessibility(st.reducedMotion, st.reduceFlashing);
+});
+hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
 const undoButton = hud.addSideButton("undo", () => game.undo(), "undo");
 const redoButton = hud.addSideButton("redo", () => game.redo(), "redo");
 input.onToolChange = (tool) => hud.setTool(tool);
@@ -183,6 +189,7 @@ function frame(now: number): void {
   labels.update();
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
   dashboard.update(dt);
+  settingsSheet.update(dt);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;
 

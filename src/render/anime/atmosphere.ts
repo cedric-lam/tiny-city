@@ -251,6 +251,16 @@ export interface ShadowBudget {
   maxDistance: number;
 }
 
+/** Weather and season amounts the full city passes in (game/calendar.ts WorldLook). */
+export interface WeatherLook {
+  cloud: number;
+  rain: number;
+  snow: number;
+  autumn: number;
+  winter: number;
+  snowCover: number;
+}
+
 export interface AtmosphereOptions {
   /** Centre of the ridgelines and the field plain. */
   centre: [number, number];
@@ -285,6 +295,8 @@ export class AnimeAtmosphere {
   readonly haloMaterial = createHaloMaterial();
   exposure = 1;
   time = 0;
+  /** 0 freezes cloud drift and water ripples (reduce motion setting). */
+  timeScale = 1;
   /** Number of shadow-map passes requested on the last update (0, 1 or 2): the shadow cost of that frame. */
   shadowPasses = 0;
   private lightScratch: Light;
@@ -466,10 +478,35 @@ export class AnimeAtmosphere {
     f.addScaledVector(dir, -f.y / dir.y);
   }
 
-  /** Follow the clock. `extraFade` multiplies cast-shadow strength (1 = normal). Returns the light of this hour. */
-  update(hour: number, dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, renderer: THREE.WebGLRenderer, extraFade = 1): Light {
-    this.time += dt;
+  /**
+   * Follow the clock. `extraFade` multiplies cast-shadow strength (1 = normal). `weather` (full city only) dims
+   * the sun and greys the sky with cloud, pulls the haze in with rain and snow, and sets the season colours.
+   * Returns the light of this hour.
+   */
+  update(hour: number, dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, renderer: THREE.WebGLRenderer, extraFade = 1, weather?: WeatherLook): Light {
+    this.time += dt * this.timeScale;
     const L = lightAt(hour, this.light);
+    if (weather) {
+      const c = weather.cloud;
+      const grey = ca.setRGB(0.62, 0.66, 0.72).multiplyScalar(0.55 + 0.45 * (1 - L.glow));
+      L.skyTop.lerp(grey, c * 0.7);
+      L.skyHorizon.lerp(grey, c * 0.5);
+      L.cloud.lerp(L.cloudShade, c * 0.5);
+      L.fog.lerp(grey, c * 0.45);
+      L.sunIntensity *= 1 - 0.55 * c;
+      L.hemiIntensity *= 1 + 0.12 * c;
+      L.sat *= 1 - 0.2 * c;
+      L.fogNear *= 1 - 0.4 * weather.rain - 0.3 * weather.snow;
+      L.fogFar *= 1 - 0.35 * weather.rain - 0.3 * weather.snow;
+      extraFade *= 1 - 0.85 * c;
+      toonUniforms.uAutumn.value = weather.autumn;
+      toonUniforms.uWinter.value = weather.winter;
+      toonUniforms.uSnowCover.value = weather.snowCover;
+    } else {
+      toonUniforms.uAutumn.value = 0;
+      toonUniforms.uWinter.value = 0;
+      toonUniforms.uSnowCover.value = 0;
+    }
     const el = THREE.MathUtils.degToRad(L.elevation);
     const az = THREE.MathUtils.degToRad(L.azimuth);
     const dir = this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));

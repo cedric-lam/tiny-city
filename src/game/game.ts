@@ -6,6 +6,7 @@ import { Clock } from "./clock";
 import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
 import { BRIDGE } from "./city";
+import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 
@@ -44,6 +45,8 @@ export class Game {
   readonly clock = new Clock();
   readonly traffic: Traffic;
   readonly sim: Simulation;
+  readonly calendar: Calendar;
+  private seenDay = -1;
   private readonly grower: AutoGrow;
   autoGrowing = false;
   private growTimer = 0;
@@ -57,7 +60,8 @@ export class Game {
     this.traffic = new Traffic(this.city);
     this.grower = new AutoGrow(this.city);
     this.sim = new Simulation(this.city);
-    this.systems.push(this.sim);
+    this.calendar = new Calendar(seed);
+    this.systems.push(this.sim, this.calendar);
   }
 
   update(dt: number): void {
@@ -75,7 +79,21 @@ export class Game {
       }
     }
     this.traffic.update(dt);
-    this.sim.update(this.lastHours, this.clock.day, this.clock.hour, dt);
+    const c = this.clock;
+    if (c.day !== this.seenDay) {
+      this.seenDay = c.day;
+      const today = eventsOn(c.dayOfYear);
+      this.sim.eventBoost = today.reduce((k, e) => k * e.shops, 1);
+      for (const e of today) if (e.id === "nightMarket" || eventStart(e.id) === c.dayOfYear) this.sim.post(`news.event.${e.id}`);
+    }
+    this.sim.update(this.lastHours, c.day, c.hour, dt);
+    this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
+  }
+
+  /** Test control: jump to the first day of an event (keeps the hour). */
+  jumpToEvent(id: EventId): void {
+    this.clock.setDayOfYear(eventStart(id));
+    this.calendar.settle(this.clock.day, this.clock.dayOfYear, this.clock.hour);
   }
 
   /** Changes whenever anything worth saving changes. */
