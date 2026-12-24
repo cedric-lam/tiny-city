@@ -86,7 +86,7 @@ export const STRINGS = {
   "hint.tree": { en: "Click to plant a tree on empty land.", "zh-Hant": "點擊空地種樹。", ja: "空き地をクリックして木を植えます。" },
   "hint.remove": { en: "Click a building, road or tree to remove it.", "zh-Hant": "點擊建築、道路或樹木將其移除。", ja: "建物・道路・木をクリックして撤去。" },
   "hint.bulldoze": { en: "Click one corner, then the other, to clear an area. Your own house is never bulldozed.", "zh-Hant": "點一角再點對角，清理一個範圍。你的家不會被推平。", ja: "角をクリックし、対角をクリックして整地。自宅は消えません。" },
-  "hint.move": { en: "Click a building to pick it up, then click where it should go. Esc puts it back.", "zh-Hant": "點擊建築拿起，再點新位置。Esc 放回原處。", ja: "建物をクリックして持ち上げ、置き場所をクリック。Esc で戻します。" },
+  "hint.move": { en: "Click a building to pick it up (refunded), then click where it should go. Ctrl+Z puts it back.", "zh-Hant": "點擊建築拿起（退回費用），再點新位置。Ctrl+Z 放回原處。", ja: "建物をクリックして持ち上げ（返金）、置き場所をクリック。Ctrl+Z で元に戻します。" },
   "hint.copy": { en: "Click a building to copy it, then click to place copies. Esc stops.", "zh-Hant": "點擊建築複製，再點擊放置副本。Esc 停止。", ja: "建物をクリックしてコピーし、クリックで配置。Esc で終了。" },
   "hint.pan": { en: "Drag to move the map, right-drag or Q/E to turn, wheel or pinch to zoom. WASD also moves.", "zh-Hant": "拖曳移動地圖，右鍵拖曳或 Q/E 旋轉，滾輪或雙指縮放。WASD 亦可移動。", ja: "ドラッグで移動、右ドラッグか Q/E で回転、ホイールかピンチでズーム。WASD でも移動。" },
   "rot.auto": { en: "Facing {dir} (towards the road). Press R to turn.", "zh-Hant": "朝向{dir}（面向道路）。按 R 旋轉。", ja: "向き：{dir}（道路側）。R で回転。" },
@@ -202,7 +202,7 @@ export const STRINGS = {
 export type StringKey = keyof typeof STRINGS;
 
 /** Game messages (English, from src/game) and their translations. `{0}`, `{1}`… are captured parts. */
-export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?: number[] }[] = [
+export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?: number[]; nested?: number[] }[] = [
   { re: /^(.+) built in (.+)\.$/, t: { en: "{0} built in {1}.", "zh-Hant": "已在{1}建成{0}。", ja: "{1}に{0}を建てました。" }, kinds: [0], places: [1] },
   { re: /^(.+) was removed\.$/, t: { en: "{0} was removed.", "zh-Hant": "已移除{0}。", ja: "{0}を撤去しました。" }, kinds: [0] },
   { re: /^Your house was removed\.$/, t: { en: "Your house was removed.", "zh-Hant": "已移除你的家。", ja: "自宅を撤去しました。" } },
@@ -221,13 +221,16 @@ export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?
   { re: /^Back to your city\.$/, t: { en: "Back to your city.", "zh-Hant": "返回你的城市。", ja: "自分の街に戻りました。" } },
   { re: /^Welcome! Pick a tool on the left, or press Auto-grow to see a whole city\.$/, t: { en: "Welcome! Pick a tool on the left, or press Auto-grow to see a whole city.", "zh-Hant": "歡迎！在左邊選一個工具，或按「自動建城」看看整個城市。", ja: "ようこそ！左の道具を選ぶか、自動街づくりで街全体を見てみましょう。" } },
   { re: /^No saved city yet\.$/, t: { en: "No saved city yet.", "zh-Hant": "還沒有已儲存的城市。", ja: "保存された街はまだありません。" } },
-  { re: /^Undone: (.+)\.$/, t: { en: "Undone: {0}.", "zh-Hant": "已復原：{0}。", ja: "元に戻しました：{0}。" } },
-  { re: /^Redone: (.+)\.$/, t: { en: "Redone: {0}.", "zh-Hant": "已重做：{0}。", ja: "やり直しました：{0}。" } },
+  { re: /^Undone: (.+)\.$/, t: { en: "Undone: {0}.", "zh-Hant": "已復原：{0}。", ja: "元に戻しました：{0}。" }, nested: [0] },
+  { re: /^Redone: (.+)\.$/, t: { en: "Redone: {0}.", "zh-Hant": "已重做：{0}。", ja: "やり直しました：{0}。" }, nested: [0] },
   { re: /^Nothing to undo\.$/, t: { en: "Nothing to undo.", "zh-Hant": "沒有可復原的步驟。", ja: "元に戻す操作はありません。" } },
   { re: /^Nothing to redo\.$/, t: { en: "Nothing to redo.", "zh-Hant": "沒有可重做的步驟。", ja: "やり直す操作はありません。" } },
   { re: /^(.+) unlocks at (\d+) residents\.$/, t: { en: "{0} unlocks at {1} residents.", "zh-Hant": "{0}在居民達 {1} 人時解鎖。", ja: "{0}は住民 {1} 人で解禁されます。" }, kinds: [0] },
   { re: /^Not enough money: this (road|bridge) costs (\d+)\. Income arrives every morning\.$/, t: { en: "Not enough money: this {0} costs {1}. Income arrives every morning.", "zh-Hant": "資金不足：這段路需要 {1}。每天早上會有收入。", ja: "資金が足りません：費用 {1}。収入は毎朝入ります。" } },
   { re: /^Not enough money: (.+) costs (\d+)\. Income arrives every morning\.$/, t: { en: "Not enough money: {0} costs {1}. Income arrives every morning.", "zh-Hant": "資金不足：{0}需要 {1}。每天早上會有收入。", ja: "資金が足りません：{0}は {1}。収入は毎朝入ります。" }, kinds: [0] },
+  { re: /^(.+) picked up\. Click where it should go$/, t: { en: "{0} picked up. Click where it should go.", "zh-Hant": "已拿起{0}。點擊新位置放下。", ja: "{0}を持ち上げました。置き場所をクリック。" }, kinds: [0] },
+  { re: /^(.+) picked up\. Click where it should go\.$/, t: { en: "{0} picked up. Click where it should go.", "zh-Hant": "已拿起{0}。點擊新位置放下。", ja: "{0}を持ち上げました。置き場所をクリック。" }, kinds: [0] },
+  { re: /^Use Remove and place your house again to move it\.$/, t: { en: "Use Remove and place your house again to move it.", "zh-Hant": "要搬家，請先移除再重新放置你的家。", ja: "自宅を動かすには、撤去してから置き直してください。" } },
   { re: /^A building is there\.$/, t: { en: "A building is there.", "zh-Hant": "那裏已有建築。", ja: "そこには建物があります。" } },
   { re: /^That's a road\.$/, t: { en: "That's a road.", "zh-Hant": "那是道路。", ja: "そこは道路です。" } },
   { re: /^There's already a tree there\.$/, t: { en: "There's already a tree there.", "zh-Hant": "那裏已經有樹。", ja: "そこにはもう木があります。" } },
@@ -292,7 +295,7 @@ export function translateMessage(msg: string): string {
   for (const p of MESSAGE_PATTERNS) {
     const m = p.re.exec(msg);
     if (!m) continue;
-    const parts = m.slice(1).map((v, i) => (p.kinds?.includes(i) && KIND_BY_LABEL[v] ? t(KIND_BY_LABEL[v]) : p.places?.includes(i) ? districtName(v) : v));
+    const parts = m.slice(1).map((v, i) => (p.kinds?.includes(i) && KIND_BY_LABEL[v] ? t(KIND_BY_LABEL[v]) : p.places?.includes(i) ? districtName(v) : p.nested?.includes(i) ? translateMessage(v + ".").replace(/[.。]$/, "") : v));
     return fill(p.t[lang], Object.fromEntries(parts.map((v, i) => [String(i), v])));
   }
   return msg;

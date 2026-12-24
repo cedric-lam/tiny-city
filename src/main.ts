@@ -136,6 +136,8 @@ const hud = new Hud(document.body, {
 });
 const dashboard = new Dashboard(game);
 hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
+const undoButton = hud.addSideButton("undo", () => game.undo(), "undo");
+const redoButton = hud.addSideButton("redo", () => game.redo(), "redo");
 input.onToolChange = (tool) => hud.setTool(tool);
 input.onRotationText = (text) => hud.setRotation(text);
 hud.setTool(input.tool);
@@ -181,6 +183,8 @@ function frame(now: number): void {
   labels.update();
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
   dashboard.update(dt);
+  undoButton.disabled = !game.canUndo;
+  redoButton.disabled = !game.canRedo;
 
   // Autosave shortly after the last change (not on every auto-grow step), and the camera every 15 s.
   if (game.changeStamp !== savedStamp) {

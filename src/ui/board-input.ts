@@ -58,9 +58,15 @@ export class BoardInput {
   }
 
   private key(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     if (this.view.previewOn) return;
     const k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); this.game.undo(); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); this.game.redo(); }
+      return;
+    }
+    if (e.altKey) return;
     if (k === "escape") return this.cancel();
     if (k === "r" && this.tool.type === "build") {
       this.manualRot = ((this.manualRot ?? this.autoRot) + 1) % 4;
@@ -105,6 +111,17 @@ export class BoardInput {
       case "tree":
         game.placeTree(t.x, t.z);
         break;
+      case "copy": {
+        // Eyedropper: pick up the kind under the cursor and keep building it.
+        const b = game.city.buildingAt(t.x, t.z);
+        if (b && b.kind !== "myhouse") this.setTool({ type: "build", kind: b.kind });
+        break;
+      }
+      case "move": {
+        const r = game.pickUp(t.x, t.z);
+        if (r.ok && r.kind) this.setTool({ type: "build", kind: r.kind });
+        break;
+      }
       case "remove": {
         const b = game.city.buildingAt(t.x, t.z);
         if (b?.kind === "myhouse") {

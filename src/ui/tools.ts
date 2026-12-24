@@ -61,6 +61,13 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
       { id: "bulldoze", label: "tool.bulldoze", icon: "🚜", key: "B", tool: { type: "bulldoze" }, hint: "hint.bulldoze" },
     ],
   },
+  {
+    title: "pal.edit",
+    buttons: [
+      { id: "move", label: "tool.move", icon: "✥", key: "M", tool: { type: "move" }, hint: "hint.move" },
+      { id: "copy", label: "tool.copy", icon: "⧉", key: "C", tool: { type: "copy" }, hint: "hint.copy" },
+    ],
+  },
 ];
 
 export const PAN_HINT: StringKey = "hint.pan";
