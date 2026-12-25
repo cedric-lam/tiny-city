@@ -70,6 +70,12 @@ export class Simulation {
   incident: IncidentId | null = null;
   /** Shop income multiplier from today's events (set by the game each morning). */
   eventBoost = 1;
+  /** Set by the civics system (phase 3, G): tourism, goods and education income less the cost of sickness. */
+  extraIncome = 0;
+  /** Set by the civics system: culture and reputation, less open troubles. */
+  happinessBonus = 0;
+  /** Called after every recompute (the civics system reads the fresh numbers). */
+  onRecompute: () => void = () => {};
 
   // Results (recomputed, not saved).
   readonly w: number;
@@ -323,7 +329,7 @@ export class Simulation {
       const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0)));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -359,6 +365,7 @@ export class Simulation {
     this.computeBudget(shopJobs, officeJobs);
     this.computeDistricts(homes);
     this.checkMilestones();
+    this.onRecompute();
   }
 
   private computeBudget(shopJobs: number, officeJobs: number): void {
@@ -366,7 +373,7 @@ export class Simulation {
     const festival = this.incident === "festival" ? 1.2 : 1;
     const base = this.population * 2 + shopJobs * 6 * shopK * festival * this.eventBoost + officeJobs * 5 * officeK;
     // Tuned so a grown city at the default 9 % earns about 1.3x its upkeep: relaxed, but taxes matter.
-    this.income = Math.round(base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4));
+    this.income = Math.max(0, Math.round(base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4)) + this.extraIncome);
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;

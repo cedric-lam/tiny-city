@@ -230,3 +230,24 @@ Cost (Balanced 14:00, grown city): default 112 calls / 907k (E3 not measured sep
 Tests: `tests/game/terraform.test.ts`, `tests/game/waterfront.test.ts`; 98 unit tests pass. Headless: dig a 48-tile pond by clicks, two piers and 2 ferries, fill 7 river tiles, New Year decor and signs at 20:00, signs gone at 23:30, bakery hover shows hours.
 
 Screenshots: `docs/phase3/f1-pond.png`, `f2-ferry.png`, `f4-signs-newyear.png`, `f5-halloween.png`.
+
+## Checkpoint G — deeper simulation (done, gentle by design)
+
+New `game/civics.ts`, saved in `ext.civics`. It reads the main simulation after every recompute and feeds back two numbers: extra income and a happiness bonus.
+- **Education**: the well-educated share moves 5 % a day towards what schools and libraries allow (20–95 %). Above 30 % it raises office income.
+- **Healthcare**: clinic coverage and pollution decide how many people are off sick each day. Sick days cost a little income.
+- **Networks**: network strain = 1 − the lowest of power, water and waste coverage. Low power makes power cuts possible.
+- **Economy chain**: each harbour job supplies about four shop jobs. Well-supplied shops earn up to 20 % more.
+- **Tourism**: attractions (TV tower 400 a day, temple 160, museum 120, pier, station, plazas, parks) times appeal (happiness, transport, culture, reputation, festival days) gives tourists a day and their spending.
+- **Culture**: museums, libraries, the temple, the TV tower and plazas against the population. It adds up to +4 % happiness.
+- **Gentle troubles**: at most one new trouble a day (about a 30 % chance, at most three open, never in towns under 30 buildings): a small fire where fire cover is thin, a burst pipe, a power cut when power is short, a flooded street by the water on rainy days. A marker floats over the building, and a news line names the district. Fix one in the Report (60 % of the cost, +2 reputation), or walk there and press Space (free, +3 reputation, 200 thank-you to your wallet). After three days the city fixes it at full cost. Nobody is hurt, and nothing is destroyed.
+- **Reputation** (0–100) drifts daily towards happiness, services and culture, less open troubles.
+- **Elections** every 28 days (from 20 buildings). The vote share comes mostly from reputation, with a small random swing. A win adds 2,000 + 500 per term to the budget. A loss is gentle: no game over, the council asks for better services, and reputation gets a fresh start at 45 or more.
+- Report → **City life** shows all of it: education, healthcare, off sick, strain, goods supply, tourists and their income, culture, reputation, days to the election and the polls, the last result, the net extra income, and the open troubles with Fix now and Go.
+- Effect on a plain auto-grown city (4,201 buildings): extra income −381 a day (sickness slightly outweighs tourism). Income 26,640 against upkeep 23,910 a day, so still positive. Existing saves gain these effects when loaded. An old save without `ext.civics` starts at reputation 50, the next election 28 days after day 0, and no troubles (tested).
+- Also fixed: the performance panel showed "100 (auto)%"; it now reads "100% (auto)".
+- Tests: `tests/game/civics.test.ts` (4). 102 unit tests pass. Headless: a trouble appears, its marker shows, the Report lists it, and Fix now clears it.
+
+Screenshots: `docs/phase3/g-trouble.png`, `docs/phase3/g-report.png`.
+
+Not attempted in G: separate water and power pipe networks you lay by hand (utilities remain coverage by capacity), and traffic accidents.

@@ -20,6 +20,7 @@ export function newsText(n: NewsItem): string {
     const list = String(v.unlocks ?? "").split(",").filter(Boolean).map(kindName).join(", ");
     v.unlocks = list ? t("news.unlocks", { list }) : "";
   }
+  if (typeof v.place === "string") v.place = districtName(v.place);
   const key = n.key as StringKey;
   return t(key, v);
 }
@@ -28,6 +29,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 export class Dashboard {
+  /** Set by main: move the camera to a place. */
+  onGo: (x: number, z: number) => void = () => {};
   readonly root: HTMLElement;
   private body: HTMLElement;
   private open = false;
@@ -156,6 +159,34 @@ export class Dashboard {
     kv(tr, "dash.trains", fmt(this.game.transit.trainCount));
     kv(tr, "dash.bikes", fmt(bikes));
     bar(tr, t("dash.congestion"), traffic.congestion());
+
+    const civ = this.game.civics;
+    const life = section("dash.cityLife");
+    bar(life, t("dash.educated"), civ.educated);
+    bar(life, t("dash.health"), civ.health);
+    kv(life, "dash.sick", fmt(civ.sick));
+    bar(life, t("dash.strain"), civ.networkStrain);
+    bar(life, t("dash.goods"), civ.goodsSupply);
+    kv(life, "dash.tourists", `${fmt(civ.tourists)} · +${fmt(civ.tourismIncome)}`);
+    bar(life, t("dash.culture"), civ.culture);
+    bar(life, t("dash.reputation"), civ.reputation / 100);
+    kv(life, "dash.election", t("dash.electionIn", { days: Math.max(0, civ.nextElection - this.game.clock.day), pct: Math.round(civ.voteShare(this.game.clock.day) * 100) }));
+    if (civ.lastVote !== null) life.append(el("div", { class: "note" }, t("dash.lastVote", { pct: civ.lastVote, terms: civ.terms })));
+    life.append(el("div", { class: "note" }, t("dash.extra", { amount: (sim.extraIncome >= 0 ? "+" : "") + fmt(sim.extraIncome) })));
+    if (!civ.troubles.length) life.append(el("div", { class: "note" }, t("dash.noTrouble")));
+    civ.troubles.forEach((tr, i) => {
+      const row = el("div", { class: "row wrap" });
+      row.append(el("span", { class: "grow" }, t(`trouble.${tr.kind}` as StringKey, { place: districtName(this.game.city.districtName(Math.floor(tr.x), Math.floor(tr.z))) })));
+      const fix = el("button", {}, t("dash.fix"));
+      fix.addEventListener("click", () => {
+        civ.fixNow(i);
+        this.render();
+      });
+      const go = el("button", {}, t("places.go"));
+      go.addEventListener("click", () => this.onGo(tr.x, tr.z));
+      row.append(fix, go);
+      life.append(row);
+    });
 
     const cov = section("dash.coverage");
     for (const s of SERVICES) bar(cov, t(SERVICE_KEYS[s]), sim.serviceShare[s]);

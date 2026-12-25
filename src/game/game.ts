@@ -18,6 +18,7 @@ import { Ferries } from "./ferries";
 import { Player } from "./player";
 import { Activities } from "./activities";
 import { Terraform } from "./terraform";
+import { Civics } from "./civics";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
@@ -64,6 +65,7 @@ export class Game {
   readonly activities: Activities;
   readonly scenario: ScenarioSystem;
   readonly terraform: Terraform;
+  readonly civics: Civics;
   private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
@@ -97,7 +99,9 @@ export class Game {
     this.activities.walkedRef = () => this.player.walked;
     this.scenario = new ScenarioSystem(this.city, this.sim);
     this.terraform = new Terraform(this.city);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform);
+    this.civics = new Civics(this.city, this.sim);
+    this.sim.onRecompute = () => this.civics.derive();
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics);
   }
 
   update(dt: number): void {
@@ -126,6 +130,7 @@ export class Game {
     }
     this.sim.update(this.lastHours, c.day, c.hour, dt);
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
+    this.civics.update(c.day, this.calendar.weather(c.day, c.dayOfYear) === "rain");
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
@@ -152,6 +157,11 @@ export class Game {
   /** Space in walk mode: do whatever is here (dig, pick up, photograph, deliver, start a shift, garden, watch an animal). */
   interact(): Result {
     if (!this.player.active) return this.say(false, "Start walking first (G).");
+    const help = this.civics.helpAt(this.player.x, this.player.z);
+    if (help) {
+      this.life.wallet += help.reward;
+      return this.report(help);
+    }
     return this.report(this.activities.interact(this.player.x, this.player.z, this.clock.hour, this.clock.day));
   }
 
@@ -588,6 +598,7 @@ export class Game {
     this.clock.day = Math.floor(d.day);
     this.loadExtensions(d.ext);
     this.activities.settle(this.clock.day);
+    this.civics.settle();
     this.setClockSpeed(d.clockSpeed);
     return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.`), view: d.view };
   }

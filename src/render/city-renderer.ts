@@ -420,6 +420,7 @@ export class CityRenderer {
     const game = this.game;
     this.followPlayer(dt);
     this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
+    this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());
     this.overlay.update(dt);
     this.keyboardCamera(dt);

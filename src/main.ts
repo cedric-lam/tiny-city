@@ -151,6 +151,10 @@ const hud = new Hud(document.body, {
   },
 });
 const dashboard = new Dashboard(game);
+dashboard.onGo = (x, z) => {
+  dashboard.toggle(false);
+  view.focus(x, z, 25);
+};
 hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
 const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
@@ -213,7 +217,9 @@ function updateWalkPrompt(): void {
     const p = game.player;
     const a = A.actionAt(p.x, p.z, game.clock.hour, game.clock.day);
     const parts: string[] = [];
-    if (a) {
+    const tr = game.civics.troubleNear(p.x, p.z);
+    if (tr) parts.push(t("act.help", { what: t(`troubleShort.${tr.kind}` as StringKey) }));
+    if (a && !tr) {
       const b = "building" in a ? game.city.buildings.get(a.building) : undefined;
       const vars: Record<string, string> = {};
       if (a.type === "animal" && a.spot.species) vars.species = t(`sp.${a.spot.species}` as StringKey);

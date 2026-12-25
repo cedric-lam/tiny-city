@@ -49,6 +49,9 @@ export class DecorLayer {
   private signs: THREE.InstancedMesh;
   private decor: Record<Decor, THREE.InstancedMesh>;
   private key = "";
+  /** Markers over buildings with a trouble (phase 3, G): orange for fire, blue for water, yellow for power. */
+  private markers: THREE.InstancedMesh;
+  private markerKey = "";
   /** Counts shown (for checks). */
   shown = { signs: 0, decor: 0 };
 
@@ -62,7 +65,26 @@ export class DecorLayer {
       tanabata: inst(merge([new THREE.CylinderGeometry(0.012, 0.016, 0.6, 5).translate(0, 0.3, 0), ...[0.35, 0.45, 0.52].map((y, i) => new THREE.BoxGeometry(0.03, 0.07, 0.005).translate(i % 2 ? 0.04 : -0.04, y, 0))]), toon(0x60b050)),
       snowman: inst(merge([new THREE.SphereGeometry(0.09, 8, 6).translate(0, 0.09, 0), new THREE.SphereGeometry(0.06, 8, 6).translate(0, 0.22, 0)]), toon(0xf4f8ff)),
     };
-    this.group.add(this.signs, ...Object.values(this.decor));
+    this.markers = inst(new THREE.OctahedronGeometry(0.22).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    this.group.add(this.signs, ...Object.values(this.decor), this.markers);
+  }
+
+  /** Markers for troubles: x, z, height of the roof, kind. */
+  setTroubles(list: { x: number; z: number; y: number; kind: string }[]): void {
+    const key = list.map((t) => `${t.x},${t.z},${t.kind}`).join("|");
+    if (key === this.markerKey) return;
+    this.markerKey = key;
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color();
+    list.forEach((t, i) => {
+      m.makeTranslation(t.x, t.y + 0.7, t.z);
+      this.markers.setMatrixAt(i, m);
+      this.markers.setColorAt(i, c.set(t.kind === "fire" ? 0xff7030 : t.kind === "powerCut" ? 0xffe040 : 0x40a8ff));
+    });
+    this.markers.count = list.length;
+    this.markers.visible = list.length > 0;
+    this.markers.instanceMatrix.needsUpdate = true;
+    this.markers.instanceColor!.needsUpdate = true;
   }
 
   update(city: City, target: THREE.Vector3, hour: number, day: number, dayOfYear: number, night: number): void {
