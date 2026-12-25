@@ -9,6 +9,7 @@ import { kindName, onLangChange, t, translateMessage, type StringKey } from "./i
 import { confirmBox } from "./modal";
 import { decodeShare, encodeShare } from "../game/share";
 import { codeBox, pasteBox } from "./share-ui";
+import { icon } from "./icons";
 
 const PCT = new Set<ObjectiveType>(["happiness", "coverage", "landValue"]);
 
@@ -180,7 +181,7 @@ export class ScenarioSheet {
       const target = el("input", { type: "number", min: "0", max: PCT.has(o.type) ? "100" : "1000000000", value: String(o.target), "aria-label": t("sc.target") }) as HTMLInputElement;
       target.addEventListener("change", () => (o.target = Math.max(0, Math.min(PCT.has(o.type) ? 100 : 1e9, Math.floor(Number(target.value) || 0)))));
       r.append(target);
-      const del = el("button", { class: "danger" }, "✕");
+      const del = el("button", { class: "danger" }, icon("✕"));
       del.setAttribute("aria-label", t("bp.delete"));
       del.disabled = d.objectives.length <= 1;
       del.addEventListener("click", () => {

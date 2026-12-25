@@ -6,6 +6,7 @@ import { el } from "./hud";
 import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
 import { parsePack, resolvePacks, type ContentPack, type PackProblem } from "../game/content-pack";
+import type { IconStyle } from "./icons";
 
 const KEY = "tiny-city.settings";
 const PACKS_KEY = "tiny-city.packs";
@@ -67,9 +68,12 @@ export interface Settings {
   reduceFlashing: boolean;
   /** Automatic quality (render resolution). */
   adaptive: boolean;
+  /** Emoji icons, letter badges, or automatic (letters where this machine cannot draw an emoji). */
+  icons: IconStyle;
 }
 
-const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true };
+const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true, icons: "auto" };
+const ICON_STYLES: IconStyle[] = ["auto", "emoji", "letters"];
 const SCALES = [0.9, 1, 1.15, 1.3, 1.5];
 const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -82,6 +86,7 @@ export function loadSettings(): Settings {
       reduceFlashing: raw.reduceFlashing === true,
       // Off by default under automated browsers (scripted measurements need a fixed resolution).
       adaptive: typeof raw.adaptive === "boolean" ? raw.adaptive : !navigator.webdriver,
+      icons: ICON_STYLES.includes(raw.icons) ? raw.icons : "auto",
     };
   } catch {
     return { ...DEFAULTS, adaptive: !navigator.webdriver };
@@ -183,6 +188,16 @@ export class SettingsSheet {
     });
     sizeRow.append(el("span", {}, t("set.textScale")), size);
     disp.append(sizeRow);
+    const iconRow = el("label", { class: "slider" });
+    const icons = el("select", { id: "set-icons" });
+    for (const v of ICON_STYLES) icons.append(el("option", { value: v }, t(`set.icons.${v}` as StringKey)));
+    icons.value = s.icons;
+    icons.addEventListener("change", () => {
+      s.icons = icons.value as IconStyle;
+      this.save();
+    });
+    iconRow.append(el("span", {}, t("set.icons")), icons);
+    disp.append(iconRow);
     const check = (key: StringKey, field: "reducedMotion" | "reduceFlashing" | "adaptive", id: string) => {
       const lab = el("label", { class: "check" });
       const box = el("input", { type: "checkbox", id });

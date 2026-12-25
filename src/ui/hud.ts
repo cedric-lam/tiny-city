@@ -6,6 +6,7 @@ import type { Game } from "../game/game";
 import type { PerfNumbers } from "../render/city-renderer";
 import { LANGS, getLang, onLangChange, t, translateMessage, type Lang, type StringKey } from "./i18n";
 import { PALETTE, PAN_HINT, type Tool, type ToolButton } from "./tools";
+import { badgeText, icon, onIconChange, useBadge } from "./icons";
 
 export interface HudActions {
   selectTool(tool: Tool): void;
@@ -235,6 +236,7 @@ export class Hud {
     this.message = el("div", { id: "message", role: "status", "aria-live": "polite" });
     root.append(this.message);
     onLangChange(() => this.relabel());
+    onIconChange(() => this.relabel());
     this.setPreview(false);
     this.setDayShadows(true);
   }
@@ -258,13 +260,17 @@ export class Hud {
   private toolButton(b: ToolButton): HTMLButtonElement {
     const button = el("button");
     const name = el("span");
+    const ic = el("span", { "aria-hidden": "true" });
     const apply = () => {
       button.title = t(b.hint);
       name.textContent = t(b.label);
+      const badge = useBadge(b.icon);
+      ic.className = badge ? "icon badge" : "icon emoji";
+      ic.textContent = badge ? badgeText(t(b.label)) : b.icon;
     };
     apply();
     this.relabels.push(apply);
-    button.append(el("span", {}, b.icon), name);
+    button.append(ic, name);
     if (b.key) button.append(el("span", { class: "key" }, b.key));
     button.addEventListener("click", () => this.actions.selectTool(this.isActive(b) ? { type: "none" } : b.tool));
     this.toolButtons.set(b.id, button);
@@ -372,7 +378,7 @@ export class Hud {
       hintText = `${t("cost", { cost: game.sim.costOf(kind).toLocaleString() })} · ${hintText}`;
       if (!game.sim.isUnlocked(kind)) hintText = `${t("dash.unlock", { pop: game.sim.unlockedAt(kind) })} · ${hintText}`;
     }
-    this.moneyLine.textContent = `💰 ${Math.round(game.sim.money).toLocaleString()} · ☺ ${Math.round(game.sim.happiness * 100)}% · 👥 ${game.sim.population.toLocaleString()}`;
+    this.moneyLine.textContent = `${icon("💰")} ${Math.round(game.sim.money).toLocaleString()} · ${icon("☺")} ${Math.round(game.sim.happiness * 100)}% · ${icon("👥")} ${game.sim.population.toLocaleString()}`;
 
     const m = game.message;
     const key = `${m.ok}|${m.message}|${hintText}`;

@@ -382,6 +382,20 @@ export class CityRenderer {
     return h;
   }
 
+  /**
+   * Height of the top of whatever stands on a world point: a roof (on its ground level) or the ground. The
+   * building on `skipTile` (if any) counts as ground, so a tour can look at the foot of a tower.
+   */
+  obstacleAt(x: number, z: number, skipId = -1): number {
+    const tx = Math.floor(x), tz = Math.floor(z);
+    const c = this.game.city;
+    if (!c.inBounds(tx, tz)) return 0;
+    const b = c.buildingAt(tx, tz);
+    const ground = c.surfaceY(x, z);
+    if (!b || b.id === skipId) return ground;
+    return this.roofAt(tx, tz) + c.levelY(b.x, b.z);
+  }
+
   /** Keep the walking player in view: pull the camera in front of any building between it and the player. */
   private unblockCamera(): void {
     const t = this.controls.target;

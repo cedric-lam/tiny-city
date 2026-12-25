@@ -7,6 +7,7 @@ import type { Game } from "../game/game";
 import { el } from "./hud";
 import { t, translateMessage } from "./i18n";
 import { confirmBox } from "./modal";
+import { icon } from "./icons";
 
 export const PENDING_KEY = "tiny-city.pending-gen";
 export const BACKUP_KEY = "tiny-city.save.backup";
@@ -78,7 +79,7 @@ export function generatorSection(game: Game, done: () => void): () => HTMLElemen
     };
     const seedIn = num(state.seed, (n) => (state.seed = n));
     seedIn.id = "gen-seed";
-    const dice = el("button", { id: "gen-random" }, "🎲");
+    const dice = el("button", { id: "gen-random" }, icon("🎲"));
     dice.setAttribute("aria-label", t("gen.random"));
     dice.addEventListener("click", () => {
       state.seed = Math.floor(Math.random() * 1e6);

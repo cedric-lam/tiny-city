@@ -28,6 +28,7 @@ import { BoardInput } from "./ui/board-input";
 import { Hud, el } from "./ui/hud";
 import { Labels } from "./ui/labels";
 import { confirmBox } from "./ui/modal";
+import { icon, setIconStyle } from "./ui/icons";
 
 const QUALITY_KEY = "tiny-city.quality";
 const DAY_SHADOWS_KEY = "tiny-city.anime-day-shadows";
@@ -174,6 +175,7 @@ const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
   view.setAdaptive(st.adaptive);
+  setIconStyle(st.icons);
 });
 settingsSheet.getView = () => view.getView();
 settingsSheet.onImported = (v) => {
@@ -318,7 +320,7 @@ function updateTownLife(dt: number): void {
       const v = { ...(ln.vars ?? {}) };
       if (typeof v.place === "string") v.place = districtName(v.place);
       if (typeof v.event === "string") v.event = t(`event.${v.event}` as StringKey);
-      radio.textContent = `📻 ${t(ln.key as StringKey, v)}`;
+      radio.textContent = `${icon("📻")} ${t(ln.key as StringKey, v)}`;
     }
     const n = game.story.unread;
     hallButton.textContent = n ? `${t("hall.open")} (${n})` : t("hall.open");
@@ -398,7 +400,7 @@ const pad = new GamepadInput(game, view, {
   interact: () => game.interact(),
 });
 // Touch and small screens: one button folds the side panels away.
-const fold = el("button", { id: "panels-toggle", "aria-label": t("ui.panels") }, "☰");
+const fold = el("button", { id: "panels-toggle", "aria-label": t("ui.panels") }, icon("☰"));
 fold.addEventListener("click", () => document.body.classList.toggle("panels-hidden"));
 document.body.append(fold);
 if (matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
@@ -521,5 +523,5 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  void import("./dev-tools").then((m) => m.installDevTools(game, view, input));
+  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours }));
 }

@@ -65,3 +65,47 @@ Screenshots: `docs/phase4/l1-hills-anime.png`, `l1-hills-top.png`, `l1-hills-cla
 - Tests: `tests/game/networks.test.ts` (simple mode ignores lines; detailed mode connection, partial and full service, overload; waste routes; powered and unpowered hubs; cost, upkeep, undo, save, load, bulldoze).
 
 Screenshots: `docs/phase4/l3-lines.png`, `l3-overlay-power.png` (one row on the line, the far row not), `l3-overlay-waste.png`.
+
+### L4 Phase-3 known issues (done; one edge case left on tours)
+- **Tours no longer pass through towers.** Each frame the tour tilts the camera up just enough that the camera,
+  and its view of the point it looks at, stay above the roofs. It checks now and 0.3, 0.7 and 1.2 s ahead on the
+  glide, so it rises before it reaches a tower. It rises at up to 2.5 radians a second and eases back to the
+  player's own tilt at 0.25 radians a second when the way is clear. The building being shown does not count as
+  in the way. Timelapse uses the same rule. Code: `src/render/camera-clear.ts` (pure, unit-tested) and
+  `src/ui/tours.ts`.
+  - Measured on the grown demo city (4,201 buildings), whole tour in 1/30 s steps (4,337 frames, 16 stops):
+
+    | Start view | Before: camera inside a building | Before: view through a roof | After: inside | After: through a roof |
+    |---|---|---|---|---|
+    | distance 18, tilt 72° | 5 frames | 763 frames | 0 | 21 |
+    | distance 30, tilt 62° | 0 | 500 | 0 | 17 |
+
+  - The frames left are all in the office quarter. There, the glide's look point is a narrow street between
+    office blocks, and the camera is already nearly overhead, so a block edge still covers the street. The
+    camera itself stays outside. The cost is 0.05–0.07 ms a frame, and only while a tour runs.
+- **Ferries keep to open water and handle long routes.**
+  - Routes are A* over water in eight directions, with no corner cutting. Each tile costs more the nearer it is
+    to the bank: +4 beside the bank, +1.2 two tiles out, +0.35 three tiles out.
+  - Each route is then straightened where a straight run stays at least two tiles from the bank, and its corners
+    are rounded only where the rounding stays on water.
+  - The old 600-tile limit is gone. Long routes cruise faster, so a trip takes about 75 s at most (normal speed
+    1.6 tiles/s). Routes are cached until the terrain changes.
+  - Hovering a pier says whether a ferry runs from it, or that it needs another pier on the same water.
+  - Tests: `tests/game/ferries.test.ts`. On a 40 × 40 lake, no route point leaves the two-tile margin after the
+    dock, and the route is under 1.4 × the straight distance. A bent three-tile channel keeps over 70 % of the
+    route in its middle. A serpentine river route over 600 tiles stays on water. Separate waters get no route.
+    On the real map, a corner-to-corner route is found in under 0.4 s and the reverse comes from the cache.
+- **Icons no longer depend on one Windows font.**
+  - Emoji use a font stack covering Windows, macOS, Linux, Android and Firefox (Segoe UI Emoji, Apple Color
+    Emoji, Noto Color Emoji, Twemoji Mozilla and others).
+  - At start the game draws each emoji on a small canvas and compares the result with a code point no font has.
+    Where an emoji cannot be drawn, a palette button shows a letter badge taken from its own label (e.g. "Ro"
+    for Road, "道" in Chinese). The home-room furniture shows the item's initial. Inline symbols (money,
+    happiness, letters, stars, ticks, close buttons, the radio) switch to characters from the WGL4 set, which
+    every desktop text font has.
+  - **Settings → Icons** forces Emoji or Letters.
+  - Tests: `tests/ui/icons.test.ts` checks that every stand-in is a WGL4 or Latin-1 character, that every
+    inline `icon()` call has a stand-in, the style choice, and the badges in every language.
+  - Screenshots: `docs/phase4/l4-icons-emoji-missing.png` is this build machine with emoji forced on. It has no
+    emoji font, so the icons are blank: the phase-3 problem. `l4-icons-auto.png` is the same machine on
+    Automatic, with letter badges. Symbols the machine can draw (▲ ▼ ≈ ✂) stay as they are.

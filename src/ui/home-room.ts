@@ -5,6 +5,7 @@ import type { Game } from "../game/game";
 import { itemSpec } from "../game/life";
 import { el } from "./hud";
 import { itemName, onLangChange, t, translateMessage } from "./i18n";
+import { EMOJI_FONTS, badgeText, useBadge } from "./icons";
 
 const ICONS: Record<string, string> = {
   sofa: "🛋", lamp: "🏮", kotatsu: "🍵", bookcase: "📚", plant: "🪴", fridge: "🧊", tv: "📺", futon: "🛏", planter: "🌱", birdhouse: "🐦",
@@ -168,8 +169,19 @@ export class HomeRoom {
       ctx.fillRect(-CELL * 0.4, -CELL * 0.4, CELL * 0.8, CELL * 0.8);
       ctx.fillStyle = "#5a4630";
       ctx.fillRect(-CELL * 0.4, -CELL * 0.4, CELL * 0.8, 5); // back edge shows which way it faces
-      ctx.font = `${Math.round(CELL * 0.45)}px sans-serif`;
-      ctx.fillText(ICONS[p.id] ?? "◼", 0, 3);
+      const glyph = ICONS[p.id] ?? "◼";
+      const name = itemName(p.id, itemSpec(p.id, this.game.life.extraItems)?.name ?? p.id);
+      if (useBadge(glyph)) {
+        // No emoji font: the item's initial on a coloured tile.
+        ctx.fillStyle = "#c9b48a";
+        ctx.fillRect(-CELL * 0.22, -CELL * 0.2, CELL * 0.44, CELL * 0.4);
+        ctx.fillStyle = "#2a2418";
+        ctx.font = `bold ${Math.round(CELL * 0.26)}px sans-serif`;
+        ctx.fillText(badgeText(name), 0, 1);
+      } else {
+        ctx.font = `${Math.round(CELL * 0.45)}px ${EMOJI_FONTS}`;
+        ctx.fillText(glyph, 0, 3);
+      }
       ctx.restore();
       ctx.fillStyle = "#2a2418";
       ctx.font = "10px sans-serif";

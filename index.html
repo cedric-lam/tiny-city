@@ -32,6 +32,10 @@
       button.on { background: var(--btn-on); border-color: var(--accent); color: #f0d6a8; }
       button:disabled { opacity: 0.45; cursor: default; }
       button .key { margin-left: auto; color: var(--text-dim); font-size: 11px; padding-left: 8px; }
+      /* Icons (phase 4, L4): emoji from whichever emoji font the system has; letter badges where none can draw them. */
+      .icon { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; }
+      .icon.emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Twemoji Mozilla", "EmojiOne Color", "Android Emoji", "Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", sans-serif; }
+      .icon.badge { min-width: 1.9em; height: 1.45em; border-radius: 5px; background: #2b3a52; color: #dbe6f5; font-size: 0.78em; font-weight: 700; letter-spacing: 0.02em; }
       #title { top: 10px; left: 10px; width: 228px; }
       #title .name { font-size: 17px; font-weight: 700; color: #e6c48a; letter-spacing: 0.02em; }
       #title .stats { color: var(--text-dim); margin-top: 3px; line-height: 1.5; }

@@ -3,6 +3,7 @@ import { districtName, onLangChange, t } from "./i18n";
 import { DISTRICTS } from "../game/districts";
 import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
+import { icon, onIconChange } from "./icons";
 
 export class Labels {
   private districts: HTMLElement[] = [];
@@ -19,8 +20,10 @@ export class Labels {
     }
     this.home = document.createElement("div");
     this.home.className = "label home";
-    this.home.textContent = "⭐ " + t("kind.myhouse");
-    onLangChange(() => (this.home.textContent = "⭐ " + t("kind.myhouse")));
+    const homeText = () => (this.home.textContent = icon("⭐") + " " + t("kind.myhouse"));
+    homeText();
+    onLangChange(homeText);
+    onIconChange(homeText);
     root.append(this.home);
   }
 

@@ -2,12 +2,14 @@
 import type { Game } from "./game/game";
 import type { CityRenderer } from "./render/city-renderer";
 import type { BoardInput } from "./ui/board-input";
+import type { Tours } from "./ui/tours";
 
-export function installDevTools(game: Game, view: CityRenderer, input: BoardInput): void {
+export function installDevTools(game: Game, view: CityRenderer, input: BoardInput, extra: { tours: Tours }): void {
   const tc = {
     game,
     view,
     input,
+    tours: extra.tours,
     /** Screen position of the centre of a tile. */
     tileScreen(x: number, z: number) {
       return view.toScreen(x + 0.5, 0, z + 0.5);

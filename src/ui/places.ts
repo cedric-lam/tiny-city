@@ -7,6 +7,7 @@ import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, translateMessage } from "./i18n";
 import { decodeShare, parseSharedView } from "../game/share";
 import { pasteBox } from "./share-ui";
+import { icon } from "./icons";
 
 const KEY = "tiny-city.bookmarks";
 export const MAX_BOOKMARKS = 20;
@@ -190,7 +191,7 @@ export class PlacesSheet {
         this.view.setView(m);
         this.toggle(false);
       });
-      const del = el("button", { class: "danger" }, "✕");
+      const del = el("button", { class: "danger" }, icon("✕"));
       del.setAttribute("aria-label", t("bp.delete"));
       del.addEventListener("click", () => {
         const l = loadBookmarks();

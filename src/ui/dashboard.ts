@@ -7,6 +7,7 @@ import type { Game } from "../game/game";
 import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
 import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
+import { icon } from "./icons";
 
 const SERVICE_KEYS: Record<string, StringKey> = {
   power: "svc.power", water: "svc.water", waste: "svc.waste", fire: "svc.fire", health: "svc.health", education: "svc.education",
@@ -217,7 +218,7 @@ export class Dashboard {
     for (const m of MILESTONES) {
       const reached = sim.milestonesReached.includes(m);
       const unlocks = BUILDING_KINDS.filter((k) => (CATALOG[k].unlock ?? 0) === m).map(kindName);
-      ms.append(el("div", { class: reached ? "ms done" : "ms" }, `${reached ? "✔" : "○"} ${fmt(m)}${unlocks.length ? " · " + unlocks.join(", ") : ""}`));
+      ms.append(el("div", { class: reached ? "ms done" : "ms" }, `${icon(reached ? "✔" : "○")} ${fmt(m)}${unlocks.length ? " · " + unlocks.join(", ") : ""}`));
     }
 
     const hist = section("dash.history");
@@ -230,7 +231,7 @@ export class Dashboard {
     for (const d of sim.districts) {
       if (!d.buildings) continue;
       const tr = el("tr");
-      tr.append(el("td", {}, districtName(d.name)), el("td", {}, fmt(d.population)), el("td", {}, `☺ ${pct(d.happiness)}`), el("td", {}, `◆ ${pct(d.landValue)}`));
+      tr.append(el("td", {}, districtName(d.name)), el("td", {}, fmt(d.population)), el("td", {}, `${icon("☺")} ${pct(d.happiness)}`), el("td", {}, `${icon("◆")} ${pct(d.landValue)}`));
       table.append(tr);
     }
     dist.append(table);

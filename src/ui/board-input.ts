@@ -458,6 +458,12 @@ export class BoardInput {
       hl.textContent = `${tr("hours.span", { open: `${h.open}:00`, close: `${h.close}:00` })}${days ? " · " + days : ""} · ${tr(open ? "hours.openNow" : "hours.closedNow")}`;
       this.hoverEl.append(hl);
     }
+    if (b?.kind === "pier") {
+      const fl = document.createElement("div");
+      fl.className = this.game.ferries.linked.has(b.id) ? "dim" : "bad";
+      fl.textContent = tr(this.game.ferries.linked.has(b.id) ? "ferry.linked" : "ferry.lonely");
+      this.hoverEl.append(fl);
+    }
     if (reason) {
       const r = document.createElement("div");
       r.className = bad ? "bad" : "dim";

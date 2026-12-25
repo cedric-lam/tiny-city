@@ -4,6 +4,7 @@
 import { GAME_PACK_API, PACK_FORMAT, validatePack } from "../game/content-pack";
 import { el } from "./hud";
 import { onLangChange, t, type StringKey } from "./i18n";
+import { icon } from "./icons";
 
 const KINDS = ["furniture", "clothing", "food", "fish", "insect", "fossil", "art"] as const;
 const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
@@ -138,7 +139,7 @@ export class PackEditor {
     d.requires.forEach((r, i) => {
       const row = el("div", { class: "row wrap" });
       row.append(this.input(r.id, (v) => (r.id = v.trim()), { "aria-label": t("pe.id"), maxlength: "32" }), this.input(r.min, (v) => (r.min = v.trim()), { "aria-label": t("pe.version"), maxlength: "14" }));
-      const del = el("button", { class: "danger" }, "✕");
+      const del = el("button", { class: "danger" }, icon("✕"));
       del.addEventListener("click", () => {
         d.requires.splice(i, 1);
         this.render();
@@ -166,7 +167,7 @@ export class PackEditor {
         this.render();
       });
       row1.append(kind, this.input(it.name, (v) => (it.name = v), { "aria-label": t("pe.name"), maxlength: "40" }), this.input(it.price, (v) => (it.price = Math.floor(Number(v) || 0)), { "aria-label": t("pe.price"), min: "1", max: "100000" }));
-      const del = el("button", { class: "danger" }, "✕");
+      const del = el("button", { class: "danger" }, icon("✕"));
       del.setAttribute("aria-label", t("bp.delete"));
       del.addEventListener("click", () => {
         d.items.splice(i, 1);

@@ -5,6 +5,7 @@ import type { Game } from "../game/game";
 import { CHAPTERS, STAMP_COUNT, TREAT_SET, type Metric, type Quest } from "../game/story";
 import { el } from "./hud";
 import { districtName, itemName, kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
+import { icon } from "./icons";
 
 export class TownHall {
   readonly root: HTMLElement;
@@ -93,7 +94,7 @@ export class TownHall {
       for (const gl of ch.goals) bar(story, this.goal(gl.metric, gl.target), S.progress(gl), gl.target);
       story.append(el("div", { class: "dim" }, t("hall.reward", { n: ch.reward.toLocaleString() })));
     } else story.append(el("div", { class: "ok" }, t("hall.storyDone")));
-    if (S.chapter > 0) story.append(el("div", { class: "dim" }, CHAPTERS.slice(0, S.chapter).map((c) => "✔ " + t(`story.${c.id}.title` as StringKey)).join(" · ")));
+    if (S.chapter > 0) story.append(el("div", { class: "dim" }, CHAPTERS.slice(0, S.chapter).map((c) => icon("✔") + " " + t(`story.${c.id}.title` as StringKey)).join(" · ")));
 
     const board = section("hall.board");
     if (!S.board.length) board.append(el("div", { class: "note" }, t("hall.boardEmpty")));
@@ -124,7 +125,7 @@ export class TownHall {
     const mail = section("hall.mail", { n: S.unread });
     if (!S.mail.length) mail.append(el("div", { class: "note" }, t("hall.noMail")));
     for (const m of [...S.mail].reverse().slice(0, 15)) {
-      const r = el("button", { class: `letter${m.read ? "" : " unread"}` }, `${m.read ? "✉" : "📩"} ${t("dash.dayN", { day: m.day + 1 })} · ${this.from(m.from)}`);
+      const r = el("button", { class: `letter${m.read ? "" : " unread"}` }, `${icon(m.read ? "✉" : "📩")} ${t("dash.dayN", { day: m.day + 1 })} · ${this.from(m.from)}`);
       r.addEventListener("click", () => {
         S.markRead(m.id);
         this.reading = this.reading === m.id ? null : m.id;
@@ -141,7 +142,7 @@ export class TownHall {
     col.append(st);
     col.append(el("div", { class: "dim" }, t("hall.treats", { n: S.treats.length, total: TREAT_SET.length })));
     const tr = el("div", { class: "ach" });
-    for (const id of TREAT_SET) tr.append(el("span", { class: S.treats.includes(id) ? "on" : "off" }, `${S.treats.includes(id) ? "★" : "☆"} ${itemName(id, id)}`));
+    for (const id of TREAT_SET) tr.append(el("span", { class: S.treats.includes(id) ? "on" : "off" }, `${icon(S.treats.includes(id) ? "★" : "☆")} ${itemName(id, id)}`));
     col.append(tr);
     col.append(el("div", { class: "note" }, t("hall.collNote", { species: Object.keys(g.activities.seen).length, museum: g.life.donated.length })));
   }

@@ -5,6 +5,7 @@ import { itemSpec, type ItemKind } from "../game/life";
 import { el } from "./hud";
 import { districtName, itemName, kindName, onLangChange, t, type StringKey } from "./i18n";
 import { ACHIEVEMENTS, RECIPES, SPECIES } from "../game/activities";
+import { icon } from "./icons";
 
 export class LifePanel {
   readonly root: HTMLElement;
@@ -66,7 +67,7 @@ export class LifePanel {
 
   /** Run a life action, show a localised status line, redraw. */
   private act(r: { ok: boolean; item?: string }, okKey: StringKey = "life.ok"): void {
-    this.status = r.ok ? t(okKey, { item: r.item ? this.name(r.item) : "✔" }) : t("life.no");
+    this.status = r.ok ? t(okKey, { item: r.item ? this.name(r.item) : icon("✔") }) : t("life.no");
     this.render();
   }
 
@@ -100,7 +101,7 @@ export class LifePanel {
       r.append(el("span", {}, label), el("b", {}, value));
       bank.append(r);
     };
-    kv(t("life.wallet"), `💰 ${L.wallet.toLocaleString()}`);
+    kv(t("life.wallet"), `${icon("💰")} ${L.wallet.toLocaleString()}`);
     kv(t("life.savings"), L.savings.toLocaleString());
     kv(t("life.loan"), L.loan ? `${L.loan.toLocaleString()} (${t("life.perDay", { n: L.instalment })})` : "—");
     const br = row(bank);
@@ -116,7 +117,7 @@ export class LifePanel {
     button(ar, t("life.fish"), () => this.act(L.catchOne("fish", day, c.dayOfYear, c.hour, this.attempts++), "life.caught"));
     button(ar, t("life.bugs"), () => this.act(L.catchOne("insect", day, c.dayOfYear, c.hour, this.attempts++), "life.caught"));
     const goals = section("life.goals");
-    for (const goal of L.goals) goals.append(el("div", { class: goal.done ? "ms done" : "ms" }, `${goal.done ? "✔" : "○"} ${t(`goal.${goal.id}` as StringKey)} (${goal.progress}/${goal.target})`));
+    for (const goal of L.goals) goals.append(el("div", { class: goal.done ? "ms done" : "ms" }, `${icon(goal.done ? "✔" : "○")} ${t(`goal.${goal.id}` as StringKey)} (${goal.progress}/${goal.target})`));
 
     const shop = section("life.shop");
     for (const it of L.stock(day)) {
@@ -185,7 +186,7 @@ export class LifePanel {
     const list = el("div", { class: "ach" });
     for (const a of ACHIEVEMENTS) {
       const on = A.unlocked[a.id] !== undefined;
-      list.append(el("span", { class: on ? "on" : "off", title: `${Math.min(A.stats[a.stat], a.target)} / ${a.target}` }, `${on ? "★" : "☆"} ${t(`ach.${a.id}` as StringKey)}`));
+      list.append(el("span", { class: on ? "on" : "off", title: `${Math.min(A.stats[a.stat], a.target)} / ${a.target}` }, `${icon(on ? "★" : "☆")} ${t(`ach.${a.id}` as StringKey)}`));
     }
     ach.append(list);
 
@@ -206,7 +207,7 @@ export class LifePanel {
       const info = g.residentInfo(p.id);
       const card = el("div", { class: "person" });
       const likes = t("life.likes", { kind: t(`ik.${L.likes(p) as ItemKind}` as StringKey) });
-      card.append(el("div", { class: "who" }, `${p.name} · ${t(`pers.${p.personality}` as StringKey)} · ♥ ${p.friendship}`));
+      card.append(el("div", { class: "who" }, `${p.name} · ${t(`pers.${p.personality}` as StringKey)} · ${icon("♥")} ${p.friendship}`));
       if (info) {
         const pr = info.profile;
         const where = pr.placeKind ? kindName(pr.placeKind) : "";
