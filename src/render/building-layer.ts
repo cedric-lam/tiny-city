@@ -4,13 +4,14 @@ import { BUILDING_KINDS, CATALOG, MY_HOUSE_MAX_LEVEL, type BuildingKind } from "
 import type { City } from "../game/city";
 import { hash2 } from "../game/rng";
 import { LodInstances } from "./lod-instances";
-import { buildModel } from "./models";
+import { buildModel, classicVariant } from "./models";
 
 /** Near and far geometry per model key, built on first use and shared with the placement preview. */
 export class ModelCache {
   private cache = new Map<string, { near: THREE.BufferGeometry; far: THREE.BufferGeometry; triangles: [number, number] }>();
 
   get(kind: BuildingKind, variant: number): { near: THREE.BufferGeometry; far: THREE.BufferGeometry; triangles: [number, number] } {
+    variant = classicVariant(kind, variant);
     const key = `${kind}:${variant}`;
     let m = this.cache.get(key);
     if (!m) {
@@ -27,7 +28,7 @@ export class ModelCache {
     const out: [BuildingKind, number][] = [];
     for (const kind of BUILDING_KINDS) {
       if (kind === "myhouse") for (let l = 1; l <= MY_HOUSE_MAX_LEVEL; l++) out.push([kind, l]);
-      else for (let v = 0; v < CATALOG[kind].variants; v++) out.push([kind, v]);
+      else for (let v = 0; v < CATALOG[kind].variants; v++) if (classicVariant(kind, v) === v) out.push([kind, v]);
     }
     return out;
   }
@@ -54,6 +55,8 @@ export class BuildingLayer {
   constructor(private city: City, private models: ModelCache, private material: THREE.Material) {}
 
   private set(kind: BuildingKind, variant: number): LodInstances {
+    // Phase-4 variants share their classic model's instanced mesh, so the classic look has no extra draw calls.
+    variant = classicVariant(kind, variant);
     const key = `${kind}:${variant}`;
     let s = this.sets.get(key);
     if (!s) {

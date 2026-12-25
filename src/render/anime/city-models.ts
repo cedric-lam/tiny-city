@@ -14,6 +14,7 @@ import {
 } from "./props";
 import { SignList, type SignName } from "./signs";
 import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
+import { crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, playground, rowHouses, shopDecor, terraceTower } from "./variants";
 
 /** Palettes and habits per district style. */
 interface StyleSpec {
@@ -383,6 +384,19 @@ function apartmentLot(c: Ctx, variant: number, st: StyleSpec): void {
   }
 }
 
+/** One of the two ground-floor shop fronts of a mixed-use block (half -1 left, 1 right). */
+const FRONTS: [SignName, number, number][] = [["ramen", 0xd8322c, 0xffd890], ["cafe", 0x3a7a4a, 0xffe0a8], ["books", 0x2a4a7a, 0xfff0d0], ["bakery", 0xd84a3a, 0xffe6b0], ["pharmacy", 0x2a7ad8, 0xf4fbff], ["clothes", 0xe86a9a, 0xfff0f4]];
+function shopFront(c: Ctx, half: number, st: StyleSpec): void {
+  const [sign, awning, inside] = pick(c.r, FRONTS);
+  const x = half * 0.46, front = -0.28 + 0.65;
+  faceQuad(c.f, 0, x, front, -0.36, 0.36, 0.04, 0.24, inside, A_GLOW_WINDOW_LIT, 0.006);
+  c.s.box(x, 0.25, front + 0.08, 0.8, 0.03, 0.16, awning);
+  c.s.box(x, 0.28, front + 0.01, 0.62, 0.07, 0.02, 0xf6f4ee);
+  c.signs.wall(sign, x, 0.315, front + 0.025, 0.56, 0.06, 0);
+  if (c.detail) glow(c, x, 0.15, front + 0.1, 0.5, 0xffc070);
+  void st;
+}
+
 /** Grocery on a 2 x 2 lot: the convenience store squeezed from 3 x 2 (car park in front). */
 function grocery(c: Ctx): void {
   sub(c, 0, 0, 0, konbini, [2 / 3, 1, 1]);
@@ -392,13 +406,29 @@ function buildInto(c: Ctx, kind: BuildingKind, variant: number, style: DistrictS
   const st = STYLES[style];
   switch (kind) {
     case "house":
-      house(c, { roofs: st.roofs, walls: st.walls, tall: st.tall, sakura: st.sakura && variant === 3 });
-      if (st.sakura && variant === 3) cherryTree(c, 0.34, 0.34, 0.6);
+      // Phase 4, N1: variants 4 to 7 are new looks; 0 to 3 are unchanged.
+      if (variant === 4) machiya(c, st);
+      else if (variant === 5) modernHouse(c, st);
+      else if (variant === 6) farmhouse(c, st);
+      else if (variant === 7) rowHouses(c, st);
+      else {
+        house(c, { roofs: st.roofs, walls: st.walls, tall: st.tall, sakura: st.sakura && variant === 3 });
+        if (st.sakura && variant === 3) cherryTree(c, 0.34, 0.34, 0.6);
+      }
       break;
     case "apartment":
-      apartmentLot(c, variant, st);
+      if (variant === 3) danchi(c, st);
+      else if (variant === 4) mixedUse(c, st, (k, half) => shopFront(k, half, st));
+      else apartmentLot(c, variant, st);
       break;
     case "office": {
+      if (variant >= 4) {
+        const floors = Math.max(5, (variant === 4 ? 9 : 14) + st.lift);
+        const glass = variant === 4 ? 0xa8c8d8 : 0x8ab4d4;
+        if (variant === 4) terraceTower(c, floors, glass);
+        else crownTower(c, floors, glass);
+        break;
+      }
       const floors = Math.max(4, [6, 8, 10, 13][variant % 4] + st.lift);
       const glass = [0x9ccbe8, 0xa8d4e0, 0x8ab8d8, 0xb4d0e4][variant % 4];
       officeBlock(c, floors, pick(c.r, [0xe8e6e0, 0xd8dce2, 0xf0ebe2, 0xc8ccd4]), glass);
@@ -433,7 +463,8 @@ function buildInto(c: Ctx, kind: BuildingKind, variant: number, style: DistrictS
       civicBlock(c, 3, 2, 0xf2ece0, 0x6a5a5a, "museum", true);
       break;
     case "park":
-      pocketPark(c, variant === 1, st.sakura);
+      if (variant === 2) playground(c, st);
+      else pocketPark(c, variant === 1, st.sakura);
       break;
     case "myhouse":
       myHouse(c, Math.max(1, Math.min(MY_HOUSE_LEVELS.length, variant)));
@@ -441,6 +472,8 @@ function buildInto(c: Ctx, kind: BuildingKind, variant: number, style: DistrictS
     default:
       serviceModel(c, kind);
   }
+  // Shop variants 1 and 2 add decoration in front (phase 4, N1).
+  if (CATALOG[kind].category === "shops" && CATALOG[kind].w === 1) shopDecor(c, variant);
   // A shop in a lane district sometimes gets a vending machine by the door.
   if (c.detail && CATALOG[kind].category === "shops" && CATALOG[kind].w === 1 && c.dr.next() < 0.3) vending(c, 0.38, 0.4, 0);
 }

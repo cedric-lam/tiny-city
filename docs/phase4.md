@@ -373,3 +373,42 @@ assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
   and its name, and costs are 0; the Settings description; the town tip changes to the jobs tip; and the Report
   shows advice and goals. The phase-3 mouse test still gives 10 PASS.
 - Screenshots: `docs/phase4/m2-newgame.png`, `m2-report.png`, `m2-tip.png`.
+
+## Checkpoint N — content and art
+
+### N1 Building variants, roofs, signs, awnings, decoration and a playground (done)
+- **New looks** in the anime style (`src/render/anime/variants.ts`). They are added at the end of each kind's
+  variant list, so variants 0 to n−1 and every saved city look exactly as before:
+  - **Houses** (4 → 8 looks):
+    - a machiya townhouse with a wooden lattice, a tiled eave, a noren and a lantern;
+    - a modern house with offset white boxes, a timber panel, solar panels and a carport;
+    - an old farmhouse with a big hipped roof, an engawa, a pond, stepping stones and a stone lantern;
+    - two narrow row houses.
+  - **Apartments** (3 → 5): a danchi slab (balcony stripes, stair towers, laundry, a playground strip,
+    bicycles), and a mixed-use block with two ground-floor shop fronts (awnings, lit fronts, signs from the
+    sign atlas) and flats above.
+  - **Offices** (4 → 6): a stepped tower with planted terraces, and a slim glass tower with a lit crown and an
+    aircraft light.
+  - **Parks** (2 → 3): a playground with a slide, swings, a sandpit, a spring rider, benches and trees.
+  - **Small shops** (cafe, bakery, bookshop, clothing: 1 → 3 looks): planters, an A-board and a bicycle; or
+    nobori banners, a bench and a string of lanterns.
+- New buildings and auto-grow pick from all looks, so the demo city now mixes them in.
+- **Instanced and LOD-scaled**: the new looks go into the same merged chunk meshes as the rest, so they add no
+  draw calls. Their far versions keep the silhouette with front and side windows only. Triangles (near / far):
+  machiya 134 / 48, modern 254 / 72, farmhouse 168 / 42, row houses 168 / 78, danchi 834 / 154, mixed-use
+  610 / 162, terrace tower 788 / 162, crown tower 1,382 / 296, playground 419 / 210. For comparison: house
+  look 0 is 284 / 66, apartments 0 is 715 / 156, office 0 is 414 / 88.
+- **Classic look**: the classic models are unchanged. Phase-4 looks use an older classic model and share its
+  instanced mesh, so the classic look gets no extra draw calls.
+- **Performance** (headless, the grown 4,201-building demo city, Balanced, 14:00), phase 3 K → N1:
+
+  | View | Draw calls | Triangles |
+  |---|---|---|
+  | default | 112 → 112 | 907k → 880k |
+  | closer | 119 → 119 | 887k → 892k |
+
+  Dusk and night: 117 / 901k and 116 / 900k (default), 124 / 910k and 123 / 908k (closer). Update CPU stays at
+  0.65–0.96 ms. **Balanced is not slower.**
+- Screenshots: `docs/phase4/n1-variants-day.png`, `n1-variants-dusk.png`, `n1-variants-night.png`,
+  `n1-variants-classic.png`. They show the new looks in two rows (top: four houses and five shop looks; bottom:
+  danchi, mixed-use, terrace tower, crown tower, playground).

@@ -535,7 +535,18 @@ function service(kind: BuildingKind, detail: boolean): Shape {
 const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
+/** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */
+const CLASSIC_VARIANTS: Partial<Record<BuildingKind, number>> = { house: 4, apartment: 3, office: 4, park: 2 };
+
+/** The classic model a variant uses (the same number, or an older look for phase-4 variants; shops have one). */
+export function classicVariant(kind: BuildingKind, variant: number): number {
+  if (kind === "myhouse") return variant;
+  const n = CLASSIC_VARIANTS[kind];
+  return n ? variant % n : 0;
+}
+
 export function buildModel(kind: BuildingKind, variant: number, detail: boolean): Shape {
+  variant = classicVariant(kind, variant);
   switch (kind) {
     case "house":
       return house(variant, detail);

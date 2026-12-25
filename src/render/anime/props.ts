@@ -263,14 +263,14 @@ export function vending(c: Ctx, x: number, z: number, face = 0): void {
   faceQuad(f, face, x + nx * 0.05, z + nz * 0.05, -0.04, 0.04, 0.06, 0.09, 0x1a1a1a);
 }
 
-function nobori(c: Ctx, x: number, z: number, colour: number): void {
+export function nobori(c: Ctx, x: number, z: number, colour: number): void {
   c.s.cylinder(x, 0.02, z, 0.008, 0.008, 0.5, 4, 0xd0d0cc, { cap: false });
   faceQuad(c.f, 0, x + 0.04, z, -0.035, 0.035, 0.2, 0.48, colour, 0, 0);
   faceQuad(c.f, 2, x + 0.04, z, -0.035, 0.035, 0.2, 0.48, colour, 0, 0);
 }
 
 /** Paper lantern (chochin). */
-function lantern(c: Ctx, x: number, y: number, z: number, r: number, colour = COL.lantern): void {
+export function lantern(c: Ctx, x: number, y: number, z: number, r: number, colour = COL.lantern): void {
   glow(c, x, y, z, r * 9, colour === COL.lantern ? 0xff7048 : 0xffe0a8);
   c.s.ball(x, y, z, r, colour, { rings: 3, segments: 5, sy: 1.3, glow: A_GLOW_LIGHT });
   c.s.box(x, y + r * 1.25, z, r * 1.1, r * 0.25, r * 1.1, 0x1a1a1a);
