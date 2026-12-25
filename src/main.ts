@@ -1,4 +1,5 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
+import type { OverlayMode } from "./render/overlay";
 import { LANGS, setLang, type Lang } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
 import { LifePanel } from "./ui/life-panel";
@@ -52,6 +53,7 @@ function saveNow(): void {
   if (r.ok) savedStamp = game.changeStamp;
 }
 
+let chosenOverlay: OverlayMode = "none";
 let dayShadows = true;
 try {
   dayShadows = localStorage.getItem(DAY_SHADOWS_KEY) !== "off";
@@ -103,6 +105,10 @@ const hud = new Hud(document.body, {
       ? { ok: true, message: "Anime style preview: one prototype district. Try Day and Dusk. Your city is not changed." }
       : { ok: true, message: "Back to your city." };
   },
+  setOverlay: (mode) => {
+    chosenOverlay = mode as OverlayMode;
+    view.overlay.setMode(chosenOverlay);
+  },
   setLang: (l) => {
     setLang(l);
     try {
@@ -153,7 +159,13 @@ const lifePanel = new LifePanel(game);
 hud.addSideButton("life.open", () => lifePanel.toggle(), "open-life");
 const undoButton = hud.addSideButton("undo", () => game.undo(), "undo");
 const redoButton = hud.addSideButton("redo", () => game.redo(), "redo");
-input.onToolChange = (tool) => hud.setTool(tool);
+input.onToolChange = (tool) => {
+  hud.setTool(tool);
+  // Zones are shown while a zone tool is in hand, then the chosen overlay comes back.
+  const mode = tool.type === "zone" ? "zones" : chosenOverlay;
+  view.overlay.setMode(mode);
+  hud.setOverlay(mode);
+};
 input.onRotationText = (text) => hud.setRotation(text);
 hud.setTool(input.tool);
 view.setPreviewDayShadows(dayShadows);

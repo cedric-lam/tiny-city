@@ -8,6 +8,7 @@ import { AnimeCity } from "./anime/anime-city";
 import { AnimePreview } from "./anime/anime-preview";
 import { CITY_SHADOWS, PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
 import { AdaptiveQuality } from "./adaptive";
+import { MapOverlay } from "./overlay";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
@@ -74,6 +75,7 @@ export class CityRenderer {
   style: CityStyle = "anime";
   /** Automatic quality: lowers only the render resolution when the frame rate drops (phase 3). */
   readonly adaptive = new AdaptiveQuality();
+  readonly overlay: MapOverlay;
   /** Accessibility: no cloud drift or water ripples, no camera glide. */
   reducedMotion = false;
   /** Accessibility: gentler fireworks. */
@@ -119,6 +121,9 @@ export class CityRenderer {
     this.trees = new TreeLayer(city, this.material);
     this.traffic = new TrafficLayer(this.material);
     this.preview = new Preview(this.models);
+    this.overlay = new MapOverlay(game);
+    // The overlay travels with the placement ghost between the classic and anime scenes.
+    this.preview.group.add(this.overlay.mesh);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -296,6 +301,7 @@ export class CityRenderer {
     }
     const t0 = performance.now();
     const game = this.game;
+    this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();
     if (this.previewOn && this.anime) {

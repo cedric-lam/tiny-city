@@ -58,3 +58,19 @@ Superseding brief of 2026-12-23. Every item is labelled **done** (built, wired i
 Same as phase 2. *At 4×, 19:00 has the light swinging to its night direction (lit walls fade); it is the same with
 cast shadows off. The first pan run showed 24–40 ppm per frame: cars and walkers chose their model by distance
 from the view target, so panning moved the boundary. They now choose by distance from the camera (pan 0 ppm).
+
+## Checkpoint B — builder (partial)
+
+### B1: done
+- **Zoning**: Homes (Z), Shops and Offices zones plus De-zone, drawn corner to corner. Growth is free and driven by demand: a zoned tile next to a road grows a matching building when the sim has demand for it. Zones are saved in a new `ext.land` block, so older saves load unchanged (no version bump).
+- **Paths (P)**: footpaths for walkers only. Paths that connect to parks or plazas extend park coverage. A road laid over a path replaces it.
+- **Railway (L)**: rail over a road makes a level crossing; rail over water makes a rail bridge; rail cannot cross a road bridge. A train station gets full coverage only when rail touches it (otherwise 0.35 of its radius). Cars never use paths or rail.
+- **Map overlays** (right panel, "Map overlay"): zones (with patterns, so they read without colour), land value, and the existing coverage maps.
+- Undo/redo covers all of the above. `ROAD_COST`: path 15, rail 120, rail bridge 400.
+- Tests: `tests/game/land.test.ts` (64 unit tests in total, all passing). Headless click test: road, path, rail with crossing, and a homes zone that grew 8 buildings; undo restores the zone.
+- Performance with the new layers (Balanced default, day): 92 calls / 892k triangles (A: 94 / 949k). Overlays add draw calls only while one is shown.
+
+Screenshots: `docs/phase3/b-zones.png`, `docs/phase3/b-built.png`, `docs/phase3/b-landvalue.png`.
+
+### Not yet done in B
+Multi-select, area copy/rotate, blueprints, district street props, bookmarks and search.

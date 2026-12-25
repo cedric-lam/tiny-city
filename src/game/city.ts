@@ -34,6 +34,15 @@ export interface Result {
 
 export const ROAD = 1;
 export const BRIDGE = 2;
+/** Second tile layer (phase 3): pedestrian paths and railway. Cars never use it. */
+export const WAY_PATH = 1;
+export const WAY_RAIL = 2;
+/** Rail over water (its own bridge). */
+export const WAY_RAIL_BRIDGE = 3;
+/** Zones (phase 3): land where residents and businesses build by themselves when there is demand. */
+export const ZONE_HOME = 1;
+export const ZONE_SHOP = 2;
+export const ZONE_OFFICE = 3;
 
 /** Roads and trees are tracked in square chunks so the view only rebuilds what changed. */
 export const CHUNK = 32;
@@ -61,6 +70,12 @@ export class City {
   readonly roads: Uint8Array;
   /** Tree variant per tile, 0 none. */
   readonly trees: Uint8Array;
+  /** Paths and rail per tile (WAY_*), 0 none. A rail tile on a road tile is a level crossing. */
+  readonly ways: Uint8Array;
+  /** Zone per tile (ZONE_*), 0 none. Buildings may stand on zoned land. */
+  readonly zones: Uint8Array;
+  waysRevision = 0;
+  zonesRevision = 0;
   /** Building id per tile, -1 none. */
   readonly occupancy: Int32Array;
   readonly buildings = new Map<number, Building>();
@@ -83,6 +98,8 @@ export class City {
     this.size = this.terrain.size;
     const n = this.size * this.size;
     this.roads = new Uint8Array(n);
+    this.ways = new Uint8Array(n);
+    this.zones = new Uint8Array(n);
     this.trees = this.terrain.startTrees.slice();
     this.occupancy = new Int32Array(n).fill(-1);
     this.rng = new Rng(seed ^ 0x9e3779b9);
@@ -200,6 +217,7 @@ export class City {
         const t = this.terrain.tiles[i];
         if (t !== Tile.Grass) return { ok: false, message: `Can't build on ${TILE_NAMES[t]}.` };
         if (this.roads[i]) return { ok: false, message: "A road is in the way. Remove it first or pick another spot." };
+        if (this.ways[i]) return { ok: false, message: this.ways[i] === WAY_PATH ? "A path is in the way." : "The railway is in the way." };
         const id = this.occupancy[i];
         if (id >= 0 && id !== ignoreId) {
           const other = this.buildings.get(id)!;
@@ -364,6 +382,7 @@ export class City {
     const i = this.index(x, z);
     if (this.roads[i] === value) return false;
     this.roads[i] = value;
+    if (value && this.ways[i] === WAY_PATH) this.setWay(x, z, 0);
     if (value && this.trees[i]) {
       this.trees[i] = 0;
       this.touchTrees(x, z);
@@ -398,6 +417,97 @@ export class City {
     return m;
   }
 
+  // ---- paths, rail and zones (phase 3) ---------------------------------------
+
+  isPath(x: number, z: number): boolean {
+    return this.inBounds(x, z) && this.ways[this.index(x, z)] === WAY_PATH;
+  }
+
+  isRail(x: number, z: number): boolean {
+    return this.inBounds(x, z) && this.ways[this.index(x, z)] >= WAY_RAIL;
+  }
+
+  /** Neighbour mask of the same way kind (path, or rail of either kind): 1 north, 2 east, 4 south, 8 west. */
+  wayMask(x: number, z: number): number {
+    const rail = this.isRail(x, z);
+    let m = 0;
+    for (let dir = 0; dir < 4; dir++) {
+      const [dx, dz] = NEIGHBOURS[dir];
+      if (rail ? this.isRail(x + dx, z + dz) : this.isPath(x + dx, z + dz)) m |= 1 << dir;
+    }
+    return m;
+  }
+
+  /** Paths: grass only, not on roads. Rail: grass or water (rail bridge), may cross roads (level crossing) but not road bridges. */
+  checkWay(kind: number, path: [number, number][]): Result {
+    const name = kind === WAY_PATH ? "path" : "railway";
+    for (const [x, z] of path) {
+      if (!this.inBounds(x, z)) return { ok: false, message: `The ${name} runs off the edge of the map.` };
+      const i = this.index(x, z);
+      if (kind === WAY_PATH ? this.ways[i] === WAY_PATH : this.ways[i] >= WAY_RAIL) continue;
+      const t = this.terrain.tiles[i];
+      if (kind === WAY_PATH) {
+        if (t !== Tile.Grass) return { ok: false, message: `Can't lay a path on ${TILE_NAMES[t]}.` };
+        if (this.roads[i]) return { ok: false, message: "A road is in the way at " + x + ", " + z + "." };
+        if (this.ways[i]) return { ok: false, message: "The railway is in the way at " + x + ", " + z + "." };
+      } else {
+        if (t === Tile.Mountain) return { ok: false, message: "Can't lay rail into the mountains." };
+        if (this.roads[i] === BRIDGE) return { ok: false, message: "Rail can't cross a road bridge." };
+      }
+      const b = this.buildingAt(x, z);
+      if (b) return { ok: false, message: `${b.kind === "myhouse" ? "Your house" : CATALOG[b.kind].label} is in the way at ${x}, ${z}.` };
+    }
+    return { ok: true, message: "" };
+  }
+
+  placeWay(kind: number, path: [number, number][]): Result {
+    const check = this.checkWay(kind, path);
+    if (!check.ok) return check;
+    let added = 0;
+    for (const [x, z] of path) {
+      const i = this.index(x, z);
+      const v = kind === WAY_PATH ? WAY_PATH : isWater(this.terrain.tiles[i]) ? WAY_RAIL_BRIDGE : WAY_RAIL;
+      if (kind !== WAY_PATH && this.ways[i] >= WAY_RAIL) continue;
+      if (this.setWay(x, z, v)) added++;
+    }
+    const name = kind === WAY_PATH ? "path" : "rail";
+    return { ok: true, message: added ? `${added} ${name} tile${added === 1 ? "" : "s"} laid.` : `That ${name} is already there.` };
+  }
+
+  setWay(x: number, z: number, value: number): boolean {
+    const i = this.index(x, z);
+    if (this.ways[i] === value) return false;
+    this.ways[i] = value;
+    if (value && this.trees[i]) {
+      this.trees[i] = 0;
+      this.touchTrees(x, z);
+    }
+    if (value) this.zones[i] = 0;
+    this.waysRevision++;
+    // Rail crossings change the road look, so road chunks redraw too.
+    this.touchRoads(x, z);
+    return true;
+  }
+
+  /** Zone (or de-zone with 0) a rectangle. Roads, ways and water are skipped; buildings stay. */
+  zoneArea(zone: number, ax: number, az: number, bx: number, bz: number): Result & { tiles: number } {
+    const x0 = Math.max(0, Math.min(ax, bx)), x1 = Math.min(this.size - 1, Math.max(ax, bx));
+    const z0 = Math.max(0, Math.min(az, bz)), z1 = Math.min(this.size - 1, Math.max(az, bz));
+    let tiles = 0;
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = this.index(x, z);
+        if (this.terrain.tiles[i] !== Tile.Grass || this.roads[i] || this.ways[i]) continue;
+        if (this.zones[i] === zone) continue;
+        this.zones[i] = zone;
+        tiles++;
+      }
+    }
+    if (tiles) this.zonesRevision++;
+    const names = ["De-zoned", "Zoned for homes:", "Zoned for shops:", "Zoned for offices:"];
+    return { ok: tiles > 0, message: tiles ? `${names[zone]} ${tiles} tile${tiles === 1 ? "" : "s"}.` : "Nothing to zone there.", tiles };
+  }
+
   // ---- trees ---------------------------------------------------------------
 
   checkTree(x: number, z: number): Result {
@@ -406,6 +516,7 @@ export class City {
     const t = this.terrain.tiles[i];
     if (t !== Tile.Grass) return { ok: false, message: `Trees don't grow on ${TILE_NAMES[t]}.` };
     if (this.roads[i]) return { ok: false, message: "That's a road." };
+    if (this.ways[i]) return { ok: false, message: "That's a path or railway." };
     if (this.occupancy[i] >= 0) return { ok: false, message: "A building is there." };
     if (this.trees[i]) return { ok: false, message: "There's already a tree there." };
     return { ok: true, message: "" };
@@ -431,6 +542,11 @@ export class City {
       return { ok: true, message: `${b.kind === "myhouse" ? "Your house was" : CATALOG[b.kind].label + " was"} removed.` };
     }
     const i = this.index(x, z);
+    if (this.ways[i]) {
+      const was = this.ways[i];
+      this.setWay(x, z, 0);
+      return { ok: true, message: was === WAY_PATH ? "Path removed." : "Rail removed." };
+    }
     if (this.roads[i]) {
       const wasBridge = this.roads[i] === BRIDGE;
       this.setRoad(x, z, 0);
@@ -469,6 +585,10 @@ export class City {
           this.setRoad(x, z, 0);
           roads++;
         }
+        if (this.ways[i]) {
+          this.setWay(x, z, 0);
+          roads++;
+        }
         if (this.trees[i]) {
           this.trees[i] = 0;
           this.touchTrees(x, z);
@@ -490,6 +610,10 @@ export class City {
   clearAll(): void {
     for (const id of [...this.buildings.keys()]) this.removeBuilding(id);
     this.roads.fill(0);
+    this.ways.fill(0);
+    this.zones.fill(0);
+    this.waysRevision++;
+    this.zonesRevision++;
     this.trees.set(this.terrain.startTrees);
     this.myHouseLevel = 1;
     this.roadsRevision++;
@@ -503,10 +627,12 @@ export class City {
   // ---- save support --------------------------------------------------------
 
   /** Restore saved layers in one go (used by load). */
-  restore(roads: Uint8Array, trees: Uint8Array, buildings: { kind: BuildingKind; x: number; z: number; rot: number; variant: number }[], myHouseLevel: number, rngState: number): void {
+  restore(roads: Uint8Array, trees: Uint8Array, buildings: { kind: BuildingKind; x: number; z: number; rot: number; variant: number }[], myHouseLevel: number, rngState: number, ways?: Uint8Array, zones?: Uint8Array): void {
     this.clearAll();
     this.roads.set(roads);
     this.trees.set(trees);
+    if (ways) this.ways.set(ways);
+    if (zones) this.zones.set(zones);
     this.myHouseLevel = Math.min(Math.max(1, myHouseLevel | 0), MY_HOUSE_MAX_LEVEL);
     for (const b of buildings) {
       if (!BUILDING_KINDS.includes(b.kind)) continue;

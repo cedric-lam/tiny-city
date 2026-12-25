@@ -5,7 +5,9 @@ import { City, type Result } from "./city";
 import { Clock } from "./clock";
 import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
-import { BRIDGE } from "./city";
+import { BRIDGE, WAY_PATH, WAY_RAIL, WAY_RAIL_BRIDGE, ZONE_OFFICE } from "./city";
+import { Land } from "./land";
+import { isWater } from "./terrain";
 import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
 import { Life } from "./life";
 import { Simulation } from "./sim";
@@ -32,10 +34,12 @@ interface Snapshot {
   level: number;
   rng: number;
   money: number;
+  ways: number[];
+  zones: number[];
 }
 
-/** Price per road and bridge tile. */
-export const ROAD_COST = { road: 40, bridge: 250 };
+/** Price per road and bridge tile, path tile, rail tile and rail over water. */
+export const ROAD_COST = { road: 40, bridge: 250, path: 15, rail: 120, railBridge: 400 };
 
 /** Seconds between auto-grow steps, and buildings per step. */
 const GROW_INTERVAL = 0.05;
@@ -48,6 +52,7 @@ export class Game {
   readonly sim: Simulation;
   readonly calendar: Calendar;
   readonly life: Life;
+  readonly land: Land;
   private seenDay = -1;
   private readonly grower: AutoGrow;
   autoGrowing = false;
@@ -66,7 +71,8 @@ export class Game {
     this.sim = new Simulation(this.city);
     this.calendar = new Calendar(seed);
     this.life = new Life(this.city);
-    this.systems.push(this.sim, this.calendar, this.life);
+    this.land = new Land(this.city, this.sim);
+    this.systems.push(this.sim, this.calendar, this.life, this.land);
   }
 
   update(dt: number): void {
@@ -94,6 +100,7 @@ export class Game {
     this.sim.update(this.lastHours, c.day, c.hour, dt);
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
     this.life.update(c.day, this.sim.income);
+    if (!this.autoGrowing) this.land.update(this.lastHours);
   }
 
   /** Test control: jump to the first day of an event (keeps the hour). */
@@ -105,7 +112,7 @@ export class Game {
   /** Changes whenever anything worth saving changes. */
   get changeStamp(): number {
     const c = this.city;
-    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003;
+    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13;
   }
 
   setQuality(q: Quality): void {
@@ -127,12 +134,14 @@ export class Game {
       level: c.myHouseLevel,
       rng: c.rng.state,
       money: this.sim.money,
+      ways: encodeRle(c.ways),
+      zones: encodeRle(c.zones),
     };
   }
 
   private restoreSnapshot(s: Snapshot): void {
     const n = this.city.size * this.city.size;
-    this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng);
+    this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
     this.sim.money = s.money;
     this.traffic.clear();
   }
@@ -238,6 +247,43 @@ export class Game {
     const r = this.city.placeBridge(path);
     if (r.ok) this.sim.spend(cost);
     return this.report(r);
+  }
+
+  /** Lay a pedestrian path (two clicks, like a road). */
+  placePath(ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => this.layWay(WAY_PATH, ax, az, bx, bz));
+  }
+
+  /** Lay railway; water tiles become rail bridges; roads become level crossings. */
+  placeRail(ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => this.layWay(WAY_RAIL, ax, az, bx, bz));
+  }
+
+  /** Price of a path or rail line before building it. */
+  wayCost(kind: number, ax: number, az: number, bx: number, bz: number): number {
+    if (this.sim.policies.freeBuilding) return 0;
+    let cost = 0;
+    for (const [x, z] of this.city.planRoad(ax, az, bx, bz)) {
+      if (!this.city.inBounds(x, z)) continue;
+      const i = this.city.index(x, z);
+      if (kind === WAY_PATH) cost += this.city.ways[i] === WAY_PATH ? 0 : ROAD_COST.path;
+      else if (this.city.ways[i] < WAY_RAIL) cost += isWater(this.city.tile(x, z)) ? ROAD_COST.railBridge : ROAD_COST.rail;
+    }
+    return cost;
+  }
+
+  private layWay(kind: number, ax: number, az: number, bx: number, bz: number): Result {
+    const path = this.city.planRoad(ax, az, bx, bz);
+    const cost = this.wayCost(kind, ax, az, bx, bz);
+    if (this.sim.money < cost) return this.say(false, `Not enough money: this ${kind === WAY_PATH ? "path" : "railway"} costs ${cost}. Income arrives every morning.`);
+    const r = this.city.placeWay(kind, path);
+    if (r.ok) this.sim.spend(cost);
+    return this.report(r);
+  }
+
+  /** Zone a rectangle for homes (1), shops (2), offices (3), or 0 to de-zone. Free. */
+  zone(zone: number, ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => this.report(this.city.zoneArea(Math.max(0, Math.min(3, zone | 0)), ax, az, bx, bz)));
   }
 
   placeTree(x: number, z: number): Result {

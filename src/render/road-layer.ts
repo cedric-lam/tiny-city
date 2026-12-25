@@ -2,7 +2,7 @@
 // plus street lamps and their light pools, derived from the road layout.
 import { LodInstances } from "./lod-instances";
 import * as THREE from "three";
-import { BRIDGE, CHUNK, type City } from "../game/city";
+import { BRIDGE, CHUNK, WAY_PATH, WAY_RAIL_BRIDGE, type City } from "../game/city";
 import { hash2 } from "../game/rng";
 import { NEIGHBOURS, isWater } from "../game/terrain";
 import { LAMP, ROAD_COLOURS as RC } from "./config";
@@ -73,6 +73,48 @@ function roadTile(s: Shape, city: City, x: number, z: number): void {
 /** Lamps closer than this to the camera use the detailed model. */
 const LAMP_NEAR = 45;
 
+const WAY = { gravel: 0xd8c8a0, stone: 0xc0b8a8, ballast: 0x8a847a, sleeper: 0x6a5240, rail: 0x5a6068, deck: 0x7a746c, pillar: 0x8a847a, gate: 0xf4f0e8, gateRed: 0xd83a2a };
+
+/** Pedestrian path: a gravel strip joining its neighbours, with a few stepping stones. */
+function pathTile(s: Shape, city: City, x: number, z: number): void {
+  const m = city.wayMask(x, z);
+  const y = 0.012, w = 0.22;
+  const cx = x + 0.5, cz = z + 0.5;
+  s.quad([cx - w, y, cz + w], [cx + w, y, cz + w], [cx + w, y, cz - w], [cx - w, y, cz - w], WAY.gravel);
+  if (m & 1) s.quad([cx - w, y, cz - w], [cx + w, y, cz - w], [cx + w, y, z], [cx - w, y, z], WAY.gravel);
+  if (m & 4) s.quad([cx - w, y, z + 1], [cx + w, y, z + 1], [cx + w, y, cz + w], [cx - w, y, cz + w], WAY.gravel);
+  if (m & 2) s.quad([cx + w, y, cz + w], [x + 1, y, cz + w], [x + 1, y, cz - w], [cx + w, y, cz - w], WAY.gravel);
+  if (m & 8) s.quad([x, y, cz + w], [cx - w, y, cz + w], [cx - w, y, cz - w], [x, y, cz - w], WAY.gravel);
+  if (hash2(x, z, 77) < 0.5) s.cylinder(cx + (hash2(x, z, 78) - 0.5) * 0.2, y, cz + (hash2(x, z, 79) - 0.5) * 0.2, 0.07, 0.07, 0.008, 6, WAY.stone);
+}
+
+/** Railway: ballast bed, sleepers, two rails; over water a deck on pillars; on a road a level crossing. */
+function railTile(s: Shape, city: City, x: number, z: number): void {
+  const m = city.wayMask(x, z);
+  const i = city.index(x, z);
+  const bridge = city.ways[i] === WAY_RAIL_BRIDGE;
+  const road = city.roads[i] !== 0;
+  // Along z when it links north/south (or has no east/west link).
+  const alongZ = (m & 5) !== 0 || (m & 10) === 0;
+  const cx = x + 0.5, cz = z + 0.5;
+  const y0 = bridge ? 0.05 : road ? ROAD_Y + 0.003 : 0.01;
+  if (bridge) {
+    s.box(cx, -0.12, cz, 1, 0.17, 1, WAY.deck);
+    if ((x + z) % 2 === 0 && isWater(city.tile(x, z))) s.cylinder(cx, -1.7, cz, 0.12, 0.12, 1.6, 6, WAY.pillar, { cap: false });
+  }
+  const box = (ax: number, ay: number, az: number, sx: number, sy: number, sz: number, c: number) => (alongZ ? s.box(cx + ax, ay, cz + az, sx, sy, sz, c) : s.box(cx + az, ay, cz + ax, sz, sy, sx, c));
+  if (!road) box(0, y0, 0, 0.62, 0.025, 1, WAY.ballast);
+  for (let k = 0; k < 4; k++) box(0, y0 + 0.02, -0.375 + k * 0.25, 0.5, 0.02, 0.07, WAY.sleeper);
+  for (const r of [-0.15, 0.15]) box(r, y0 + 0.04, 0, 0.025, 0.025, 1, WAY.rail);
+  if (road) {
+    // Crossing gates: a post with a striped arm on two corners.
+    for (const sgn of [-1, 1]) {
+      box(sgn * 0.42, ROAD_Y, sgn * 0.42, 0.04, 0.3, 0.04, WAY.gate);
+      box(sgn * 0.42, 0.26, sgn * 0.42 - sgn * 0.05, 0.05, 0.05, 0.03, WAY.gateRed);
+    }
+  }
+}
+
 export class RoadLayer {
   readonly group = new THREE.Group();
   private chunks = new Map<number, THREE.Mesh>();
@@ -136,7 +178,12 @@ export class RoadLayer {
     const s = new Shape();
     const city = this.city;
     for (let z = cz * CHUNK; z < Math.min(city.size, (cz + 1) * CHUNK); z++)
-      for (let x = cx * CHUNK; x < Math.min(city.size, (cx + 1) * CHUNK); x++) if (city.roads[city.index(x, z)]) roadTile(s, city, x, z);
+      for (let x = cx * CHUNK; x < Math.min(city.size, (cx + 1) * CHUNK); x++) {
+        const i = city.index(x, z);
+        if (city.roads[i]) roadTile(s, city, x, z);
+        if (city.ways[i] === WAY_PATH) pathTile(s, city, x, z);
+        else if (city.ways[i]) railTile(s, city, x, z);
+      }
     if (!s.vertexCount) return;
     const mesh = new THREE.Mesh(s.toGeometry(), this.material);
     mesh.receiveShadow = true;

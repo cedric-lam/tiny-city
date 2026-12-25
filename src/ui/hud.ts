@@ -24,6 +24,7 @@ export interface HudActions {
   /** Anime city or the classic look (fallback until Cedric approves the anime city). */
   toggleCityStyle(): void;
   setLang(l: Lang): void;
+  setOverlay(mode: string): void;
 }
 
 /** My-house level names. */
@@ -60,6 +61,7 @@ export class Hud {
   private dayShadowsButton: HTMLButtonElement;
   private styleButton: HTMLButtonElement;
   private extraRow: HTMLElement;
+  private overlaySel!: HTMLSelectElement;
   private previewShown = false;
   private animeStyle = true;
   private dayShadowsOn = true;
@@ -201,6 +203,22 @@ export class Hud {
     }
     side.append(q);
 
+    side.append(this.label("h2", "ov.title"));
+    this.overlaySel = el("select", { id: "overlay" });
+    const ovOptions: [string, StringKey][] = [
+      ["none", "ov.none"], ["zones", "ov.zones"], ["landValue", "dash.landValue"], ["happiness", "dash.happiness"], ["pollution", "dash.pollution"], ["noise", "dash.noise"],
+      ...(["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks"] as const).map((v): [string, StringKey] => [`cov:${v}`, `svc.${v}` as StringKey]),
+    ];
+    const fillOv = () => {
+      const v = this.overlaySel.value || "none";
+      this.overlaySel.replaceChildren(...ovOptions.map(([id, key]) => el("option", { value: id }, t(key))));
+      this.overlaySel.value = v;
+    };
+    fillOv();
+    this.relabels.push(fillOv);
+    this.overlaySel.addEventListener("change", () => actions.setOverlay(this.overlaySel.value));
+    side.append(this.overlaySel);
+
     side.append(this.label("h2", "hud.language"));
     const langSel = el("select", { id: "lang" });
     for (const l of LANGS) langSel.append(el("option", { value: l.id }, l.label));
@@ -260,11 +278,15 @@ export class Hud {
   }
 
   setTool(tool: Tool): void {
-    this.active = tool.type === "build" ? tool.kind : tool.type;
+    this.active = tool.type === "build" ? tool.kind : tool.type === "zone" ? `zone${tool.zone}` : tool.type;
     for (const [id, b] of this.toolButtons) b.classList.toggle("on", id === this.active);
     const all = PALETTE.flatMap((g) => g.buttons);
     this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : PAN_HINT);
     this.lastMessage = "";
+  }
+
+  setOverlay(mode: string): void {
+    this.overlaySel.value = mode;
   }
 
   setRotation(text: string): void {

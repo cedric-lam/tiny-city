@@ -185,6 +185,11 @@ export class Simulation {
     this.hoursSince = 0;
   }
 
+  /** Grid cell of a tile (for other systems reading the grids). */
+  cellIndex(x: number, z: number): number {
+    return this.cellOf(x, z);
+  }
+
   private cellOf(x: number, z: number): number {
     const cx = Math.min(this.w - 1, Math.max(0, Math.floor(x / CELL)));
     const cz = Math.min(this.w - 1, Math.max(0, Math.floor(z / CELL)));
@@ -221,7 +226,14 @@ export class Simulation {
         utilityCapacity[sv.type] += (sv.capacity ?? 0) * fund;
         continue;
       }
-      const r = sv.radius * fund;
+      // A station only works fully when rail touches it (phase 3); unconnected it still serves as a bus terminus.
+      let reach = 1;
+      if (b.kind === "station") {
+        let rail = false;
+        for (let dz = -1; dz <= b.d && !rail; dz++) for (let dx = -1; dx <= b.w && !rail; dx++) rail = city.isRail(b.x + dx, b.z + dz);
+        reach = rail ? 1 : 0.35;
+      }
+      const r = sv.radius * fund * reach;
       const r2 = r * r;
       const c0x = Math.floor((cx - r) / CELL), c1x = Math.floor((cx + r) / CELL);
       const c0z = Math.floor((cz - r) / CELL), c1z = Math.floor((cz + r) / CELL);
@@ -244,6 +256,32 @@ export class Simulation {
         const k = this.cellOf(x, z);
         this.noise[k] += 0.012 * calm;
         this.pollution[k] += 0.004 * calm;
+      }
+    }
+    // Paths connected to a park or plaza carry its calm along them (phase 3): each such path cell gets some parks
+    // coverage. Found with one flood fill from every path tile next to a park or plaza.
+    {
+      const size = city.size;
+      const seen = new Uint8Array(size * size);
+      const stack: number[] = [];
+      for (const b of city.buildings.values()) {
+        if (b.kind !== "park" && b.kind !== "plaza") continue;
+        for (let dz = -1; dz <= b.d; dz++) for (let dx = -1; dx <= b.w; dx++) {
+          const x = b.x + dx, z = b.z + dz;
+          if (city.isPath(x, z) && !seen[z * size + x]) { seen[z * size + x] = 1; stack.push(z * size + x); }
+        }
+      }
+      while (stack.length) {
+        const i = stack.pop()!;
+        const x = i % size, z = (i - x) / size;
+        const k = this.cellOf(x, z);
+        this.coverage.parks[k] = Math.min(1, this.coverage.parks[k] + 0.05);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (!city.isPath(nx, nz)) continue;
+          const j = nz * size + nx;
+          if (!seen[j]) { seen[j] = 1; stack.push(j); }
+        }
       }
     }
     // Trees clean the air a little.
@@ -331,6 +369,7 @@ export class Simulation {
     this.income = Math.round(base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
+    for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.policies.greenRoofs) upkeep *= 1.05;
     this.upkeep = Math.round(upkeep * this.funding);
   }

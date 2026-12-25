@@ -11,6 +11,9 @@ export type Tool =
   | { type: "bulldoze" }
   | { type: "move" }
   | { type: "copy" }
+  | { type: "path" }
+  | { type: "rail" }
+  | { type: "zone"; zone: number }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -37,6 +40,17 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     buttons: [
       { id: "road", label: "tool.road", icon: "🛣", key: "1", tool: { type: "road" }, hint: "hint.road" },
       { id: "bridge", label: "tool.bridge", icon: "🌉", key: "2", tool: { type: "bridge" }, hint: "hint.bridge" },
+      { id: "path", label: "tool.path", icon: "🚶", key: "P", tool: { type: "path" }, hint: "hint.path" },
+      { id: "rail", label: "tool.rail", icon: "🛤", key: "L", tool: { type: "rail" }, hint: "hint.rail" },
+    ],
+  },
+  {
+    title: "pal.zones",
+    buttons: [
+      { id: "zone1", label: "tool.zoneHome", icon: "🏘", key: "Z", tool: { type: "zone", zone: 1 }, hint: "hint.zone" },
+      { id: "zone2", label: "tool.zoneShop", icon: "🏪", tool: { type: "zone", zone: 2 }, hint: "hint.zone" },
+      { id: "zone3", label: "tool.zoneOffice", icon: "🏢", tool: { type: "zone", zone: 3 }, hint: "hint.zone" },
+      { id: "zone0", label: "tool.dezone", icon: "⌫", tool: { type: "zone", zone: 0 }, hint: "hint.dezone" },
     ],
   },
   { title: "pal.homes", buttons: [build("house", "🏠", "3"), build("apartment", "🏢", "4"), build("myhouse", "⭐", "H")] },
