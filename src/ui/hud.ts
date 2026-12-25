@@ -130,7 +130,12 @@ export class Hud {
     const speedLabels = ["⏸", "1×", "4×", "20×"];
     CLOCK.speeds.forEach((_, i) => {
       const b = el("button", {}, speedLabels[i]);
-      this.relabels.push(() => (b.title = i === 0 ? t("hud.stop") : t("hud.runs", { speed: speedLabels[i] })));
+      const label = () => {
+        b.title = i === 0 ? t("hud.stop") : t("hud.runs", { speed: speedLabels[i] });
+        if (i === 0) b.textContent = icon("⏸");
+      };
+      label();
+      this.relabels.push(label);
       b.addEventListener("click", () => actions.setClockSpeed(i));
       this.speedButtons.push(b);
       speeds.append(b);

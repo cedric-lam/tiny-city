@@ -39,12 +39,13 @@
       #title { top: 10px; left: 10px; width: 228px; }
       #title .name { font-size: 17px; font-weight: 700; color: #e6c48a; letter-spacing: 0.02em; }
       #title .stats { color: var(--text-dim); margin-top: 3px; line-height: 1.5; }
-      #palette { top: 112px; left: 10px; width: 228px; max-height: calc(100vh - 130px); overflow-y: auto; }
+      /* The max heights allow for the panels' padding and border, so they end above the bottom edge (phase 4, L6). */
+      #palette { top: 112px; left: 10px; width: 228px; max-height: calc(100vh - 156px); overflow-y: auto; }
       #palette .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
       #palette .grid button { width: 100%; }
       #palette.disabled { display: none; }
       #palette .rot { margin-top: 8px; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
-      #side { top: 10px; right: 10px; width: 236px; max-height: calc(100vh - 20px); overflow-y: auto; }
+      #side { top: 10px; right: 10px; width: 236px; max-height: calc(100vh - 46px); overflow-y: auto; }
       #side .row { display: flex; gap: 4px; flex-wrap: wrap; }
       #side .row button { flex: 1; justify-content: center; }
       #clock { font-size: 22px; font-weight: 600; color: #e6c48a; font-variant-numeric: tabular-nums; }
@@ -95,7 +96,23 @@
       @media (max-width: 1280px) { #radio { display: none !important; } }
       @media (max-width: 900px) { #panels-toggle { display: block; } #minimap { width: 128px; height: 128px; right: 8px; bottom: 90px; } #radio { display: none !important; } }
       body.panels-hidden #palette, body.panels-hidden #side { display: none; }
+      /* Phones (phase 4, L6): the fold button moves to the top-right corner, the title stays clear of it, and the
+         palette and side panel sit side by side in half the width each instead of on top of each other. */
+      @media (max-width: 600px) {
+        #panels-toggle { left: auto; right: 8px; top: 8px; transform: none; }
+        #title { width: auto; right: 64px; }
+        #palette, #side { top: 118px; width: calc(50vw - 9px); max-height: calc(100vh - 250px); box-sizing: border-box; }
+        #palette { left: 6px; }
+        #side { right: 6px; }
+        #palette .grid { grid-template-columns: 1fr; }
+        #touch-help { top: auto; bottom: 150px; }
+        #minimap { bottom: 150px; }
+      }
       body.touch button { min-height: 40px; }
+      /* Gamepad prompts and the touch help chip (phase 4, L6). */
+      #pad-prompts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 54px; z-index: 30; background: rgba(10, 16, 26, 0.86); border: 1px solid #2b3a52; border-radius: 8px; padding: 5px 12px; color: var(--text); font-size: 12.5px; pointer-events: none; max-width: 92vw; text-align: center; }
+      #touch-help { position: fixed; left: 50%; transform: translateX(-50%); top: 64px; z-index: 40; display: flex; gap: 10px; align-items: center; background: rgba(10, 16, 26, 0.94); border: 1px solid #3a5070; border-radius: 10px; padding: 8px 12px; color: var(--text); font-size: 14px; max-width: 92vw; }
+      #touch-help button { flex: none; }
       body.touch #palette, body.touch #side { font-size: 15px; }
       .share-box { display: grid; gap: 4px; margin: 6px 0; }
       .share-box textarea, #pe-dialogue, #postcard-message { background: #111a28; color: inherit; border: 1px solid var(--panel-edge); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }

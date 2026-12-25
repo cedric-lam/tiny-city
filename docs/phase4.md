@@ -158,3 +158,66 @@ Screenshots: `docs/phase4/l3-lines.png`, `l3-overlay-power.png` (one row on the 
 - **What Cedric must check by ear**: whether the balance sounds pleasant, whether the default is too quiet
   (about −33 dBFS RMS on a quiet day), whether the drums are too strong, and whether the rain hiss is harsh.
   Screenshot: `docs/phase4/l5-sound-settings.png`.
+
+### L6 Gamepad and touch (done with simulated input; **untested on hardware**: no real controller, tablet or phone)
+- **Gamepad mapping** is pure (`src/ui/pad-map.ts`), read from a plain `{ axes, buttons }` snapshot:
+  - The dead zone is now radial with rescaling. Inside it a drifting stick reads exactly 0; outside, output
+    starts at 0 and reaches 1 at full tilt, keeping the direction, and a full diagonal is length 1.
+  - Triggers zoom by how far they are pulled.
+  - **Remapping** (Settings → Controller): every action can be put on any of the 17 standard buttons. The
+    actions are use tool / talk, cancel, walk, pause, run, zoom in and out, and two new ones, photo mode (X)
+    and places (Back). Two actions sharing a button are named in a warning. Dead zone (10–32 %), swap sticks and
+    invert look are set in the same section, and Reset controller restores the defaults. Settings are kept in
+    localStorage, and broken stored values are repaired.
+  - **On-screen prompts** appear while a pad is connected (e.g. "Left stick move · Right stick turn · LT/RT zoom
+    · A use tool · B cancel · Y walk"). They change in walk mode, follow remapping and stick swap, and come in
+    all three languages.
+- **Touch gestures** (`src/ui/gestures.ts`): a tap uses the tool, a one-finger drag pans, and a pinch or twist
+  zooms and turns. A still touch held for 0.55 s cancels, like a right click.
+  - **Fixed a phase-3 bug**: the old code compared each pointer-up only with the last pointer-down. A pinch
+    whose still finger lifted last could therefore place a building. Pointers are now tracked by id, and a
+    gesture that ever had two fingers down never uses the tool.
+  - A pointer whose pointer-up is lost (released off the page) is dropped when the next gesture starts.
+  - During a pinch the build preview stays where it was.
+  - Touch screens show a one-time help chip with the gestures.
+- **Phones**: the panels start folded so the city is visible, and the ☰ button moves to the top-right corner.
+  The palette and side panel sit side by side at half the width each instead of overlapping, and the palette
+  uses one column.
+- **Tests**:
+  - `tests/ui/input.test.ts`, with fake pads and replayed pointer sequences: dead zone, drift, diagonal clamp,
+    NaN axes, press edges, trigger values, remap, swap and invert, repair of stored bindings, shared buttons;
+    tap versus drag, pinch with a still finger (both lift orders), long press, mouse held still, right click,
+    pointercancel, lost pointer-ups.
+  - In the browser (`padtouch.mjs`, 14 PASS), with a fake `navigator.getGamepads` and DevTools multi-touch:
+    - Gamepad: no prompts without a pad, and prompts with one. Drift does not move the view; the left stick
+      pans 21.6 tiles. A places a house at the screen centre and B cancels the tool. Remapping to X updates the
+      prompt, and the shared-button warning shows.
+    - Touch: the help chip shows. A pinch zooms (distance 30 → 10.4) and places nothing. A one-finger drag pans
+      and places nothing. A tap places a house, and a long press cancels the tool without building.
+  - The phase-3 mouse test (`input.mjs`) still gives 10 PASS.
+  - Note: headless frames here take about half a second and touch events arrive one per frame. The touch test
+    therefore runs on the Low preset at half resolution, or a drag's first move would arrive after the
+    long-press time.
+- **What Cedric must test on hardware**:
+  - With an Xbox-style pad: stick feel and dead zone, trigger zoom speed, prompts, remapping.
+  - With a touch screen (the Surface Laptop 4 has one): tap to build, pinch, twist, long press, the help chip.
+  - With a phone if one is at hand.
+- **Responsive check** (`responsive.mjs`): the grown demo city at phone (390 × 844, touch), tablet (1024 × 768,
+  touch) and desktop (1504 × 1003) sizes, with a check that no visible panel or button sticks out of the screen
+  and that touch buttons outside the scrolling panels are at least 40 px tall. All three pass.
+  - Fixed along the way: the palette and side panel ran 4 px past the bottom edge at tablet and desktop sizes,
+    because their padding was not counted in their maximum height.
+  - Fixed along the way: the clock-speed buttons had no tooltips until the language was changed, and the
+    pause symbol (⏸) now has a fallback.
+  - Screenshots: `docs/phase4/l6-phone.png` (panels folded, as phones start), `l6-phone-panels.png`,
+    `l6-tablet.png` (with the touch help chip), `l6-tablet-folded.png`, `l6-desktop.png`.
+
+### Checkpoint L summary
+| Item | Status | Commit |
+|---|---|---|
+| L1 hills, walls, ramps, slope-aware building | done (water flow down hills: partial, as in L1) | `f0f3168` |
+| L2 per-building lights, sign glow, neon | done in the anime look; the classic look keeps city-wide windows | `58a30f9` |
+| L3 utility networks, simple and detailed modes | done | `93fabc0`, `33c6b2e` |
+| L4 tours through towers, ferry routes, icon fonts | done (17–21 street-canyon frames left on tours) | `e8b3323` |
+| L5 sound mix | done, **unheard** | `f91dd91` |
+| L6 gamepad and touch | done with simulated input, **untested on hardware** | this commit |

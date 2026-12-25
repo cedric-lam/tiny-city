@@ -27,6 +27,10 @@ describe("icons without an emoji font (phase 4, L4)", () => {
     expect(chooseIcon("💰", "auto", () => false)).toBe("¤");
     expect(chooseIcon("💰", "letters", () => true)).toBe("¤");
     expect(chooseIcon("💰", "emoji", () => false)).toBe("💰");
+    // Where even the plain character is missing, ASCII.
+    expect(chooseIcon("☺", "auto", () => false)).toBe(":)");
+    expect(chooseIcon("👥", "auto", (c) => c !== "👥")).toBe("☻");
+    expect(chooseIcon("👥", "auto", () => false)).toBe("#");
   });
 
   it("letter badges come from the button label in every language", () => {

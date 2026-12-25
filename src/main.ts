@@ -8,6 +8,7 @@ import { PhotoMode } from "./ui/photo-mode";
 import { Tours } from "./ui/tours";
 import { Soundscape, loadSound } from "./ui/audio";
 import { CATEGORIES } from "./ui/mixer";
+import { BUTTON_NAMES, PAD_ACTIONS, conflicts, parseBindings, saveBindings } from "./ui/pad-map";
 import { Tutorial } from "./ui/tutorial";
 import { GamepadInput } from "./ui/gamepad";
 import { PackEditor } from "./ui/pack-editor";
@@ -412,12 +413,90 @@ const pad = new GamepadInput(game, view, {
   cancel: () => (game.player.active ? setWalk(false) : input.back()),
   toggleWalk: () => setWalk(!game.player.active),
   interact: () => game.interact(),
+  photo: () => photo.toggle(),
+  places: () => places.toggle(),
 });
+// Controller settings (phase 4, L6): buttons, dead zone, swap sticks, inverted look.
+settingsSheet.extra.push(() => {
+  const b = pad.bindings;
+  const sec = el("section", { id: "pad-settings" });
+  sec.append(el("h2", {}, t("pad.title")));
+  const save = () => {
+    saveBindings(b);
+    warn.textContent = conflicts(b).length ? t("pad.conflict", { list: conflicts(b).map((a) => t(`pad.action.${a}` as StringKey)).join(", ") }) : "";
+  };
+  const deadRow = el("label", { class: "kv" });
+  const dead = el("select", { id: "pad-dead" }) as HTMLSelectElement;
+  for (const v of [0.1, 0.15, 0.18, 0.25, 0.32]) dead.append(el("option", { value: String(v) }, `${Math.round(v * 100)}%`));
+  dead.value = String(b.dead);
+  dead.addEventListener("change", () => {
+    b.dead = Number(dead.value);
+    save();
+  });
+  deadRow.append(el("span", {}, t("pad.dead")), dead);
+  sec.append(deadRow);
+  for (const [key, field] of [["pad.invertY", "invertY"], ["pad.swap", "swapSticks"]] as const) {
+    const lab = el("label", { class: "check" });
+    const box = el("input", { type: "checkbox", id: `pad-${field}` }) as HTMLInputElement;
+    box.checked = b[field];
+    box.addEventListener("change", () => {
+      b[field] = box.checked;
+      save();
+    });
+    lab.append(box, el("span", {}, t(key)));
+    sec.append(lab);
+  }
+  for (const a of PAD_ACTIONS) {
+    const row = el("label", { class: "kv" });
+    const sel = el("select", { id: `pad-${a}` }) as HTMLSelectElement;
+    BUTTON_NAMES.forEach((n, i) => sel.append(el("option", { value: String(i) }, n)));
+    sel.value = String(b.buttons[a]);
+    sel.addEventListener("change", () => {
+      b.buttons[a] = Number(sel.value);
+      save();
+    });
+    row.append(el("span", {}, t(`pad.action.${a}` as StringKey)), sel);
+    sec.append(row);
+  }
+  const warn = el("div", { class: "note bad", id: "pad-conflict" });
+  const reset = el("button", { id: "pad-reset" }, t("pad.reset"));
+  reset.addEventListener("click", () => {
+    pad.bindings = parseBindings({});
+    saveBindings(pad.bindings);
+    settingsSheet.toggle(false);
+    settingsSheet.toggle(true);
+  });
+  sec.append(warn, reset, el("div", { class: "note" }, t("pad.untested")), el("div", { class: "note" }, t("touch.untested")));
+  save();
+  return sec;
+});
+// Touch: a one-time help chip with the gestures.
+function touchHelp(): void {
+  if (localStorage.getItem("tiny-city.touchHelp") === "done") return;
+  const chip = el("div", { id: "touch-help", role: "note" });
+  const ok = el("button", { id: "touch-help-ok" }, t("touch.gotIt"));
+  const text = el("span", {}, t("touch.help"));
+  ok.addEventListener("click", () => {
+    chip.remove();
+    try {
+      localStorage.setItem("tiny-city.touchHelp", "done");
+    } catch {
+      // Not important.
+    }
+  });
+  chip.append(text, ok);
+  document.body.append(chip);
+}
 // Touch and small screens: one button folds the side panels away.
 const fold = el("button", { id: "panels-toggle", "aria-label": t("ui.panels") }, icon("☰"));
 fold.addEventListener("click", () => document.body.classList.toggle("panels-hidden"));
+// Phones start with the panels folded away, so the city is visible (phase 4, L6).
+if (innerWidth <= 600) document.body.classList.add("panels-hidden");
 document.body.append(fold);
-if (matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
+if (matchMedia?.("(pointer: coarse)").matches) {
+  document.body.classList.add("touch");
+  touchHelp();
+}
 const places = new PlacesSheet(game, view);
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {

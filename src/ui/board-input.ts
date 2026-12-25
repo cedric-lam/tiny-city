@@ -1,5 +1,6 @@
 // Pointer and keyboard input on the map: hover preview, click to build, two-click roads, bridges and bulldozing.
-// A drag always moves the camera; only a click (little movement) uses the tool.
+// A drag always moves the camera; only a click (little movement) uses the tool. Touch: a tap uses the tool, a
+// pinch or twist never does, and a long press cancels (phase 4, L6: see gestures.ts).
 import { t as tr, translateMessage, type StringKey } from "./i18n";
 import { MY_HOUSE_LEVELS, type BuildingKind } from "../game/catalog";
 import type { Game } from "../game/game";
@@ -10,14 +11,14 @@ import { blueprintOrigin, rotateBlueprint, type Blueprint } from "../game/bluepr
 import { el } from "./hud";
 import { hasHours, hoursOf, isOpen } from "../game/hours";
 
-const CLICK_SLOP = 6;
+import { TapTracker, type TapResult } from "./gestures";
 
 export class BoardInput {
   tool: Tool = { type: "none" };
   private manualRot: number | null = null;
   private autoRot = 0;
   private start: { x: number; z: number } | null = null;
-  private down: { x: number; y: number; button: number } | null = null;
+  readonly taps = new TapTracker();
   private pointer: { x: number; y: number } | null = null;
   private hoverEl: HTMLElement;
   private busy = false;
@@ -46,22 +47,21 @@ export class BoardInput {
     this.selBar.style.display = "none";
     document.body.append(this.selBar);
     canvas.addEventListener("pointerdown", (e) => {
-      this.down = { x: e.clientX, y: e.clientY, button: e.button };
+      this.taps.down(e.pointerId, e.clientX, e.clientY, e.button, performance.now() / 1000, e.pointerType === "touch" || e.pointerType === "pen", e.isPrimary);
     });
     canvas.addEventListener("pointermove", (e) => {
       this.keyCursor = null;
-      this.pointer = { x: e.clientX, y: e.clientY };
+      this.taps.move(e.pointerId, e.clientX, e.clientY);
+      // While two fingers are down the preview stays where it was.
+      if (this.taps.active < 2) this.pointer = { x: e.clientX, y: e.clientY };
     });
+    canvas.addEventListener("pointercancel", (e) => this.taps.cancel(e.pointerId));
+    // A pointer released off the map still ends its gesture (it can no longer be a tap there).
+    window.addEventListener("pointerup", (e) => e.target !== canvas && this.taps.cancel(e.pointerId));
     canvas.addEventListener("pointerleave", () => {
       this.pointer = null;
     });
-    canvas.addEventListener("pointerup", (e) => {
-      const d = this.down;
-      this.down = null;
-      if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP) return;
-      if (d.button === 0) this.click(e.clientX, e.clientY);
-      else if (d.button === 2) this.cancel();
-    });
+    canvas.addEventListener("pointerup", (e) => this.tapped(this.taps.up(e.pointerId, e.clientX, e.clientY)));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", (e) => this.key(e));
   }
@@ -311,8 +311,14 @@ export class BoardInput {
     return this.autoRot;
   }
 
+  private tapped(r: TapResult): void {
+    if (r.kind === "tap") this.click(r.x, r.y);
+    else if (r.kind === "secondary") this.cancel();
+  }
+
   /** Called every frame: refresh the preview for the tile under the pointer. */
   update(): void {
+    this.tapped(this.taps.poll(performance.now() / 1000));
     const preview = this.view.preview;
     preview.hide();
     if (this.keyCursor) {

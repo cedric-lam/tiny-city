@@ -11,8 +11,11 @@ export const EMOJI_FONTS = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color E
 /** Plain stand-ins for the inline symbols (from WGL4 or Latin-1). */
 export const PLAIN: Record<string, string> = {
   "💰": "¤", "👥": "☻", "☺": "☺", "◆": "♦", "✔": "√", "○": "○", "★": "♦", "☆": "◊", "♥": "♥", "✕": "×", "✖": "×",
-  "☰": "≡", "📻": "♪", "✉": "□", "📩": "■", "🎲": "?", "⭐": "♦", "🗺": "□", "◼": "■",
+  "☰": "≡", "📻": "♪", "✉": "□", "📩": "■", "🎲": "?", "⭐": "♦", "🗺": "□", "◼": "■", "⏸": "■",
 };
+
+/** Last resort where even the plain stand-in cannot be drawn (a font without WGL4, as on this build machine). */
+export const ASCII: Record<string, string> = { "☺": ":)", "☻": "#", "♦": "*", "◊": "o", "√": "v", "○": "o", "♥": "<3", "≡": "=", "♪": "~", "□": "o", "■": "*", "•": "-" };
 
 let style: IconStyle = "auto";
 const listeners: (() => void)[] = [];
@@ -70,7 +73,8 @@ export function onIconChange(f: () => void): void {
 /** Pure choice used by `icon`: the emoji, or its plain stand-in. */
 export function chooseIcon(ch: string, s: IconStyle, drawable: (ch: string) => boolean): string {
   if (s === "emoji" || (s === "auto" && drawable(ch))) return ch;
-  return PLAIN[ch] ?? "•";
+  const plain = PLAIN[ch] ?? "•";
+  return ASCII[plain] && !drawable(plain) ? ASCII[plain] : plain;
 }
 
 /** An inline symbol for text: the emoji where it can be drawn, otherwise a plain character. */
@@ -101,7 +105,7 @@ export function plainText(text: string): string {
   if (style === "emoji" || !/\p{Extended_Pictographic}/u.test(text)) return text;
   return text.replace(/(\p{Extended_Pictographic})\uFE0F? ?/gu, (all, ch: string) => {
     if (style === "auto" && canDraw(ch)) return all;
-    const plain = PLAIN[ch];
+    const plain = PLAIN[ch] ? chooseIcon(ch, style, canDraw) : "";
     return plain ? all.replace(/^\p{Extended_Pictographic}\uFE0F?/u, plain) : "";
   });
 }
