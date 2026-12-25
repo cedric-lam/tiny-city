@@ -29,8 +29,10 @@ import { CityRenderer } from "./render/city-renderer";
 import { BoardInput } from "./ui/board-input";
 import { Hud, el } from "./ui/hud";
 import { Labels } from "./ui/labels";
-import { confirmBox } from "./ui/modal";
+import { chooseBox } from "./ui/modal";
 import { icon, onIconChange, plainText, setIconStyle } from "./ui/icons";
+import { DIFFICULTY_IDS } from "./game/difficulty";
+import { advise } from "./game/advice";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
 setTextFilter(plainText);
@@ -104,9 +106,10 @@ const hud = new Hud(document.body, {
     }
   },
   newCity: async () => {
-    const yes = await confirmBox("Start a new city? Everything you built is cleared, including the save.", "Start again");
-    if (!yes) return;
-    game.newCity();
+    // Phase 4, M: choose the difficulty for the new city (the text was English-only before).
+    const choice = await chooseBox(t("newgame.title"), t("newgame.text"), DIFFICULTY_IDS.map((id) => ({ value: id, label: t(`diff.${id}` as StringKey), desc: t(`diff.${id}.desc` as StringKey) })), game.sim.difficulty, t("newgame.start"));
+    if (!choice) return;
+    game.newCity(choice);
     saveNow();
   },
   setQuality: (q) => {
@@ -581,6 +584,12 @@ function frame(now: number): void {
   view.render(dt);
   photo.afterRender();
   labels.update();
+  // The advisor's top tip, refreshed every two seconds of real time (it scans the zones).
+  if (now - tipAt > 2000) {
+    tipAt = now;
+    const top = advise(game, 1)[0];
+    hud.tip = top ? t(top.key as StringKey, top.vars) : "";
+  }
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
   dashboard.update(dt);
   settingsSheet.update(dt);
@@ -613,6 +622,7 @@ function frame(now: number): void {
   }
   requestAnimationFrame(frame);
 }
+let tipAt = -Infinity;
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {

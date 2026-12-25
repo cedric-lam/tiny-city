@@ -5,6 +5,8 @@ import { BUS, CAR, CYCLIST } from "../game/traffic";
 import { BUILDING_KINDS, CATALOG } from "../game/catalog";
 import type { Game } from "../game/game";
 import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
+import { advise } from "../game/advice";
+import { CITY_GOALS, STAGES, STAGE_REWARD } from "../game/goals";
 import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
 import { icon } from "./icons";
@@ -112,6 +114,13 @@ export class Dashboard {
       row.append(el("span", { class: "lbl" }, label), track, el("span", { class: "val" }, signed ? `${v >= 0 ? "+" : ""}${Math.round(v * 100)}` : pct(v)));
       parent.append(row);
     };
+
+    // Advice first (phase 4, M): what the city needs now, in plain words.
+    const adv = section("advice.title");
+    adv.id = "dash-advice";
+    const tips = advise(this.game, 4);
+    if (!tips.length) adv.append(el("div", { class: "dim" }, t("advice.none")));
+    for (const a of tips) adv.append(el("div", { class: "tip" }, `${icon("○")} ${t(a.key as StringKey, a.vars)}`));
 
     const money = section("dash.money");
     kv(money, "dash.money", fmt(sim.money));
@@ -223,8 +232,11 @@ export class Dashboard {
 
     const hist = section("dash.history");
     const canvas = el("canvas", { width: "320", height: "110", role: "img", "aria-label": t("dash.history") });
-    hist.append(canvas);
-    this.chart(canvas);
+    if (sim.history.length < 2) hist.append(el("div", { class: "dim", id: "dash-history-empty" }, t("dash.historyEmpty")));
+    else {
+      hist.append(canvas);
+      this.chart(canvas);
+    }
 
     const dist = section("dash.districts");
     const table = el("table");
@@ -236,10 +248,26 @@ export class Dashboard {
     }
     dist.append(table);
 
+    // Goals by stage (phase 4, M).
+    const goals = section("goals.title");
+    goals.id = "dash-goals";
+    const G = this.game.goals;
+    const cur = G.current();
+    if (!cur) goals.append(el("div", { class: "dim" }, t("goals.allDone")));
+    for (const st of STAGES) {
+      const done = G.stageDone(st);
+      if (st !== cur && !done) continue;
+      const head = el("div", { class: done ? "ms done" : "ms" });
+      head.append(el("b", {}, t(`goals.${st}` as StringKey)), " · ", t(done ? "goals.paid" : "goals.reward", { reward: fmt(sim.diff.sandbox ? 0 : STAGE_REWARD[st]) }));
+      goals.append(head);
+      if (st !== cur) continue;
+      for (const goal of CITY_GOALS.filter((x) => x.stage === st)) goals.append(el("div", { class: G.done.has(goal.id) ? "ms done" : "ms" }, `${icon(G.done.has(goal.id) ? "✔" : "○")} ${t(`cgoal.${goal.id}` as StringKey)}`));
+    }
+
     const news = section("dash.news");
     const list = el("ul", { class: "news" });
     for (const n of [...sim.news].reverse().slice(0, 12)) list.append(el("li", {}, `${t("dash.dayN", { day: n.day + 1 })} · ${newsText(n)}`));
-    news.append(list);
+    news.append(sim.news.length ? list : el("div", { class: "dim" }, t("dash.newsEmpty")));
   }
 
   /** Population (solid) and money (dashed) over the last 30 days, each scaled to its own range. */

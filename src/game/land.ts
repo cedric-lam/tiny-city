@@ -101,6 +101,28 @@ export class Land {
     return false;
   }
 
+  /**
+   * Places on zoned land where the zone's usual building could grow now (a house, a cafe, a 2 x 2 office),
+   * counted up to `cap` (phase 4, M: the advisor and the scripted players read it).
+   */
+  room(zone: number, cap = 50): number {
+    const c = this.city;
+    this.refreshCandidates();
+    const kind: BuildingKind = zone === ZONE_HOME ? "house" : zone === ZONE_SHOP ? "cafe" : "office";
+    let n = 0;
+    for (const i of this.candidates) {
+      if (c.zones[i] !== zone || c.occupancy[i] >= 0) continue;
+      const x = i % c.size, z = (i - x) / c.size;
+      const rot = c.bestFacing(kind, x, z, 0);
+      const a = c.anchorFor(kind, x, z, rot);
+      if (!c.canPlace(kind, a.x, a.z, rot).ok) continue;
+      let same = true;
+      for (let dz = 0; dz < a.d && same; dz++) for (let dx = 0; dx < a.w && same; dx++) same = c.zones[c.index(a.x + dx, a.z + dz)] === zone;
+      if (same && ++n >= cap) break;
+    }
+    return n;
+  }
+
   /** Zoned tiles per zone type, and how many hold a building. */
   zoneStats(): { zone: number; tiles: number; built: number }[] {
     const c = this.city;

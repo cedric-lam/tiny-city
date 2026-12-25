@@ -60,7 +60,7 @@
       }
       #message.ok { color: var(--ok); }
       #message.bad { color: var(--bad); }
-      #message .hint { display: block; color: var(--text-dim); font-size: 12px; }
+      #message .hint { display: block; color: var(--text-dim); font-size: 12px; white-space: pre-line; }
       #hover {
         position: fixed; z-index: 12; pointer-events: none; transform: translate(14px, 14px); padding: 4px 8px; border-radius: 6px;
         background: rgba(7, 10, 16, 0.92); border: 1px solid var(--panel-edge); font-size: 12px; white-space: nowrap; display: none;
@@ -73,6 +73,15 @@
       #modal .box { background: #0d1320; border: 1px solid var(--panel-edge); border-radius: 12px; padding: 18px 20px; width: 340px; line-height: 1.5; }
       #modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
       #modal .danger { background: #3a1a1a; border-color: #8a3a3a; color: #f0c0c0; }
+      /* Choice box and advisor tips (phase 4, M). */
+      #modal .box { max-width: calc(100vw - 32px); box-sizing: border-box; }
+      #modal .box:has(.choices) { width: 420px; }
+      #modal h2 { margin: 0 0 6px; font-size: 15px; color: #e6c48a; }
+      #modal .choices { display: grid; gap: 6px; margin-top: 10px; }
+      #modal .choice { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--panel-edge); border-radius: 8px; cursor: pointer; }
+      #modal .choice:has(input:checked) { border-color: #e0a64a; background: #1a2030; }
+      #modal .choice .dim { color: var(--text-dim); font-size: 12px; }
+      #dash-advice .tip { margin: 3px 0; line-height: 1.45; }
       #selbar { position: fixed; z-index: 11; left: 50%; bottom: 84px; transform: translateX(-50%); display: none; gap: 6px; align-items: center; padding: 6px 10px; }
       #selbar .dim { color: var(--text-dim); margin-right: 4px; font-variant-numeric: tabular-nums; }
       .danger { background: #3a1a1a; border-color: #8a3a3a; color: #f0c0c0; }

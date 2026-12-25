@@ -24,6 +24,7 @@ import { Story, type Metric } from "./story";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 import { DIFFICULTIES, isDifficulty, type DifficultyId } from "./difficulty";
+import { Goals } from "./goals";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -67,6 +68,7 @@ export class Game {
   readonly traffic: Traffic;
   readonly transit: Transit;
   readonly ferries: Ferries;
+  readonly goals: Goals;
   readonly player: Player;
   readonly activities: Activities;
   readonly scenario: ScenarioSystem;
@@ -114,6 +116,7 @@ export class Game {
     this.networks = new Networks(this.city);
     this.sim.networks = this.networks;
     this.sim.onRecompute = () => this.civics.derive();
+    this.goals = new Goals();
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
     this.story.pay = (amount, wallet) => {
@@ -122,7 +125,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals);
   }
 
   update(dt: number): void {
@@ -159,6 +162,7 @@ export class Game {
     if (!this.autoGrowing) this.story.update(c.day);
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
+    if (!this.autoGrowing) this.goals.update(this, this.lastHours);
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
     this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
     const outcome = this.scenario.check(c.day);
@@ -355,7 +359,7 @@ export class Game {
   private do_placeBuilding(kind: BuildingKind, hoverX: number, hoverZ: number, rot: number): Result {
     if (!this.sim.isUnlocked(kind)) return this.say(false, `${CATALOG[kind].label} unlocks at ${this.sim.unlockedAt(kind)} residents.`);
     const cost = this.sim.costOf(kind);
-    if (!this.sim.canAfford(kind)) return this.say(false, `Not enough money: ${CATALOG[kind].label} costs ${cost}. Income arrives every morning.`);
+    if (!this.sim.canAfford(kind)) return this.say(false, `Not enough money: ${CATALOG[kind].label} costs ${cost}. Income arrives every morning; zoned land grows for free.`);
     const a = this.city.anchorFor(kind, hoverX, hoverZ, rot);
     const r = this.city.place(kind, a.x, a.z, rot);
     if (r.ok) {
@@ -671,7 +675,8 @@ export class Game {
     this.clock.speedIndex = Math.min(Math.max(0, index | 0), CLOCK.speeds.length - 1);
   }
 
-  newCity(): Result {
+  /** Clear everything and start again (on a difficulty: the current one if not given). */
+  newCity(difficulty: DifficultyId = this.sim.difficulty): Result {
     this.autoGrowing = false;
     this.city.clearAll();
     this.grower.reset();
@@ -683,6 +688,7 @@ export class Game {
     this.clock.setHour(CLOCK.startHour);
     this.clock.day = 0;
     for (const s of this.systems) s.reset();
+    this.setDifficulty(difficulty);
     return this.say(true, "Fresh land. Build something!");
   }
 

@@ -71,6 +71,8 @@ export interface RunResult {
   /** Days spent at the grant floor. */
   grantDays: number;
   ms: number;
+  /** The city at the end (for tests). */
+  game: Game;
 }
 
 /** Rent index per home and month from land value (for the report; the game has no rent of its own yet). */
@@ -154,23 +156,9 @@ class Grid {
   }
 }
 
-/** Places on zoned land where the zone's usual building could grow now (2 x 2 for offices). */
+/** Places on zoned land where the zone's usual building could grow now. */
 function freeTiles(g: Game, zone: number): number {
-  const c = g.city;
-  const kind: BuildingKind = zone === ZONE_HOME ? "house" : zone === ZONE_SHOP ? "cafe" : "office";
-  let n = 0;
-  for (let i = 0; i < c.zones.length; i++) {
-    if (c.zones[i] !== zone || c.occupancy[i] >= 0) continue;
-    const x = i % c.size, z = (i - x) / c.size;
-    if (!(c.isRoad(x + 1, z) || c.isRoad(x - 1, z) || c.isRoad(x, z + 1) || c.isRoad(x, z - 1))) continue;
-    const rot = c.bestFacing(kind, x, z, 0);
-    const a = c.anchorFor(kind, x, z, rot);
-    if (!c.canPlace(kind, a.x, a.z, rot).ok) continue;
-    let same = true;
-    for (let dz = 0; dz < a.d && same; dz++) for (let dx = 0; dx < a.w && same; dx++) same = c.zones[c.index(a.x + dx, a.z + dz)] === zone;
-    if (same) n++;
-  }
-  return n;
+  return g.land.room(zone, 20);
 }
 
 /** Services the scripted players add as the town grows: [kind, population at which one more is wanted]. */
@@ -393,7 +381,7 @@ export function runBalance(spec: RunSpec): RunResult {
       grant,
     });
   }
-  return { spec, rows, blockedDays: p.blocked, softLock: longestBroke >= 20, stalled: longestBlocked >= 20, grantDays, ms: Math.round((typeof performance !== "undefined" ? performance.now() : 0) - t0) };
+  return { spec, rows, blockedDays: p.blocked, softLock: longestBroke >= 20, stalled: longestBlocked >= 20, grantDays, game: g, ms: Math.round((typeof performance !== "undefined" ? performance.now() : 0) - t0) };
 }
 
 /** Summary numbers of a run for tables: values at a few days and over the whole run. */

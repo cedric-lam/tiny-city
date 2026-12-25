@@ -7,6 +7,7 @@ import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i1
 import { confirmBox } from "./modal";
 import { parsePack, resolvePacks, type ContentPack, type PackProblem } from "../game/content-pack";
 import type { IconStyle } from "./icons";
+import { DIFFICULTY_IDS, type DifficultyId } from "../game/difficulty";
 
 const KEY = "tiny-city.settings";
 const PACKS_KEY = "tiny-city.packs";
@@ -209,6 +210,18 @@ export class SettingsSheet {
       lab.append(box, el("span", {}, t(key)));
       disp.append(lab);
     };
+    // Difficulty (phase 4, M): changes the rules from now on.
+    const diffRow = el("label", { class: "slider" });
+    const diffSel = el("select", { id: "set-difficulty" }) as HTMLSelectElement;
+    for (const id of DIFFICULTY_IDS) diffSel.append(el("option", { value: id }, t(`diff.${id}` as StringKey)));
+    diffSel.value = this.game.sim.difficulty;
+    const diffDesc = el("div", { class: "note", id: "set-difficulty-desc" }, `${t(`diff.${this.game.sim.difficulty}.desc` as StringKey)} ${t("diff.note")}`);
+    diffSel.addEventListener("change", () => {
+      this.game.setDifficulty(diffSel.value as DifficultyId);
+      diffDesc.textContent = `${t(`diff.${this.game.sim.difficulty}.desc` as StringKey)} ${t("diff.note")}`;
+    });
+    diffRow.append(el("span", {}, t("diff.title")), diffSel);
+    disp.append(diffRow, diffDesc);
     check("set.reducedMotion", "reducedMotion", "set-motion");
     check("set.reduceFlashing", "reduceFlashing", "set-flash");
     check("set.adaptive", "adaptive", "set-adaptive");

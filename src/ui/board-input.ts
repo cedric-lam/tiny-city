@@ -283,7 +283,7 @@ export class BoardInput {
         const b = game.city.buildingAt(t.x, t.z);
         if (b?.kind === "myhouse") {
           this.busy = true;
-          const yes = await confirmBox("Remove your house? Its level is kept, so you can place it again somewhere else.", "Remove my house");
+          const yes = await confirmBox(tr("house.removeAsk"), tr("house.remove"));
           this.busy = false;
           if (!yes) return;
         }

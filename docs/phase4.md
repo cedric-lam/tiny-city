@@ -321,3 +321,55 @@ assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
   - Sandbox makes everything free and unlocked; difficulty is saved, and old saves load as Normal;
   - new-game money follows the difficulty.
   - Two phase-3 tests now read the new rules (grant cap, prices from the catalogue).
+
+### M2 Difficulty in the game, sandbox clarity, goals, advisor, tutorial, empty states and messages (done)
+- **New city** now asks which difficulty to play, in a dark choice box. Each option has a one-line explanation.
+  The phase-3 box was English-only, including its Cancel button; it is now translated.
+- **Settings → Difficulty** changes the rules from now on and explains that money and the city stay as they are.
+- **Sandbox is obvious**: the money line reads "free" and the title line names the difficulty (Relaxed,
+  Challenging or Sandbox; Normal shows nothing). Money tips are not shown in sandbox. The old "Free building
+  (sandbox)" policy is renamed "Free building (no prices; the difficulty stays)", so the two are not confused.
+- **Goals** (`src/game/goals.ts`, saved), shown in the Report. Finishing a stage pays a reward (none in
+  sandbox):
+
+  | Stage | Goals | Reward |
+  |---|---|---|
+  | Early | 10 road tiles; homes, shops and offices zoned; 200 residents; a park or plaza | 2,000 |
+  | Mid | 1,500 residents; a clinic and a school; income above spending three days running; a bus stop, station or pier | 6,000 |
+  | Late | 10,000 residents; solar farm, water works and recycling centre; a landmark; 70 % happiness with 5,000 or more | 15,000 |
+
+  The scripted zoner finishes the early stage by day 20. A save from before phase 4 ticks off what it already
+  has without paying rewards.
+- **Advisor** (`src/game/advice.ts`): specific tips from the city's state, most urgent first. With no tool in
+  hand the top tip leads the hint line, refreshed every 2 s; the Report lists up to four. Examples:
+  - "52% of workers have no job: zone offices or shops."
+  - "Building homes by hand costs money; zoned land is built by residents for free."
+  - "You spend 120 a day more than you earn: raise taxes a little…"
+
+  The tips cover:
+  - getting started: the first road, then homes;
+  - jobs, homes, shops and office room, and that offices need 2 × 2;
+  - services in the order a town needs them: park, clinic, school, police, fire, buses, utilities;
+  - money: losing money, the grant, taxes too high;
+  - general unhappiness.
+
+  Room is counted where the zone's usual building could really grow (`Land.room`).
+- **Tutorial**: the zoning step names all three zone types and says they are free and that homes need jobs.
+  The Report step mentions advice and goals.
+- **Empty states**: the Report says "Nothing pressing" when there is no advice, explains that the chart starts
+  after the first full day, and says "No news yet" when there is none.
+- **Messages**: "Not enough money" for a building now ends "…Income arrives every morning; zoned land grows for
+  free." This is translated in Traditional Chinese and Japanese. The "Remove your house?" confirmation, also
+  English-only before, is translated too.
+- **Tests**: `tests/game/advice.test.ts` (9):
+  - tips for an empty map and for a road only;
+  - "needs jobs" for the idle town and "zones are free" for the broke hand-builder;
+  - no money tips in sandbox; tips ordered and capped;
+  - the early stage pays once, and goals are saved;
+  - old saves tick off goals without rewards; sandbox goals pay nothing;
+  - the money message in all three languages.
+
+  In the browser (`m2shot.mjs`, 6 PASS): the empty-map tip; the chooser with four options; sandbox shows "free"
+  and its name, and costs are 0; the Settings description; the town tip changes to the jobs tip; and the Report
+  shows advice and goals. The phase-3 mouse test still gives 10 PASS.
+- Screenshots: `docs/phase4/m2-newgame.png`, `m2-report.png`, `m2-tip.png`.

@@ -52,6 +52,8 @@ export class Hud {
   private toolButtons = new Map<string, HTMLButtonElement>();
   private stats: HTMLElement;
   private moneyLine: HTMLElement;
+  /** The advisor's top tip (set by main a few times a minute), shown when no tool is in hand. */
+  tip = "";
   private clock: HTMLElement;
   private phase: HTMLElement;
   private slider: HTMLInputElement;
@@ -348,7 +350,7 @@ export class Hud {
     if (!this.draggingSlider) this.slider.value = String(Math.round(h * 4) / 4);
     this.speedButtons.forEach((b, i) => b.classList.toggle("on", i === clock.speedIndex));
     this.growButton.classList.toggle("on", game.autoGrowing);
-    this.growButton.textContent = game.autoGrowing ? "⏹ " + t("hud.autogrow").replace(/^\S+\s/, "") : t("hud.autogrow");
+    this.growButton.textContent = game.autoGrowing ? icon("⏹") + " " + t("hud.autogrow").replace(/^\S+\s/, "") : t("hud.autogrow");
 
     const house = game.city.myHouse;
     this.myHouse.style.display = house || game.city.myHouseLevel > 1 ? "block" : "none";
@@ -377,12 +379,17 @@ export class Hud {
       if (id in CATALOG) b.classList.toggle("locked", !game.sim.isUnlocked(id as BuildingKind));
     }
     let hintText = t(this.hint);
+    // With no tool in hand the advisor's top tip leads the hint line (phase 4, M).
+    if (this.hint === PAN_HINT && this.tip) hintText = `${t("tip.line", { tip: this.tip })}\n${hintText}`;
     const kind = this.active as BuildingKind;
     if (this.hint === "hint.build") {
       hintText = `${t("cost", { cost: game.sim.costOf(kind).toLocaleString() })} · ${hintText}`;
       if (!game.sim.isUnlocked(kind)) hintText = `${t("dash.unlock", { pop: game.sim.unlockedAt(kind) })} · ${hintText}`;
     }
-    this.moneyLine.textContent = `${icon("💰")} ${Math.round(game.sim.money).toLocaleString()} · ${icon("☺")} ${Math.round(game.sim.happiness * 100)}% · ${icon("👥")} ${game.sim.population.toLocaleString()}`;
+    // Sandbox shows "free" instead of the money; other presets than normal are named after the numbers.
+    const diff = game.sim.difficulty;
+    const money = game.sim.diff.sandbox ? t("hud.free") : Math.round(game.sim.money).toLocaleString();
+    this.moneyLine.textContent = `${icon("💰")} ${money} · ${icon("☺")} ${Math.round(game.sim.happiness * 100)}% · ${icon("👥")} ${game.sim.population.toLocaleString()}${diff !== "normal" ? " · " + t(`diff.${diff}` as StringKey) : ""}`;
 
     const m = game.message;
     const key = `${m.ok}|${m.message}|${hintText}`;
