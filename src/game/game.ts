@@ -14,6 +14,7 @@ import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 import { Transit } from "./transit";
+import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -52,6 +53,7 @@ export class Game {
   readonly clock = new Clock();
   readonly traffic: Traffic;
   readonly transit: Transit;
+  private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
   readonly life: Life;
@@ -71,6 +73,7 @@ export class Game {
     this.city = new City(seed, size);
     this.traffic = new Traffic(this.city);
     this.transit = new Transit(this.city);
+    this.workplaces = new Workplaces(this.city);
     this.traffic.closed = this.transit.closed;
     this.grower = new AutoGrow(this.city);
     this.sim = new Simulation(this.city);
@@ -107,6 +110,14 @@ export class Game {
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
+  }
+
+  /** A named resident's household, job or school and schedule, and where they are now. */
+  residentInfo(id: number): { profile: Profile; now: Place } | null {
+    const p = this.life.residents.find((r) => r.id === id);
+    if (!p) return null;
+    const pr = profile(this.city, this.workplaces, p);
+    return { profile: pr, now: whereNow(pr, this.clock.hour, this.clock.day) };
   }
 
   /** Test control: jump to the first day of an event (keeps the hour). */

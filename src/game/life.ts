@@ -5,6 +5,7 @@
 // daily wage and activities always earn something).
 import { seasonOf, type Season } from "./calendar";
 import type { City } from "./city";
+import type { BuildingKind } from "./catalog";
 import { hash2, Rng } from "./rng";
 
 export type ItemKind = "furniture" | "clothing" | "fish" | "insect" | "fossil" | "art" | "food";
@@ -79,6 +80,29 @@ export interface Resident {
   talked: number;
   /** Last day given a gift. */
   gifted: number;
+  /** A wish of theirs (phase 3): an item of a kind as a gift, or a building near home. */
+  request: ResidentRequest | null;
+}
+
+export interface ResidentRequest {
+  type: "item" | "build";
+  /** ItemKind for "item", BuildingKind for "build". */
+  kind: string;
+  /** Last day it can be done. */
+  until: number;
+}
+
+/** Buildings residents may wish for near home, and how near (tiles). */
+const WISHES: BuildingKind[] = ["park", "cafe", "bakery", "library", "clinic", "grocery", "busstop", "bookshop"];
+const WISH_RADIUS = 12;
+const REQUEST_DAYS = 3;
+const REQUEST_REWARD = 250;
+const ITEM_KINDS: ItemKind[] = ["furniture", "clothing", "fish", "insect", "fossil", "art", "food"];
+
+/** One line of dialogue: an i18n key and its values (the UI translates). */
+export interface Line {
+  key: string;
+  vars?: Record<string, string | number>;
 }
 
 export type GoalId = "talk2" | "catch1" | "donate1" | "buy1" | "save500";
@@ -147,6 +171,60 @@ export class Life {
     }
     if (this.goalDay !== day) this.newGoals(day);
     this.syncResidents();
+    if (this.requestDay !== day) this.dailyRequests(day);
+  }
+
+  // ---- requests (phase 3) -------------------------------------------------------
+
+  /** Day the requests were last refreshed. */
+  requestDay = -1;
+  /** Requests fulfilled so far (for the report and achievements later). */
+  requestsDone = 0;
+
+  private hasNear(kind: BuildingKind, home: number): boolean {
+    const h = this.city.buildings.get(home);
+    if (!h) return false;
+    for (const b of this.city.buildings.values()) {
+      if (b.kind === kind && Math.abs(b.x - h.x) <= WISH_RADIUS && Math.abs(b.z - h.z) <= WISH_RADIUS) return true;
+    }
+    return false;
+  }
+
+  private complete(p: Resident): void {
+    p.request = null;
+    p.friendship = Math.min(100, p.friendship + 8);
+    this.wallet += REQUEST_REWARD;
+    this.requestsDone++;
+  }
+
+  /** Expire old wishes, grant building wishes that came true, and let some residents make a new one. */
+  dailyRequests(day: number): void {
+    this.requestDay = day;
+    for (const p of this.residents) {
+      const rq = p.request;
+      if (rq && rq.type === "build" && this.hasNear(rq.kind as BuildingKind, p.home)) this.complete(p);
+      else if (rq && rq.until < day) p.request = null;
+      if (p.request || hash2(p.id, day, 931) > 0.2) continue;
+      const r = hash2(day, p.id, 932);
+      if (r < 0.5) {
+        const wish = WISHES[Math.floor(hash2(p.id, day, 933) * WISHES.length)];
+        if (!this.hasNear(wish, p.home)) p.request = { type: "build", kind: wish, until: day + REQUEST_DAYS };
+      } else {
+        const kind = r < 0.75 ? LIKES[p.personality] : ITEM_KINDS[Math.floor(hash2(p.id, day, 934) * ITEM_KINDS.length)];
+        p.request = { type: "item", kind, until: day + REQUEST_DAYS };
+      }
+    }
+  }
+
+  /** What a resident says right now: a greeting, where they are or are going, their wish, how close you are. */
+  dialogue(residentId: number, place: string, hour: number): Line[] {
+    const p = this.residents.find((r) => r.id === residentId);
+    if (!p) return [];
+    const part = hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
+    const lines: Line[] = [{ key: `talk.${p.personality}.${part}` }, { key: `talk.place.${place}` }];
+    if (p.request) lines.push({ key: `talk.req.${p.request.type}`, vars: { kind: p.request.kind, days: Math.max(0, p.request.until) } });
+    lines.push({ key: p.friendship >= 50 ? "talk.friend.close" : p.friendship >= 20 ? "talk.friend.warm" : "talk.friend.new" });
+    return lines;
   }
 
   private newGoals(day: number): void {
@@ -183,7 +261,7 @@ export class Life {
       const h = hash2(b.x, b.z, 401);
       const p = PERSONALITIES[Math.floor(hash2(b.z, b.x, 402) * PERSONALITIES.length)];
       const name = `${FIRST[Math.floor(h * FIRST.length)]} ${LAST[Math.floor(hash2(b.x + 3, b.z, 403) * LAST.length)]}`;
-      this.residents.push({ id: b.id, name, personality: p, home: b.id, friendship: 0, talked: -1, gifted: -1 });
+      this.residents.push({ id: b.id, name, personality: p, home: b.id, friendship: 0, talked: -1, gifted: -1, request: null });
     }
   }
 
@@ -361,6 +439,10 @@ export class Life {
     const before = p.friendship;
     p.friendship = Math.min(100, p.friendship + (LIKES[p.personality] === it.kind ? 10 : 4));
     for (const th of [20, 50, 80]) if (before < th && p.friendship >= th) this.wallet += th * 10;
+    if (p.request?.type === "item" && p.request.kind === it.kind) {
+      this.complete(p);
+      return { ok: true, message: `${p.name} wished for exactly that! Thank you gift: ${REQUEST_REWARD}.`, item: itemId };
+    }
     return { ok: true, message: `${p.name} loves the ${it.name}!`, item: itemId };
   }
 
@@ -374,7 +456,9 @@ export class Life {
     return {
       wallet: this.wallet, savings: this.savings, loan: this.loan, instalment: this.instalment, inventory: { ...this.inventory },
       donated: [...this.donated], home: [...this.home], outfit: this.outfit, lastDay: this.lastDay,
-      residents: this.residents.map((r) => ({ id: r.id, f: r.friendship, t: r.talked, g: r.gifted })),
+      residents: this.residents.map((r) => ({ id: r.id, f: r.friendship, t: r.talked, g: r.gifted, ...(r.request ? { rq: [r.request.type, r.request.kind, r.request.until] } : {}) })),
+      requestDay: this.requestDay,
+      requestsDone: this.requestsDone,
     };
   }
 
@@ -397,14 +481,22 @@ export class Life {
     this.outfit = okId(d.outfit) ? d.outfit : null;
     if (Array.isArray(d.residents)) {
       this.syncResidents();
-      for (const r of d.residents as { id?: unknown; f?: unknown; t?: unknown; g?: unknown }[]) {
+      for (const r of d.residents as { id?: unknown; f?: unknown; t?: unknown; g?: unknown; rq?: unknown }[]) {
         const p = this.residents.find((x) => x.id === r?.id);
         if (!p) continue;
         p.friendship = num(r.f, 0, 0, 100);
         p.talked = num(r.t, -1, -1, 1e7);
         p.gifted = num(r.g, -1, -1, 1e7);
+        // Older saves have no wishes; anything malformed is dropped.
+        const rq = r.rq;
+        if (Array.isArray(rq) && rq.length === 3 && typeof rq[2] === "number") {
+          if (rq[0] === "item" && ITEM_KINDS.includes(rq[1])) p.request = { type: "item", kind: rq[1], until: num(rq[2], 0, 0, 1e7) };
+          else if (rq[0] === "build" && WISHES.includes(rq[1])) p.request = { type: "build", kind: rq[1], until: num(rq[2], 0, 0, 1e7) };
+        }
       }
     }
+    this.requestDay = num(d.requestDay, -1, -1, 1e7);
+    this.requestsDone = num(d.requestsDone, 0, 0, 1e9);
   }
 
   reset(): void {
@@ -420,5 +512,7 @@ export class Life {
     this.goals = [];
     this.goalDay = -1;
     this.lastDay = -1;
+    this.requestDay = -1;
+    this.requestsDone = 0;
   }
 }

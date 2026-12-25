@@ -104,3 +104,13 @@ Known limits of B: props are small at the default 80-tile view and readable most
 - Tests: `tests/game/transit.test.ts` (train reaches both ends and dwells at the station, crossing closes and reopens, buses wait at both stops, cyclists exist, density map fills).
 
 Screenshots: `docs/phase3/c1-train.png`, `docs/phase3/c1-bus.png`, `docs/phase3/c1-traffic.png`.
+
+### C2: done (named residents)
+- Each named resident (one per home building, up to 60, as before) now has a **household** (family members sharing the surname), a **role** (worker, student or retired) with a **workplace or school** picked from the five nearest, and a **daily schedule** (wake, leave, back, sleep; weekends free). The My life sheet shows where each one is now: asleep, at home, on the way, at work or school, or out in town. All of this is derived from fixed hashes and the city, so it needs no save data.
+- **Requests**: each day about one in five residents without a wish makes one: a gift of an item kind (usually what they like) or a building of a kind near home (park, café, bakery, library, clinic, grocery, bus stop or bookshop within 12 tiles). Wishes last 3 days. A matching gift or the building appearing grants it: +8 friendship, +250 to the wallet. Residents with a wish are listed first.
+- **Dialogue**: Chat shows a line on the resident's card: a greeting by personality and time of day, what they are doing, their wish, and a line by friendship. 33 new lines, all in en / zh-Hant / ja.
+- Save: wishes are stored per resident in the existing `ext.life` block (`rq`), plus `requestDay` and `requestsDone`. Older saves load with no wishes; malformed wishes are dropped (tested).
+- Named residents are not yet tied to individual walkers on the street; the walking crowd is still anonymous.
+- Tests: `tests/game/people.test.ts` (4 tests). 78 unit tests pass.
+
+Screenshot: `docs/phase3/c2-residents.png`.

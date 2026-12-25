@@ -3,12 +3,14 @@
 import type { Game } from "../game/game";
 import { itemSpec, type ItemKind } from "../game/life";
 import { el } from "./hud";
-import { itemName, onLangChange, t, type StringKey } from "./i18n";
+import { itemName, kindName, onLangChange, t, type StringKey } from "./i18n";
 
 export class LifePanel {
   readonly root: HTMLElement;
   private body: HTMLElement;
   private status = "";
+  /** Last thing a resident said (shown on their card). */
+  private said: { id: number; text: string } | null = null;
   private open = false;
   private attempts = 0;
   private timer = 0;
@@ -153,13 +155,48 @@ export class LifePanel {
     }
 
     const ppl = section("life.residents");
+    ppl.append(el("div", { class: "note" }, t("life.requestsDone", { n: L.requestsDone })));
     const giftable = ids.find((id) => (L.inventory[id] ?? 0) > 0);
-    for (const p of [...L.residents].sort((a, x) => x.friendship - a.friendship).slice(0, 12)) {
-      const r = row(ppl);
+    const hhmm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+    // Residents with a wish first, then by friendship.
+    const order = [...L.residents].sort((a, x) => (x.request ? 1 : 0) - (a.request ? 1 : 0) || x.friendship - a.friendship).slice(0, 12);
+    for (const p of order) {
+      const info = g.residentInfo(p.id);
+      const card = el("div", { class: "person" });
       const likes = t("life.likes", { kind: t(`ik.${L.likes(p) as ItemKind}` as StringKey) });
-      r.append(el("span", { class: "grow" }, `${p.name} · ${t(`pers.${p.personality}` as StringKey)} · ${likes} · ♥ ${p.friendship}`));
-      button(r, t("life.talk"), () => this.act(L.talk(p.id, day)), p.talked === day);
+      card.append(el("div", { class: "who" }, `${p.name} · ${t(`pers.${p.personality}` as StringKey)} · ♥ ${p.friendship}`));
+      if (info) {
+        const pr = info.profile;
+        const where = pr.placeKind ? kindName(pr.placeKind) : "";
+        const job = pr.role === "retired" ? t("life.role.retired") : pr.placeId ? t(pr.role === "student" ? "life.studies" : "life.worksAt", { place: where }) : t(pr.role === "student" ? "life.noSchool" : "life.noJob");
+        const fam = pr.family.length ? t("life.family", { n: pr.family.length, names: pr.family.join(", ") }) : t("life.alone");
+        card.append(el("div", { class: "dim" }, `${job} · ${fam}`));
+        card.append(el("div", { class: "dim" }, `${t(`life.now.${info.now}` as StringKey)} · ${t("life.schedule", { wake: hhmm(pr.wake), leave: hhmm(pr.leave), back: hhmm(pr.back) })} · ${likes}`));
+      }
+      if (p.request) {
+        const left = Math.max(0, p.request.until - day);
+        const what = p.request.type === "item" ? t(`ik.${p.request.kind as ItemKind}` as StringKey) : kindName(p.request.kind);
+        card.append(el("div", { class: "wish" }, t(p.request.type === "item" ? "life.wish.item" : "life.wish.build", { kind: what, days: left })));
+      }
+      if (this.said?.id === p.id) card.append(el("div", { class: "said", role: "status" }, this.said.text));
+      const r = row(card);
+      button(r, t("life.talk"), () => {
+        const res = L.talk(p.id, day);
+        const now = g.residentInfo(p.id)?.now ?? "home";
+        const lines = L.dialogue(p.id, now, g.clock.hour).map((ln) => {
+          const v = { ...(ln.vars ?? {}) };
+          if (ln.key.startsWith("talk.req.") && p.request) {
+            v.kind = p.request.type === "item" ? t(`ik.${p.request.kind as ItemKind}` as StringKey) : kindName(p.request.kind);
+            v.days = Math.max(0, p.request.until - day);
+          }
+          return t(ln.key as StringKey, v);
+        });
+        this.said = res.ok ? { id: p.id, text: `“${lines.join(" ")}”` } : null;
+        if (!res.ok) this.status = t("life.no");
+        this.render();
+      }, false);
       if (giftable) button(r, t("life.gift", { item: this.name(giftable) }), () => this.act(L.gift(p.id, giftable, day)), p.gifted === day);
+      ppl.append(card);
     }
   }
 }
