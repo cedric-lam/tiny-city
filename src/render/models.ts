@@ -516,6 +516,13 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       s.box(0, 0.58, 1.2, 1.0, 0.05, 0.06, 0xd8402c);
       if (detail) for (const x of [-1.2, 1.2]) smallTree(s, x, 1.0);
       break;
+    case "telecom":
+      lot(s, 1, 1, C.paving);
+      s.box(0, 0.02, 0.2, 0.4, 0.25, 0.3, 0xd8dce2, { glow: GLOW_HOUSE, top: 0x8a929c });
+      s.cylinder(0, 0.02, -0.15, 0.05, 0.025, 1.2, 4, 0xc8ccd4, { cap: false });
+      s.box(0, 1.0, -0.15, 0.18, 0.06, 0.06, 0xe8ecf0);
+      s.box(0, 1.22, -0.15, 0.05, 0.05, 0.05, 0xff3030, { glow: GLOW_LIGHT });
+      break;
     default: // plaza
       lot(s, 2, 2, C.plaza);
       s.cylinder(0, 0.02, 0, 0.35, 0.35, 0.06, 12, C.stone, { top: C.water });
@@ -525,7 +532,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 export function buildModel(kind: BuildingKind, variant: number, detail: boolean): Shape {

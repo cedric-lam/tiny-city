@@ -315,6 +315,18 @@ function serviceModel(c: Ctx, kind: BuildingKind): void {
     case "tvtower":
       tvTower(c);
       break;
+    case "telecom": {
+      // Internet hub: a small equipment hut and a lattice mast with dishes and a red light.
+      flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, COL.concrete);
+      s.box(0, 0.02, 0.18, 0.44, 0.26, 0.3, 0xe4e8ee, { top: 0x9aa4b0 });
+      faceQuad(f, 0, 0, 0.335, -0.08, 0.08, 0.03, 0.2, 0xe8f4ff, A_GLOW_LIGHT, 0.006);
+      s.cylinder(0, 0.02, -0.18, 0.06, 0.02, 1.35, 3, 0xd0d4dc, { cap: false });
+      for (const y of [0.7, 1.0]) s.box(0, y, -0.18, 0.2, 0.05, 0.05, 0xf0f2f6);
+      s.cylinder(0.1, 1.05, -0.12, 0.05, 0.05, 0.02, 8, 0xf6f6f6);
+      s.box(0, 1.36, -0.18, 0.05, 0.05, 0.05, 0xff3020, { glow: A_GLOW_LIGHT });
+      glow(c, 0, 1.38, -0.18, 0.5, 0xff4030);
+      break;
+    }
     case "temple": {
       // Temple grounds: gravel, a red hall with a deep dark roof, a torii at the gate, lanterns and two pines.
       flat(f, -1.49, -1.49, 1.49, 1.49, 0.02, 0xe0d8c0);

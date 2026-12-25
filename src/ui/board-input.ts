@@ -230,6 +230,8 @@ export class BoardInput {
       case "rail":
       case "zone":
       case "terrain":
+      case "line":
+      case "unline":
       case "bulldoze":
         if (!this.start) {
           this.start = t;
@@ -241,9 +243,11 @@ export class BoardInput {
         else if (tool.type === "rail") game.placeRail(this.start.x, this.start.z, t.x, t.z);
         else if (tool.type === "zone") game.zone(tool.zone, this.start.x, this.start.z, t.x, t.z);
         else if (tool.type === "terrain") game.terraformArea(tool.mode, this.start.x, this.start.z, t.x, t.z);
+        else if (tool.type === "line") game.placeLine(tool.kind, this.start.x, this.start.z, t.x, t.z);
+        else if (tool.type === "unline") game.clearLines(this.start.x, this.start.z, t.x, t.z);
         else game.bulldoze(this.start.x, this.start.z, t.x, t.z);
         // Roads, paths and rail continue from where the last one ended, so a line can be drawn click by click.
-        this.start = (tool.type === "road" || tool.type === "path" || tool.type === "rail") && game.message.ok ? t : null;
+        this.start = (tool.type === "road" || tool.type === "path" || tool.type === "rail" || tool.type === "line") && game.message.ok ? t : null;
         break;
       case "select":
         if (!this.start) {
@@ -362,6 +366,21 @@ export class BoardInput {
         preview.setTiles([[t.x, t.z]], "ok");
         reason = tr("hint.start");
       }
+      this.onRotationText("");
+    } else if (tool.type === "line") {
+      const s = this.start ?? t;
+      const path = city.planRoad(s.x, s.z, t.x, t.z);
+      const check = this.game.networks.check(tool.kind === "power" ? 1 : 2, path);
+      preview.setTiles(path, check.ok ? "ok" : "bad");
+      const cost = this.game.lineCost(tool.kind, s.x, s.z, t.x, t.z);
+      reason = check.ok ? (this.start ? `${tr("cost", { cost: cost.toLocaleString() })} · ${path.length}` : tr("hint.start")) : translateMessage(check.message);
+      if (this.game.networks.mode === "simple") reason += ` · ${tr("net.simpleNote")}`;
+      bad = !check.ok;
+      this.onRotationText("");
+    } else if (tool.type === "unline") {
+      if (this.start) preview.box(this.start.x, this.start.z, t.x, t.z, 0.3);
+      else preview.setTiles([[t.x, t.z]], "bad");
+      reason = this.start ? tr("hint.zoneEnd") : tr("hint.start");
       this.onRotationText("");
     } else if (tool.type === "terrain") {
       const s = this.start ?? t;

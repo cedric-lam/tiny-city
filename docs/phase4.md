@@ -52,3 +52,16 @@ Screenshots: `docs/phase4/l1-hills-anime.png`, `l1-hills-top.png`, `l1-hills-cla
 - The phase-3 lit boards at shop fronts now fade with their shop's hours in the shader, instead of switching on the hour. In Downtown and the Market Quarter, shops also get a neon blade sign (pink, cyan, lime, amber or violet, one colour per shop), with the same fade.
 - Motion check, 1×, default and closer views: 0 ticks at 17:00, 18:00, 18:18 and 19:00 (closer 19:00 timed out). Worst single frames are 2–6 ppm, against 0–6 ppm in phase 3 K.
 - Screenshots: `docs/phase4/l2-night-1930.png`, `l2-night-2130.png`, `l2-night-0030.png`.
+
+### L3 Utility networks (done)
+- **Two modes** (Settings → Utilities). **Simple** is the default and works as before: power, water and waste reach every building, and plant capacity decides the share served, with a regional floor of 65 %. **Detailed** means you lay the networks yourself (below), with a regional floor of 45 %, so nobody is ever fully cut off. Saves keep the mode in `ext.networks`; old saves load as simple.
+- **Power lines** (20 a tile) and **water pipes** (25 a tile) are laid with two clicks like roads. **Remove lines** clears a rectangle for free, and bulldozing clears lines too. Lines may run along roads. Pipes cross water only along bridges, and neither can cross mountains or buildings. Lines cost 0.05 a tile per day in upkeep.
+- In detailed mode a network (connected line tiles) gets the capacity of every plant within a tile of it. A building within 2 tiles of a line is on that network. Each network shares its capacity among its buildings, by residents plus jobs. An overloaded network serves less, which lowers that area's coverage, so power cuts and burst pipes (G's troubles) become more likely there.
+- **Waste routes**: trucks drive up to 45 road tiles from each recycling centre. Buildings beside a reached road are served, sharing the centres' capacity.
+- **Internet**: a new service and a new building, the **Internet hub** (1 × 1, 5,000, radius 24, from 300 residents). It adds a little land value and happiness. In detailed mode an unpowered hub reaches only a quarter of its radius.
+- **Overlays**: Power network, Water network and Waste routes. Line tiles are striped cyan when they are fed by a plant, amber when overloaded and grey when no plant is attached. Buildings are green when served, amber when partly served and red when not served. In simple mode the overlays show the coverage per building.
+- The power-line view shows wooden poles with wires (wires follow hills); water pipes show as round covers every few tiles. The Report's new **Utilities** section lists each network's buildings, load, capacity and share served.
+- **Behaviour change**: the Report's power, water and waste shares now show the share actually supplied, not "homes within reach". That reach was always 100 %, so network strain and power cuts could never happen. On a city with no plants they now read 65 %.
+- Tests: `tests/game/networks.test.ts` (simple mode ignores lines; detailed mode connection, partial and full service, overload; waste routes; powered and unpowered hubs; cost, upkeep, undo, save, load, bulldoze).
+
+Screenshots: `docs/phase4/l3-lines.png`, `l3-overlay-power.png` (one row on the line, the far row not), `l3-overlay-waste.png`.

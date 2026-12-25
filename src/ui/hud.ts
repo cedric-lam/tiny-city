@@ -206,7 +206,7 @@ export class Hud {
     side.append(this.label("h2", "ov.title"));
     this.overlaySel = el("select", { id: "overlay" });
     const ovOptions: [string, StringKey][] = [
-      ["none", "ov.none"], ["zones", "ov.zones"], ["traffic", "ov.traffic"], ["landValue", "dash.landValue"], ["happiness", "dash.happiness"], ["pollution", "dash.pollution"], ["noise", "dash.noise"],
+      ["none", "ov.none"], ["zones", "ov.zones"], ["traffic", "ov.traffic"], ["net:power", "ov.netPower"], ["net:water", "ov.netWater"], ["net:waste", "ov.netWaste"], ["landValue", "dash.landValue"], ["happiness", "dash.happiness"], ["pollution", "dash.pollution"], ["noise", "dash.noise"],
       ...(["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks"] as const).map((v): [string, StringKey] => [`cov:${v}`, `svc.${v}` as StringKey]),
     ];
     const fillOv = () => {
@@ -278,7 +278,7 @@ export class Hud {
   }
 
   setTool(tool: Tool): void {
-    this.active = tool.type === "build" ? tool.kind : tool.type === "zone" ? `zone${tool.zone}` : tool.type === "terrain" ? `terrain-${tool.mode}` : tool.type;
+    this.active = tool.type === "build" ? tool.kind : tool.type === "zone" ? `zone${tool.zone}` : tool.type === "terrain" ? `terrain-${tool.mode}` : tool.type === "line" ? `line-${tool.kind}` : tool.type;
     for (const [id, b] of this.toolButtons) b.classList.toggle("on", id === this.active);
     const all = PALETTE.flatMap((g) => g.buttons);
     this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : tool.type === "stamp" ? "hint.stamp" : PAN_HINT);

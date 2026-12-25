@@ -10,7 +10,7 @@ import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n"
 
 const SERVICE_KEYS: Record<string, StringKey> = {
   power: "svc.power", water: "svc.water", waste: "svc.waste", fire: "svc.fire", health: "svc.health", education: "svc.education",
-  library: "svc.library", safety: "svc.safety", transport: "svc.transport", parks: "svc.parks",
+  library: "svc.library", safety: "svc.safety", transport: "svc.transport", parks: "svc.parks", internet: "svc.internet",
 };
 
 /** News line in the current language. */
@@ -187,6 +187,14 @@ export class Dashboard {
       row.append(fix, go);
       life.append(row);
     });
+
+    const net = section("net.title");
+    const nets = this.game.networks;
+    net.append(el("div", { class: "note" }, t(nets.mode === "detailed" ? "net.detailed" : "net.simple")));
+    if (nets.mode === "detailed") {
+      if (!nets.stats.length) net.append(el("div", { class: "note" }, t("net.none")));
+      for (const st of nets.stats.slice(0, 8)) net.append(el("div", { class: st.served < 0.95 ? "bad" : "dim" }, t("net.stat", { kind: t(`net.kind.${st.kind}` as StringKey), buildings: st.buildings, load: fmt(st.load), cap: fmt(st.capacity), pct: Math.round(st.served * 100) })));
+    }
 
     const cov = section("dash.coverage");
     for (const s of SERVICES) bar(cov, t(SERVICE_KEYS[s]), sim.serviceShare[s]);

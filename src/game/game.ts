@@ -19,6 +19,7 @@ import { Player } from "./player";
 import { Activities } from "./activities";
 import { Terraform, type TerraMode } from "./terraform";
 import { Civics } from "./civics";
+import { LINE_POWER, LINE_WATER, Networks, type NetworkMode } from "./networks";
 import { Story, type Metric } from "./story";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
@@ -48,6 +49,7 @@ interface Snapshot {
   zones: number[];
   terrain: [number, number][];
   relief: { elev: number[]; walls: number[] } | null;
+  lines: number[];
 }
 
 /** Price per road and bridge tile, path tile, rail tile and rail over water. */
@@ -68,6 +70,7 @@ export class Game {
   readonly scenario: ScenarioSystem;
   readonly terraform: Terraform;
   readonly civics: Civics;
+  readonly networks: Networks;
   readonly story: Story;
   /** Building counts by kind, cached per buildings revision (story metrics). */
   private kindCounts = new Map<string, number>();
@@ -106,6 +109,8 @@ export class Game {
     this.scenario = new ScenarioSystem(this.city, this.sim);
     this.terraform = new Terraform(this.city);
     this.civics = new Civics(this.city, this.sim);
+    this.networks = new Networks(this.city);
+    this.sim.networks = this.networks;
     this.sim.onRecompute = () => this.civics.derive();
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
@@ -115,7 +120,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks);
   }
 
   update(dt: number): void {
@@ -237,7 +242,7 @@ export class Game {
   /** Changes whenever anything worth saving changes. */
   get changeStamp(): number {
     const c = this.city;
-    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13 + c.terrainRevision * 17 + c.relief.revision * 19;
+    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13 + c.terrainRevision * 17 + c.relief.revision * 19 + this.networks.revision * 23;
   }
 
   setQuality(q: Quality): void {
@@ -263,6 +268,7 @@ export class Game {
       zones: encodeRle(c.zones),
       terrain: this.terraform.list(),
       relief: this.terraform.reliefSnapshot(),
+      lines: encodeRle(this.networks.lines),
     };
   }
 
@@ -271,6 +277,11 @@ export class Game {
     // Terrain first, so buildings and roads go back onto the land they stood on.
     if (s.terrain.length || this.terraform.edits.size) this.terraform.setEdits(s.terrain);
     if (s.relief || this.city.relief.hasRelief) this.terraform.setRelief(s.relief);
+    const lines = decodeRle(s.lines, this.city.size * this.city.size, 3);
+    if (lines) {
+      this.networks.lines.set(lines);
+      this.networks.revision++;
+    }
     this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
     this.sim.money = s.money;
     this.traffic.clear();
@@ -345,7 +356,11 @@ export class Game {
     if (!this.sim.canAfford(kind)) return this.say(false, `Not enough money: ${CATALOG[kind].label} costs ${cost}. Income arrives every morning.`);
     const a = this.city.anchorFor(kind, hoverX, hoverZ, rot);
     const r = this.city.place(kind, a.x, a.z, rot);
-    if (r.ok) this.sim.spend(cost);
+    if (r.ok) {
+      this.sim.spend(cost);
+      const b = r.id !== undefined ? this.city.buildings.get(r.id) : undefined;
+      if (b) this.networks.clearUnder(b);
+    }
     return this.report(r);
   }
 
@@ -537,6 +552,43 @@ export class Game {
     return this.sim.policies.freeBuilding ? { ...p, cost: 0 } : p;
   }
 
+  /** Lay a power line or a water pipe (two clicks, like a road). Detailed utility mode uses them. */
+  placeLine(kind: "power" | "water", ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => {
+      const bit = kind === "power" ? LINE_POWER : LINE_WATER;
+      const path = this.city.planRoad(ax, az, bx, bz);
+      const cost = this.sim.policies.freeBuilding ? 0 : this.networks.costOf(bit, path);
+      if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
+      const r = this.networks.lay(bit, path);
+      if (r.ok) {
+        this.sim.spend(cost);
+        this.sim.refresh();
+      }
+      return this.report(r);
+    });
+  }
+
+  lineCost(kind: "power" | "water", ax: number, az: number, bx: number, bz: number): number {
+    if (this.sim.policies.freeBuilding) return 0;
+    return this.networks.costOf(kind === "power" ? LINE_POWER : LINE_WATER, this.city.planRoad(ax, az, bx, bz));
+  }
+
+  /** Remove lines and pipes in a rectangle (free). */
+  clearLines(ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => {
+      const n = this.networks.clearArea(ax, az, bx, bz);
+      if (n) this.sim.refresh();
+      return this.say(n > 0, n ? `Removed lines and pipes from ${n} tiles.` : "No lines or pipes there.");
+    });
+  }
+
+  setNetworkMode(mode: NetworkMode): Result {
+    this.networks.mode = mode;
+    this.networks.revision++;
+    this.sim.refresh();
+    return this.say(true, mode === "detailed" ? "Detailed utilities: lay power lines and water pipes from your plants." : "Simple utilities: power and water reach everyone automatically.");
+  }
+
   /** Zone a rectangle for homes (1), shops (2), offices (3), or 0 to de-zone. Free. */
   zone(zone: number, ax: number, az: number, bx: number, bz: number): Result {
     return this.undoable(() => this.report(this.city.zoneArea(Math.max(0, Math.min(3, zone | 0)), ax, az, bx, bz)));
@@ -565,7 +617,10 @@ export class Game {
   }
 
   private do_bulldoze(ax: number, az: number, bx: number, bz: number): Result {
-    return this.report(this.city.bulldoze(ax, az, bx, bz));
+    const lines = this.networks.clearArea(ax, az, bx, bz);
+    const r = this.city.bulldoze(ax, az, bx, bz);
+    if (!r.ok && lines) return this.say(true, `Removed lines and pipes from ${lines} tiles.`);
+    return this.report(r);
   }
 
   expandMyHouse(): Result {

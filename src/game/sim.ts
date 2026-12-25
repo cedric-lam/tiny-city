@@ -4,6 +4,7 @@
 // grant tops the budget back up every day), nothing breaks down, no disasters.
 import { BUILDING_KINDS, CATALOG, type BuildingKind, type ServiceType } from "./catalog";
 import type { City } from "./city";
+import { LINE_UPKEEP, type Networks } from "./networks";
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
 
@@ -15,7 +16,7 @@ export const START_MONEY = 100000;
 /** Recompute the grid at most this often (in-game hours), or when the city changes. */
 const RECOMPUTE_HOURS = 1;
 
-export const SERVICES: ServiceType[] = ["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks"];
+export const SERVICES: ServiceType[] = ["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks", "internet"];
 /** Utilities served by capacity across the whole city, not by distance. */
 const UTILITIES: ServiceType[] = ["power", "water", "waste"];
 /** Without any plant, the region's grid still supplies this share (so a new city is never dark or dry). */
@@ -74,6 +75,8 @@ export class Simulation {
   extraIncome = 0;
   /** Set by the civics system: culture and reputation, less open troubles. */
   happinessBonus = 0;
+  /** Utility networks (phase 4); set by the game. In detailed mode coverage comes from the lines and pipes. */
+  networks: Networks | null = null;
   /** Called after every recompute (the civics system reads the fresh numbers). */
   onRecompute: () => void = () => {};
 
@@ -212,6 +215,8 @@ export class Simulation {
     const utilityCapacity: Record<string, number> = { power: 0, water: 0, waste: 0 };
     const fund = Math.sqrt(this.funding);
     const shopLocal = this.policies.shopLocal;
+    const nets = this.networks?.mode === "detailed" ? this.networks : null;
+    nets?.solve();
 
     for (const b of city.buildings.values()) {
       const spec = CATALOG[b.kind];
@@ -234,6 +239,8 @@ export class Simulation {
       }
       // A station only works fully when rail touches it (phase 3); unconnected it still serves as a bus terminus.
       let reach = 1;
+      // In detailed utility mode an Internet hub needs power (phase 4).
+      if (nets && sv.type === "internet") reach = nets.share("power", b.id) > 0.9 ? 1 : 0.25;
       if (b.kind === "station") {
         let rail = false;
         for (let dz = -1; dz <= b.d && !rail; dz++) for (let dx = -1; dx <= b.w && !rail; dx++) rail = city.isRail(b.x + dx, b.z + dz);
@@ -319,6 +326,22 @@ export class Simulation {
       utilShare[u] = Math.min(1, REGIONAL_SHARE + (utilityCapacity[u] / pop) * (1 - REGIONAL_SHARE)) * saving;
       this.coverage[u].fill(utilShare[u]);
     }
+    if (nets) {
+      // Detailed mode: each cell gets the load-weighted share its buildings receive from their networks.
+      for (const u of UTILITIES) {
+        const sum = new Float32Array(n), wt = new Float32Array(n);
+        for (const b of city.buildings.values()) {
+          const spec = CATALOG[b.kind];
+          const load = spec.residents + spec.jobs;
+          if (!load) continue;
+          const k = this.cellOf(b.x + b.w / 2, b.z + b.d / 2);
+          sum[k] += nets.share(u as "power" | "water" | "waste", b.id) * load;
+          wt[k] += load;
+        }
+        const saving = this.incident === "powerSaving" && u === "power" ? 0.9 : 1;
+        for (let k = 0; k < n; k++) this.coverage[u][k] = (wt[k] ? sum[k] / wt[k] : REGIONAL_SHARE) * saving;
+      }
+    }
 
     // Land value and happiness per cell.
     let lvSum = 0, hSum = 0, homesSum = 0, pSum = 0, nSum = 0;
@@ -326,10 +349,10 @@ export class Simulation {
     for (let k = 0; k < n; k++) {
       const cov = (s: ServiceType) => this.coverage[s][k];
       const services = (cov("health") + cov("education") + cov("safety") + cov("fire") + cov("library") * 0.5) / 4.5;
-      const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
+      const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -337,7 +360,8 @@ export class Simulation {
         lvSum += lv * homes[k];
         pSum += this.pollution[k] * homes[k];
         nSum += this.noise[k] * homes[k];
-        for (const s of SERVICES) share[s] += (cov(s) > 0.3 ? 1 : 0) * homes[k];
+        // Utilities count the share actually supplied; other services count homes within reach.
+        for (const s of SERVICES) share[s] += (UTILITIES.includes(s) ? cov(s) : cov(s) > 0.3 ? 1 : 0) * homes[k];
       }
     }
     this.happiness = homesSum ? hSum / homesSum : 0.5;
@@ -377,6 +401,7 @@ export class Simulation {
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
+    if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
     if (this.policies.greenRoofs) upkeep *= 1.05;
     this.upkeep = Math.round(upkeep * this.funding);
   }

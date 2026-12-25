@@ -19,6 +19,7 @@ import { ActivityLayer } from "./activity-layer";
 import { FestivalLayer } from "./festival-layer";
 import { TerrainView } from "./terrain-view";
 import { DecorLayer } from "./decor-layer";
+import { NetworkLayer } from "./network-layer";
 import { BRIDGE } from "../game/city";
 import { RoadLayer } from "./road-layer";
 import { Sky } from "./sky";
@@ -63,6 +64,7 @@ export class CityRenderer {
   private terrainView: TerrainView;
   readonly festivalLayer = new FestivalLayer();
   readonly decorLayer = new DecorLayer();
+  readonly networkLayer = new NetworkLayer(new THREE.MeshLambertMaterial());
   private walkSaved: { left: number; min: number; max: number; view: ViewState } | null = null;
   private sky: Sky;
   private buildings: BuildingLayer;
@@ -144,7 +146,7 @@ export class CityRenderer {
     this.festivalLayer.ground = (x, z) => city.surfaceY(x, z);
     this.overlay = new MapOverlay(game);
     // The overlay travels with the placement ghost between the classic and anime scenes.
-    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group, this.decorLayer.group);
+    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group, this.decorLayer.group, this.networkLayer.group);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -430,6 +432,7 @@ export class CityRenderer {
     toonUniforms.uHour.value = game.clock.hour;
     toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
+    this.networkLayer.update(game.city, game.networks);
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());
     this.overlay.update(dt);

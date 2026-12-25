@@ -19,6 +19,8 @@ export type Tool =
   | { type: "stamp" }
   | { type: "library" }
   | { type: "terrain"; mode: TerraMode }
+  | { type: "line"; kind: "power" | "water" }
+  | { type: "unline" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -68,6 +70,15 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
       { id: "terrain-level", label: "tool.level", icon: "═", tool: { type: "terrain", mode: "level" }, hint: "hint.level" },
       { id: "terrain-smooth", label: "tool.smooth", icon: "≈", tool: { type: "terrain", mode: "smooth" }, hint: "hint.smooth" },
       { id: "terrain-wall", label: "tool.wall", icon: "▥", tool: { type: "terrain", mode: "wall" }, hint: "hint.wall" },
+    ],
+  },
+  {
+    title: "pal.utilities",
+    buttons: [
+      { id: "line-power", label: "tool.powerLine", icon: "⚡", tool: { type: "line", kind: "power" }, hint: "hint.powerLine" },
+      { id: "line-water", label: "tool.waterPipe", icon: "🚰", tool: { type: "line", kind: "water" }, hint: "hint.waterPipe" },
+      { id: "unline", label: "tool.unline", icon: "✂", tool: { type: "unline" }, hint: "hint.unline" },
+      build("telecom", "📡"),
     ],
   },
   { title: "pal.homes", buttons: [build("house", "🏠", "3"), build("apartment", "🏢", "4"), build("myhouse", "⭐", "H")] },

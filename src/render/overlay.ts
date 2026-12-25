@@ -4,12 +4,14 @@
 import * as THREE from "three";
 import type { ServiceType } from "../game/catalog";
 import type { Game } from "../game/game";
+import { CATALOG } from "../game/catalog";
 
-export type OverlayMode = "none" | "zones" | "traffic" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
+export type OverlayMode = "none" | "zones" | "traffic" | "net:power" | "net:water" | "net:waste" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
 
 const FRAGMENT = `
 uniform sampler2D uMap;
 uniform float uZones;
+uniform float uNet;
 uniform float uSize;
 varying vec2 vUv;
 varying vec2 vTile;
@@ -19,6 +21,17 @@ vec3 ramp(float t) {
 }
 void main() {
   vec4 m = texture2D(uMap, vUv);
+  if (uNet > 0.5) {
+    // Networks (phase 4): 1 line ok, 2 line strained, 3 line without a plant, 4 building served,
+    // 5 building partly served, 6 building not served. Lines are striped so they read without colour.
+    float v = floor(m.r * 255.0 + 0.5);
+    if (v < 0.5) discard;
+    vec2 f = fract(vTile);
+    vec3 col = v < 1.5 ? vec3(0.3, 0.85, 1.0) : v < 2.5 ? vec3(1.0, 0.7, 0.2) : v < 3.5 ? vec3(0.6, 0.6, 0.66) : v < 4.5 ? vec3(0.35, 0.85, 0.4) : v < 5.5 ? vec3(1.0, 0.72, 0.25) : vec3(0.95, 0.3, 0.3);
+    float pat = v < 3.5 ? step(0.5, fract((f.x - f.y) * 3.0)) : 1.0;
+    gl_FragColor = vec4(col, 0.45 + 0.35 * pat);
+    return;
+  }
   if (uZones > 0.5) {
     float z = floor(m.r * 255.0 + 0.5);
     if (z < 0.5) discard;
@@ -73,7 +86,7 @@ export class MapOverlay {
     this.gridTex.magFilter = THREE.LinearFilter;
     this.gridTex.minFilter = THREE.LinearFilter;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: this.zoneTex }, uZones: { value: 1 }, uSize: { value: size } },
+      uniforms: { uMap: { value: this.zoneTex }, uZones: { value: 1 }, uNet: { value: 0 }, uSize: { value: size } },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
@@ -124,6 +137,38 @@ export class MapOverlay {
     this.hills.geometry = g;
   }
 
+  /** Network overlay codes per tile (see the shader). */
+  private fillNetwork(kind: "power" | "water" | "waste"): void {
+    const g = this.game;
+    const c = g.city;
+    const N = g.networks;
+    const d = this.zoneTex.image.data as Uint8Array;
+    d.fill(0);
+    const detailed = N.mode === "detailed";
+    if (detailed && kind !== "waste") {
+      const comp = N.component[kind];
+      const served = N.componentServed[kind];
+      const bit = kind === "power" ? 1 : 2;
+      for (let i = 0; i < N.lines.length; i++) {
+        if (!(N.lines[i] & bit)) continue;
+        const k = comp[i];
+        const sv = k >= 0 ? served[k] ?? 0 : 0;
+        d[i * 4] = sv >= 0.95 ? 1 : sv > 0 ? 2 : 3;
+      }
+    } else if (detailed) for (let i = 0; i < N.routes.length; i++) if (N.routes[i]) d[i * 4] = 1;
+    for (const b of c.buildings.values()) {
+      const spec = CATALOG[b.kind];
+      const plant = b.kind === "power" || b.kind === "water" || b.kind === "recycling";
+      if (!plant && spec.residents + spec.jobs === 0) continue;
+      let sv: number;
+      if (detailed) sv = N.served[kind].get(b.id) ?? (b.kind === "power" || b.kind === "water" || b.kind === "recycling" ? 1 : 0);
+      else sv = g.sim.coverage[kind][g.sim.cellIndex(b.x, b.z)];
+      const code = sv >= 0.95 ? 4 : sv > 0.5 ? 5 : 6;
+      for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) d[c.index(b.x + dx, b.z + dz) * 4] = code;
+    }
+    this.zoneTex.needsUpdate = true;
+  }
+
   setMode(mode: OverlayMode): void {
     this.mode = mode;
     this.seenZones = -1;
@@ -136,6 +181,17 @@ export class MapOverlay {
     if (!on) return;
     const city = this.game.city;
     if (city.relief.revision !== this.seenRelief) this.rebuildHills();
+    this.mat.uniforms.uNet.value = this.mode.startsWith("net:") ? 1 : 0;
+    if (this.mode.startsWith("net:")) {
+      this.mat.uniforms.uZones.value = 0;
+      this.mat.uniforms.uMap.value = this.zoneTex;
+      this.timer -= dt;
+      if (this.timer > 0) return;
+      this.timer = 0.5;
+      this.seenZones = -1;
+      this.fillNetwork(this.mode.slice(4) as "power" | "water" | "waste");
+      return;
+    }
     if (this.mode === "zones") {
       this.mat.uniforms.uZones.value = 1;
       this.mat.uniforms.uMap.value = this.zoneTex;

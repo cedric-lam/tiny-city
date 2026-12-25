@@ -9,7 +9,7 @@ import type { Simulation } from "./sim";
 export const SCENARIO_FORMAT = "tiny-city-scenario";
 export type ObjectiveType = "population" | "happiness" | "money" | "buildings" | "kind" | "coverage" | "landValue";
 export const OBJECTIVE_TYPES: ObjectiveType[] = ["population", "happiness", "money", "buildings", "kind", "coverage", "landValue"];
-export const SERVICE_TYPES: ServiceType[] = ["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks"];
+export const SERVICE_TYPES: ServiceType[] = ["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks", "internet"];
 
 export interface Objective {
   type: ObjectiveType;

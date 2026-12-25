@@ -181,6 +181,23 @@ settingsSheet.onImported = (v) => {
   saveNow();
 };
 hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
+settingsSheet.extra.push(() => {
+  const sec = el("section", { id: "utilities-settings" });
+  sec.append(el("h2", {}, t("net.title")));
+  for (const mode of ["simple", "detailed"] as const) {
+    const lab = el("label", { class: "check" });
+    const r = el("input", { type: "radio", name: "net-mode", value: mode, id: `net-${mode}` }) as HTMLInputElement;
+    r.checked = game.networks.mode === mode;
+    r.addEventListener("change", () => {
+      game.setNetworkMode(mode);
+      saveNow();
+    });
+    lab.append(r, el("span", {}, t(mode === "simple" ? "net.simple" : "net.detailed")));
+    sec.append(lab);
+  }
+  sec.append(el("div", { class: "note" }, t("net.note")));
+  return sec;
+});
 settingsSheet.extra.push(
   slotsSection(game, () => view.getView(), (v) => {
     view.setView(v);
