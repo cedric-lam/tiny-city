@@ -14,6 +14,7 @@ import { CATALOG, type BuildingKind } from "../../game/catalog";
 import type { Building } from "../../game/city";
 import type { Quality } from "../../game/config";
 import { DISTRICTS, type DistrictStyle } from "../../game/districts";
+import { hoursCode } from "../hours-code";
 import type { Game } from "../../game/game";
 import { WATER_LEVEL } from "../../game/terrain";
 import { QUALITY } from "../config";
@@ -27,7 +28,7 @@ import { AnimeAtmosphere, haloGeometry, type ShadowBudget } from "./atmosphere";
 import { buildAnimeModel, modelKey, type AnimeModel } from "./city-models";
 import { CITY_SHADOWS } from "./config";
 import { signMaterial } from "./signs";
-import { createOutlineMaterial, createToonMaterial, windUniforms } from "./toon";
+import { createOutlineMaterial, createToonMaterial, toonUniforms, windUniforms } from "./toon";
 import { WeatherFx } from "./weather-fx";
 
 /** Building chunk size in tiles (finer than the city's 32 so LOD and culling are tighter). */
@@ -78,16 +79,19 @@ function turn(x: number, z: number, rot: number): [number, number] {
   }
 }
 
-interface Placed { model: Packed; x: number; y: number; z: number; rot: number }
+interface Placed { model: Packed; x: number; y: number; z: number; rot: number; hours: [number, number, number] }
+
+
 
 function mergeBodies(items: Placed[]): THREE.BufferGeometry {
   let nv = 0, ni = 0;
   for (const it of items) { nv += it.model.pos.length / 3; ni += it.model.idx.length; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glow = new Float32Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glow = new Float32Array(nv), hrs = new Float32Array(nv * 3);
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let v = 0, i = 0;
   for (const it of items) {
     const m = it.model, n = m.pos.length / 3;
+    for (let k = 0; k < n; k++) hrs.set(it.hours, (v + k) * 3);
     for (let k = 0; k < n; k++) {
       const [x, z] = turn(m.pos[k * 3], m.pos[k * 3 + 2], it.rot);
       const [nx, nz] = turn(m.nor[k * 3], m.nor[k * 3 + 2], it.rot);
@@ -105,6 +109,7 @@ function mergeBodies(items: Placed[]): THREE.BufferGeometry {
   g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.setAttribute("aGlow", new THREE.BufferAttribute(glow, 1));
+  g.setAttribute("aHours", new THREE.BufferAttribute(hrs, 3));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
@@ -144,13 +149,14 @@ function mergeSigns(items: Placed[]): THREE.BufferGeometry | null {
   let nv = 0, ni = 0;
   for (const it of items) if (it.model.sPos) { nv += it.model.sPos.length / 3; ni += it.model.sIdx!.length; }
   if (!nv) return null;
-  const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  const pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), hrs = new Float32Array(nv * 3);
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let v = 0, i = 0;
   for (const it of items) {
     const m = it.model;
     if (!m.sPos) continue;
     const n = m.sPos.length / 3;
+    for (let k = 0; k < n; k++) hrs.set(it.hours, (v + k) * 3);
     for (let k = 0; k < n; k++) {
       const [x, z] = turn(m.sPos[k * 3], m.sPos[k * 3 + 2], it.rot);
       const o = (v + k) * 3;
@@ -164,6 +170,7 @@ function mergeSigns(items: Placed[]): THREE.BufferGeometry | null {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("aHours", new THREE.BufferAttribute(hrs, 3));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   return g;
@@ -178,7 +185,7 @@ interface BuildingChunk {
   sphere: THREE.Sphere;
   /** Changes whenever the chunk's buildings change. */
   signature: string;
-  items: { kind: BuildingKind; variant: number; style: DistrictStyle; x: number; y: number; z: number; rot: number }[];
+  items: { kind: BuildingKind; variant: number; style: DistrictStyle; x: number; y: number; z: number; rot: number; hours: [number, number, number] }[];
   near: MeshSet | null;
 }
 
@@ -192,6 +199,8 @@ interface ChunkGroup {
   signature: string;
   far: MeshSet | null;
   caster: THREE.Mesh | null;
+  /** aHours per halo point (three numbers each). */
+  glowHours: number[];
   glows: number[];
   /** Shown detailed last frame (LOD hysteresis). */
   wasNear: boolean;
@@ -350,7 +359,7 @@ export class AnimeCity {
         }
         const centre = new THREE.Vector3((gx + 0.5) * CHUNK * 2, 2, (gz + 0.5) * CHUNK * 2);
         const radius = CHUNK * 1.42 + 2;
-        this.groups.push({ centre, radius, sphere: sphereOf(centre, radius), children, signature: "", far: null, caster: null, glows: [], wasNear: false, signRange: [0, 0] });
+        this.groups.push({ centre, radius, sphere: sphereOf(centre, radius), children, signature: "", far: null, caster: null, glows: [], glowHours: [], wasNear: false, signRange: [0, 0] });
       }
     }
   }
@@ -398,7 +407,7 @@ export class AnimeCity {
         const t = city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))];
         const style = DISTRICTS[t]?.style ?? "suburb";
         const variant = b.kind === "myhouse" ? level : b.variant % Math.max(1, CATALOG[b.kind].variants);
-        return { kind: b.kind, variant, style, x: b.x + b.w / 2, y: city.levelY(b.x, b.z), z: b.z + b.d / 2, rot: b.rot };
+        return { kind: b.kind, variant, style, x: b.x + b.w / 2, y: city.levelY(b.x, b.z), z: b.z + b.d / 2, rot: b.rot, hours: hoursCode(b.kind, b.id, b.x, b.z) };
       });
       this.dropSet(ch.near);
       ch.near = null;
@@ -414,6 +423,7 @@ export class AnimeCity {
       if (g.caster) g.caster.parent?.remove(g.caster);
       g.caster = null;
       g.glows = [];
+      g.glowHours = [];
     }
     // Simple versions of every changed group straight away (a few ms each), so nothing pops in piece by piece
     // while the camera looks on; detailed versions follow lazily and swap in a whole group at a time.
@@ -436,7 +446,7 @@ export class AnimeCity {
 
   private placed(chunks: BuildingChunk[], detail: boolean): Placed[] {
     const out: Placed[] = [];
-    for (const ch of chunks) for (const it of ch.items) out.push({ model: this.model(it.kind, it.variant, it.style, detail), x: it.x, y: it.y, z: it.z, rot: it.rot });
+    for (const ch of chunks) for (const it of ch.items) out.push({ model: this.model(it.kind, it.variant, it.style, detail), x: it.x, y: it.y, z: it.z, rot: it.rot, hours: it.hours });
     return out;
   }
 
@@ -461,29 +471,35 @@ export class AnimeCity {
     const items = this.placed(g.children, false);
     g.far = this.buildSet(items);
     const glows: number[] = [];
+    const hours: number[] = [];
     for (const it of items) {
       const gl = it.model.glows;
       for (let i = 0; i < gl.length; i += 5) {
         const [x, z] = turn(gl[i], gl[i + 2], it.rot);
         glows.push(x + it.x, gl[i + 1] + it.y, z + it.z, gl[i + 3], gl[i + 4]);
+        hours.push(...it.hours);
       }
     }
     g.glows = glows;
+    g.glowHours = hours;
     this.rebuildHalosLater = true;
     this.farSignsDirty = true;
   }
 
   /** Rebuild the city-wide far-sign geometry from every group's simple signs. */
   private rebuildFarSigns(): void {
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], hrs: number[] = [];
     for (const g of this.groups) {
       const sg = g.far?.signs?.geometry;
       const start = idx.length;
       if (sg) {
         const base = pos.length / 3;
         const p = sg.getAttribute("position").array as Float32Array, u = sg.getAttribute("uv").array as Float32Array, ix = sg.getIndex()!.array;
+        const hh = sg.getAttribute("aHours")?.array as Float32Array | undefined;
         for (let i = 0; i < p.length; i++) pos.push(p[i]);
         for (let i = 0; i < u.length; i++) uv.push(u[i]);
+        if (hh) for (let i = 0; i < hh.length; i++) hrs.push(hh[i]);
+        else for (let i = 0; i < p.length; i++) hrs.push(0);
         for (let i = 0; i < ix.length; i++) idx.push(ix[i] + base);
       }
       g.signRange = [start, idx.length - start];
@@ -491,6 +507,7 @@ export class AnimeCity {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute("aHours", new THREE.Float32BufferAttribute(hrs, 3));
     geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx.length), 1));
     this.farSigns.geometry.dispose();
     this.farSigns.geometry = geo;
@@ -518,9 +535,13 @@ export class AnimeCity {
 
   private rebuildHalos(): void {
     const all: number[] = [];
-    for (const g of this.groups) for (const v of g.glows) all.push(v);
+    const hours: number[] = [];
+    for (const g of this.groups) {
+      for (const v of g.glows) all.push(v);
+      for (const v of g.glowHours) hours.push(v);
+    }
     this.halos.geometry.dispose();
-    this.halos.geometry = haloGeometry(all);
+    this.halos.geometry = haloGeometry(all, hours);
   }
 
   /** Decide the caster chunks around the caster centre; give each a layer-1 mesh with its simple geometry (the
@@ -650,6 +671,8 @@ export class AnimeCity {
     this.stats.buildMs = performance.now() - t0;
 
     const hour = game.clock.hour;
+    toonUniforms.uHour.value = hour;
+    toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     const look = game.calendar.current;
     const L = this.atmosphere.update(hour, dt, camera, target, renderer, 1, look);
     this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog);

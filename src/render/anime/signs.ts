@@ -1,6 +1,7 @@
 // Shop signs with Japanese text, drawn once on a canvas atlas with the system font (no font files shipped).
 // Each sign is a textured quad on a facade, a hanging board, or painted on the road.
 import * as THREE from "three";
+import { HOURS_GLSL, toonUniforms } from "./toon";
 
 export interface SignStyle {
   text: string;
@@ -125,7 +126,21 @@ let atlas: Atlas | null = null;
 
 /** A new material for sign quads (each scene tints its own by time of day). */
 export function signMaterial(): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ map: getAtlas().texture, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshBasicMaterial({ map: getAtlas().texture, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // Phase 4: at night a closed shop's sign dims and an open one glows a touch brighter, fading with the hours.
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uHour = toonUniforms.uHour;
+    shader.uniforms.uDow = toonUniforms.uDow;
+    shader.uniforms.uGlow = toonUniforms.uGlow;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aHours;\nuniform float uHour;\nuniform float uDow;\nvarying float vSignLit;" + HOURS_GLSL)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSignLit = tcLit(aHours, uHour, uDow);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nvarying float vSignLit;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(1.0, mix(0.45, 1.15, vSignLit), uGlow);");
+  };
+  m.customProgramCacheKey = () => "tiny-city-sign-hours";
+  return m;
 }
 function getAtlas(): Atlas {
   return (atlas ??= new Atlas());

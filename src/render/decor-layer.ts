@@ -7,7 +7,9 @@ import * as THREE from "three";
 import { eventsOn, monthDay, seasonOf } from "../game/calendar";
 import { CATALOG, type BuildingKind } from "../game/catalog";
 import type { Building, City } from "../game/city";
-import { hasHours, isOpen } from "../game/hours";
+import { hasHours } from "../game/hours";
+import { hoursBasicMaterial, hoursCode } from "./hours-code";
+import { DISTRICTS } from "../game/districts";
 import { hash2 } from "../game/rng";
 
 const RANGE = 70;
@@ -49,6 +51,10 @@ export class DecorLayer {
   private signs: THREE.InstancedMesh;
   private decor: Record<Decor, THREE.InstancedMesh>;
   private key = "";
+  /** Neon blade signs on the shopping streets of Downtown and the Market Quarter (phase 4). */
+  private neon: THREE.InstancedMesh;
+  private signHours: THREE.InstancedBufferAttribute;
+  private neonHours: THREE.InstancedBufferAttribute;
   /** Markers over buildings with a trouble (phase 3, G): orange for fire, blue for water, yellow for power. */
   private markers: THREE.InstancedMesh;
   private markerKey = "";
@@ -57,7 +63,9 @@ export class DecorLayer {
 
   constructor() {
     // Additive, so a sign at zero brightness is invisible (it fades in with the dusk instead of popping in dark).
-    this.signs = inst(new THREE.BoxGeometry(0.22, 0.09, 0.02), new THREE.MeshBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    this.signs = inst(new THREE.BoxGeometry(0.22, 0.09, 0.02), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    this.signHours = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    this.signs.geometry.setAttribute("aHours", this.signHours);
     const toon = (c: number) => new THREE.MeshLambertMaterial({ color: c });
     this.decor = {
       kadomatsu: inst(merge([-0.05, 0, 0.05].map((x, i) => new THREE.CylinderGeometry(0.02, 0.02, 0.22 + i * 0.03, 6).translate(x, 0.11, 0)).concat([new THREE.CylinderGeometry(0.07, 0.07, 0.06, 8).translate(0, 0.03, 0)])), toon(0x4aa04a)),
@@ -66,8 +74,11 @@ export class DecorLayer {
       tanabata: inst(merge([new THREE.CylinderGeometry(0.012, 0.016, 0.6, 5).translate(0, 0.3, 0), ...[0.35, 0.45, 0.52].map((y, i) => new THREE.BoxGeometry(0.03, 0.07, 0.005).translate(i % 2 ? 0.04 : -0.04, y, 0))]), toon(0x60b050)),
       snowman: inst(merge([new THREE.SphereGeometry(0.09, 8, 6).translate(0, 0.09, 0), new THREE.SphereGeometry(0.06, 8, 6).translate(0, 0.22, 0)]), toon(0xf4f8ff)),
     };
+    this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    this.neonHours = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+    this.neon.geometry.setAttribute("aHours", this.neonHours);
     this.markers = inst(new THREE.OctahedronGeometry(0.22).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    this.group.add(this.signs, ...Object.values(this.decor), this.markers);
+    this.group.add(this.signs, this.neon, ...Object.values(this.decor), this.markers);
   }
 
   /** Markers for troubles: x, z, height of the roof, kind. */
@@ -88,10 +99,14 @@ export class DecorLayer {
     this.markers.instanceColor!.needsUpdate = true;
   }
 
-  update(city: City, target: THREE.Vector3, hour: number, day: number, dayOfYear: number, night: number): void {
+  update(city: City, target: THREE.Vector3, _hour: number, day: number, dayOfYear: number, night: number): void {
+    const styleOf = (b: Building) => DISTRICTS[city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))]]?.style;
     // Signs fade in with the dusk instead of switching on at once.
-    (this.signs.material as THREE.MeshBasicMaterial).color.setScalar(Math.min(1, Math.max(0, (night - 0.05) * 2.5)));
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${Math.floor(hour * 2)}:${day}:${night > 0.05}:${city.buildingsRevision}`;
+    const glow = Math.min(1, Math.max(0, (night - 0.05) * 2.5));
+    (this.signs.material as THREE.MeshBasicMaterial).color.setScalar(glow);
+    (this.neon.material as THREE.MeshBasicMaterial).color.setScalar(glow * 1.3);
+    // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
@@ -106,6 +121,8 @@ export class DecorLayer {
     const c = new THREE.Color();
     const counts: Record<Decor, number> = { kadomatsu: 0, pumpkin: 0, wreath: 0, tanabata: 0, snowman: 0 };
     let ns = 0;
+    let nn = 0;
+    const NEON = [0xff4fa8, 0x4fe0ff, 0xb6ff5a, 0xffb43a, 0xa98bff];
     const front = (b: Building, off: number): [number, number, number] => {
       // rot 0 faces +z (south), 1 +x, 2 -z, 3 -x.
       const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
@@ -124,12 +141,26 @@ export class DecorLayer {
       if (Math.abs(bx - target.x) > DECOR_RANGE || Math.abs(bz - target.z) > DECOR_RANGE) continue;
       const near = Math.abs(bx - target.x) <= RANGE && Math.abs(bz - target.z) <= RANGE;
       const cat = CATALOG[b.kind].category;
-      if (near && night > 0.05 && hasHours(b.kind) && SIGN_COLOURS[b.kind] && isOpen(b.kind, hour, day) && ns < MAX) {
+      if (near && night > 0.05 && hasHours(b.kind) && SIGN_COLOURS[b.kind] && ns < MAX) {
+        const hc = hoursCode(b.kind, b.id, b.x, b.z);
         const [x, z, yaw] = front(b, 0.03);
         m.compose(v.set(x, (b.kind === "office" ? 0.55 : 0.36) + city.levelY(b.x, b.z), z), q.setFromAxisAngle(up, yaw), one);
         this.signs.setMatrixAt(ns, m);
         this.signs.setColorAt(ns, c.set(SIGN_COLOURS[b.kind]!));
+        this.signHours.setXYZ(ns, hc[0], hc[1], hc[2]);
         ns++;
+        const style = styleOf(b);
+        if (cat === "shops" && (style === "downtown" || style === "market") && nn < MAX) {
+          // A blade sign standing out from the corner of the shop front, one colour per shop.
+          const side = hash2(b.x, b.z, 815) < 0.5 ? -1 : 1;
+          const half = (b.rot % 2 ? b.d : b.w) / 2 - 0.06;
+          const ox = Math.cos(yaw) * half * side, oz = -Math.sin(yaw) * half * side;
+          m.compose(v.set(x + ox, 0.42 + city.levelY(b.x, b.z), z + oz), q.setFromAxisAngle(up, yaw), one);
+          this.neon.setMatrixAt(nn, m);
+          this.neon.setColorAt(nn, c.set(NEON[Math.floor(hash2(b.z, b.x, 816) * NEON.length)]));
+          this.neonHours.setXYZ(nn, hc[0], hc[1], hc[2]);
+          nn++;
+        }
       }
       if (theme === "tanabata" && cat === "shops") {
         const [x, z, yaw] = front(b, 0.12);
@@ -145,6 +176,12 @@ export class DecorLayer {
     }
     this.signs.count = ns;
     this.signs.visible = ns > 0;
+    this.neon.count = nn;
+    this.neon.visible = nn > 0;
+    this.neon.instanceMatrix.needsUpdate = true;
+    this.neon.instanceColor!.needsUpdate = true;
+    this.signHours.needsUpdate = true;
+    this.neonHours.needsUpdate = true;
     this.signs.instanceMatrix.needsUpdate = true;
     this.signs.instanceColor!.needsUpdate = true;
     let nd = 0;

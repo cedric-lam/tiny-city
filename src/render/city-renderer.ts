@@ -14,6 +14,7 @@ import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
 import { Preview } from "./preview";
 import { PlayerLayer } from "./player-layer";
+import { toonUniforms } from "./anime/toon";
 import { ActivityLayer } from "./activity-layer";
 import { FestivalLayer } from "./festival-layer";
 import { TerrainView } from "./terrain-view";
@@ -425,6 +426,9 @@ export class CityRenderer {
     const t0 = performance.now();
     const game = this.game;
     this.followPlayer(dt);
+    // Per-building lights (phase 4) read the clock in the shaders, in both looks.
+    toonUniforms.uHour.value = game.clock.hour;
+    toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());

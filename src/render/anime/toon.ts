@@ -22,7 +22,27 @@ export const toonUniforms = {
   uSnowCover: { value: 0 },
   uSat: { value: SATURATION },
   uSoft: { value: 0 },
+  /** Clock for per-building lights (phase 4): hour 0–24 and day of the week (0 Monday). */
+  uHour: { value: 12 },
+  uDow: { value: 0 },
 };
+
+/**
+ * Per-building lights (phase 4, L2). `aHours` is (open, close, closed-days mask) for a business, (-1, bedtime,
+ * wake-up) for a home, or (0, 0, 0) for always lit (and for geometry without the attribute). Fades take half an
+ * in-game hour, so a window never switches at once.
+ */
+export const HOURS_GLSL = `
+float tcLit(vec3 h, float hour, float dow) {
+  if (h.y < 0.5) return 1.0;
+  if (h.x < -0.5) {
+    float t = hour < 5.0 ? hour + 24.0 : hour;
+    return t < 12.0 ? smoothstep(h.z - 0.3, h.z + 0.3, t) : 1.0 - smoothstep(h.y - 0.3, h.y + 0.3, t);
+  }
+  float closed = mod(floor(h.z / exp2(dow) + 0.001), 2.0);
+  float open = smoothstep(h.x - 0.25, h.x + 0.25, hour) * (1.0 - smoothstep(h.y - 0.25, h.y + 0.25, hour));
+  return max(0.12, (1.0 - closed) * open);
+}`;
 
 // three's PCF filter rotates its 5 samples by screen-space noise. That noise reshuffles every time the shadow map
 // changes (the sun moves a little each frame), so shadow edges sparkle. This replaces it with a fixed grid of
@@ -186,10 +206,10 @@ export function createToonMaterial(opts: { lift?: number; sway?: boolean } = {})
       useBlendedSun(shader);
     }
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying float vHeight;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;\nvHeight = position.y;");
+      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nattribute vec3 aHours;\nuniform float uHour;\nuniform float uDow;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;" + HOURS_GLSL)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;\nvHeight = position.y;\nvLit = tcLit(aHours, uHour, uDow);");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nuniform float uAutumn;\nuniform float uWinter;\nuniform float uSnowCover;\nvarying float vGlow;\nvarying float vHeight;")
+      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nuniform float uAutumn;\nuniform float uWinter;\nuniform float uSnowCover;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -210,7 +230,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.54) * (0.7 + aLum * 
 float aSelf = 0.0;
 float aWin = 0.0;
 if (vGlow > 5.5) { aSelf = 0.18 * (1.0 - uGlow); }
-else if (vGlow > 4.5) { aWin = uGlow; diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, uGlow); }
+else if (vGlow > 4.5) { aWin = uGlow * vLit; diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, uGlow * vLit); }
 else if (vGlow > 3.5) { aSelf = 1.0; }`,
       )
       .replace(

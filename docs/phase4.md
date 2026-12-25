@@ -41,3 +41,14 @@ numbers come from Chromium with SwiftShader (no GPU, no meaningful fps) and are 
   low ground).
 
 Screenshots: `docs/phase4/l1-hills-anime.png`, `l1-hills-top.png`, `l1-hills-classic.png`.
+
+### L2 Lit windows and signs per building (done in the anime look; the classic look keeps city-wide windows)
+- Every building in the merged anime meshes carries its light schedule as a vertex attribute (`aHours`):
+  - Shops, offices, banks and civic buildings have their business hours and closed days. Windows light at dusk only while they are open, and keep a dim 12 % "night light" when closed.
+  - Homes have a bedtime between 22:00 and 01:00 and a wake-up time between 05:30 and 07:30, different per house, so the city goes dark gradually through the night.
+  - Parks and services stay lit.
+- The shaders read the clock, so nothing is rebuilt when the hour changes. Each change fades over half an in-game hour (30 s at 1×), so no window switches at once.
+- Wall signs (the sign atlas) dim to 45 % at night when a shop is closed and glow 15 % brighter when it is open. Light halos fade with their building's hours too.
+- The phase-3 lit boards at shop fronts now fade with their shop's hours in the shader, instead of switching on the hour. In Downtown and the Market Quarter, shops also get a neon blade sign (pink, cyan, lime, amber or violet, one colour per shop), with the same fade.
+- Motion check, 1×, default and closer views: 0 ticks at 17:00, 18:00, 18:18 and 19:00 (closer 19:00 timed out). Worst single frames are 2–6 ppm, against 0–6 ppm in phase 3 K.
+- Screenshots: `docs/phase4/l2-night-1930.png`, `l2-night-2130.png`, `l2-night-0030.png`.

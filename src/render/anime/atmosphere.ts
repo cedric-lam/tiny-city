@@ -5,7 +5,7 @@
 // motion measurements apply to both scenes.
 import * as THREE from "three";
 import { FOG, HALO, LIGHT_KEYS, SHADOW_DUSK_HOLD, SHADOW_HOUR_STEP, SHADOW_RECENTRE, type LightKey } from "./config";
-import { outlineUniforms, syncOutline, toonUniforms, useBlendedSun, useStableShadows } from "./toon";
+import { HOURS_GLSL, outlineUniforms, syncOutline, toonUniforms, useBlendedSun, useStableShadows } from "./toon";
 import { glowTexture } from "../textures";
 
 const COLOUR_KEYS = ["skyTop", "skyHorizon", "cloud", "cloudShade", "fog", "sun", "hemiSky", "hemiGround"] as const;
@@ -86,10 +86,14 @@ void main() {
 const HALO_VERTEX = `
 attribute float aSize;
 attribute vec3 aColor;
+attribute vec3 aHours;
 uniform float uScale;
+uniform float uHour;
+uniform float uDow;
 varying vec3 vColor;
+${HOURS_GLSL}
 void main() {
-  vColor = aColor;
+  vColor = aColor * tcLit(aHours, uHour, uDow);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = clamp(aSize * uScale / -mv.z, 0.0, 160.0);
   gl_Position = projectionMatrix * mv;
@@ -214,7 +218,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Soft additive light halos (fake bloom): one point per lamp, sign or lit window. Attributes aSize, aColor. */
 export function createHaloMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: glowTexture() }, uScale: { value: 500 }, uStrength: { value: 0 } },
+    uniforms: { uMap: { value: glowTexture() }, uScale: { value: 500 }, uStrength: { value: 0 }, uHour: toonUniforms.uHour, uDow: toonUniforms.uDow },
     vertexShader: HALO_VERTEX,
     fragmentShader: HALO_FRAGMENT,
     transparent: true,
@@ -224,7 +228,7 @@ export function createHaloMaterial(): THREE.ShaderMaterial {
 }
 
 /** Halo points from flat x, y, z, size, colour entries. */
-export function haloGeometry(glows: number[]): THREE.BufferGeometry {
+export function haloGeometry(glows: number[], hours?: number[]): THREE.BufferGeometry {
   const n = glows.length / 5;
   const hp = new Float32Array(n * 3);
   const hs = new Float32Array(n);
@@ -240,6 +244,7 @@ export function haloGeometry(glows: number[]): THREE.BufferGeometry {
   hg.setAttribute("position", new THREE.BufferAttribute(hp, 3));
   hg.setAttribute("aSize", new THREE.BufferAttribute(hs, 1));
   hg.setAttribute("aColor", new THREE.BufferAttribute(hc, 3));
+  if (hours && hours.length === n * 3) hg.setAttribute("aHours", new THREE.BufferAttribute(new Float32Array(hours), 3));
   return hg;
 }
 
