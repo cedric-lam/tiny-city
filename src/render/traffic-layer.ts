@@ -123,6 +123,8 @@ export class TrafficLayer {
   private time = 0;
   carRange = 140;
   walkerRange = 70;
+  /** Ground height at a point (hills, phase 4); flat ground is 0. */
+  groundY: (x: number, z: number) => number = () => 0;
   drawnCars = 0;
   drawnWalkers = 0;
 
@@ -189,6 +191,7 @@ export class TrafficLayer {
     let nb = 0;
     let nbk = 0;
     for (const a of traffic.agents) {
+      const gy = this.groundY(a.x, a.z);
       const dx = a.x - target.x;
       const dz = a.z - target.z;
       const d2 = dx * dx + dz * dz;
@@ -198,7 +201,7 @@ export class TrafficLayer {
       const sin = Math.sin(a.heading);
       if (a.kind === BUS) {
         if (d2 > cr2 || nb >= 64) continue;
-        writeMatrix(busM, nb * 16, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
+        writeMatrix(busM, nb * 16, cos, sin, a.x, ROAD_Y + 0.005 + gy, a.z, 1);
         c.set(BUS_COLOURS[a.look % BUS_COLOURS.length]);
         c.toArray(busC, nb * 3);
         nb++;
@@ -207,9 +210,9 @@ export class TrafficLayer {
       if (a.kind === CYCLIST) {
         if (d2 > wr2 || nw >= maxWalkers || e2 > wn2 * 4) continue;
         const o = nw * 16;
-        writeMatrix(bikeM, nbk * 16, cos, sin, a.x, ROAD_Y + 0.03, a.z, 1.2);
+        writeMatrix(bikeM, nbk * 16, cos, sin, a.x, ROAD_Y + 0.03 + gy, a.z, 1.2);
         nbk++;
-        writeMatrix(bodyM, o, cos, sin, a.x, 0.075, a.z, 0.85);
+        writeMatrix(bodyM, o, cos, sin, a.x, 0.075 + gy, a.z, 0.85);
         headM.set(bodyM.subarray(o, o + 16), o);
         c.set(OUTFITS[a.look % OUTFITS.length]);
         c.toArray(bodyC, nw * 3);
@@ -224,13 +227,13 @@ export class TrafficLayer {
         c.set(CAR_COLOURS[a.look % CAR_COLOURS.length]);
         if (e2 < near2) {
           const o = nc * 16;
-          writeMatrix(carM, o, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
+          writeMatrix(carM, o, cos, sin, a.x, ROAD_Y + 0.005 + gy, a.z, 1);
           beamM.set(carM.subarray(o, o + 16), beamO);
           c.toArray(carC, nc * 3);
           nc++;
         } else {
           const o = nf * 16;
-          writeMatrix(farM, o, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
+          writeMatrix(farM, o, cos, sin, a.x, ROAD_Y + 0.005 + gy, a.z, 1);
           beamM.set(farM.subarray(o, o + 16), beamO);
           c.toArray(farC, nf * 3);
           nf++;
@@ -241,14 +244,14 @@ export class TrafficLayer {
         const s = 0.9 + hash2(a.look, 1, 2) * 0.25;
         if (e2 > wn2) {
           const o = nwf * 16;
-          writeMatrix(wfM, o, cos, sin, a.x, 0.045 + bob, a.z, s);
+          writeMatrix(wfM, o, cos, sin, a.x, 0.045 + bob + gy, a.z, s);
           c.set(OUTFITS[a.look % OUTFITS.length]);
           c.toArray(wfC, nwf * 3);
           nwf++;
           continue;
         }
         const o = nw * 16;
-        writeMatrix(bodyM, o, cos, sin, a.x, 0.045 + bob, a.z, s);
+        writeMatrix(bodyM, o, cos, sin, a.x, 0.045 + bob + gy, a.z, s);
         headM.set(bodyM.subarray(o, o + 16), o);
         c.set(OUTFITS[a.look % OUTFITS.length]);
         c.toArray(bodyC, nw * 3);
@@ -264,7 +267,7 @@ export class TrafficLayer {
       if (nt >= 192) return;
       const dx = t.x - target.x, dz = t.z - target.z;
       if (dx * dx + dz * dz > cr2 * 1.5) return;
-      writeMatrix(trM, nt * 16, Math.cos(t.heading), Math.sin(t.heading), t.x, t.bridge ? 0.115 : 0.075, t.z, 1);
+      writeMatrix(trM, nt * 16, Math.cos(t.heading), Math.sin(t.heading), t.x, (t.bridge ? 0.115 : 0.075) + this.groundY(t.x, t.z), t.z, 1);
       c.set(TRAIN_COLOURS[Math.floor(i / 3) % TRAIN_COLOURS.length]);
       c.toArray(trC, nt * 3);
       nt++;

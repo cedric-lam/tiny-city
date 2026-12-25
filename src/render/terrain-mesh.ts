@@ -38,7 +38,22 @@ function tileColour(terrain: Terrain, x: number, z: number, out: THREE.Color): T
   return out;
 }
 
-export function buildTerrainMesh(terrain: Terrain, material: THREE.Material): THREE.Mesh {
+/** Colour at a tile corner: the average of the (up to) four tiles touching it. */
+export function cornerColour(terrain: Terrain, i: number, j: number, out: THREE.Color): THREE.Color {
+  const size = terrain.size;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dz = -1; dz <= 0; dz++)
+    for (let dx = -1; dx <= 0; dx++) {
+      const x = i + dx, z = j + dz;
+      if (x < 0 || z < 0 || x >= size || z >= size) continue;
+      tileColour(terrain, x, z, tmp);
+      r += tmp.r; g += tmp.g; b += tmp.b; n++;
+    }
+  return out.setRGB(r / n, g / n, b / n);
+}
+
+/** `skip(x, z)` leaves a tile out (the hills mesh draws it instead). */
+export function buildTerrainMesh(terrain: Terrain, material: THREE.Material, skip?: (x: number, z: number) => boolean): THREE.Mesh {
   const size = terrain.size;
   const w = size + 1;
   const positions = new Float32Array(w * w * 3);
@@ -68,6 +83,7 @@ export function buildTerrainMesh(terrain: Terrain, material: THREE.Material): TH
   let p = 0;
   for (let j = 0; j < size; j++) {
     for (let i = 0; i < size; i++) {
+      if (skip?.(i, j)) continue;
       const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
       index[p++] = a; index[p++] = c; index[p++] = b;
       index[p++] = b; index[p++] = c; index[p++] = d;
@@ -77,7 +93,7 @@ export function buildTerrainMesh(terrain: Terrain, material: THREE.Material): TH
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   geo.setAttribute("aGlow", new THREE.BufferAttribute(new Float32Array(w * w), 1));
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.setIndex(new THREE.BufferAttribute(p === index.length ? index : index.slice(0, p), 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, material);

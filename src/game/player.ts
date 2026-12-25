@@ -89,8 +89,10 @@ export class Player implements GameSystem {
     const mx = dx * k * step, mz = dz * k * step;
     this.heading = Math.atan2(mx, mz);
     const x0 = this.x, z0 = this.z;
-    if (this.free(this.x + mx, this.z)) this.x += mx;
-    if (this.free(this.x, this.z + mz)) this.z += mz;
+    // Cliffs and retaining walls higher than a step block the way (ramps and stairs are fine).
+    const climb = (nx: number, nz: number) => Math.abs(this.city.surfaceY(nx, nz) - this.city.surfaceY(this.x, this.z)) < 0.25;
+    if (this.free(this.x + mx, this.z) && climb(this.x + mx, this.z)) this.x += mx;
+    if (this.free(this.x, this.z + mz) && climb(this.x, this.z + mz)) this.z += mz;
     const d = Math.hypot(this.x - x0, this.z - z0);
     this.walked += d;
     this.moving = d > 1e-4 ? dt : 0;

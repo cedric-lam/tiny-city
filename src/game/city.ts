@@ -2,6 +2,7 @@
 import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, TREE_VARIANTS, UNIQUE, WATERFRONT, footprint, type BuildingKind } from "./catalog";
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
+import { Relief } from "./relief";
 import { NEIGHBOURS, Tile, generateTerrain, isWater, type Terrain } from "./terrain";
 
 export interface Building {
@@ -92,6 +93,8 @@ export class City {
   readonly roadChunkRevision: Uint32Array;
   readonly treeChunkRevision: Uint32Array;
   readonly chunksPerSide: number;
+  /** Hills and retaining walls (phase 4). */
+  readonly relief: Relief;
 
   constructor(readonly seed: number, size?: number) {
     this.terrain = generateTerrain(seed, size);
@@ -106,6 +109,35 @@ export class City {
     this.chunksPerSide = Math.ceil(this.size / CHUNK);
     this.roadChunkRevision = new Uint32Array(this.chunksPerSide * this.chunksPerSide);
     this.treeChunkRevision = new Uint32Array(this.chunksPerSide * this.chunksPerSide);
+    this.relief = new Relief(this);
+  }
+
+  /** Ground height at a world point (hills included). */
+  groundY(x: number, z: number): number {
+    return this.relief.groundY(x, z);
+  }
+
+  /** Height of roads, rail and walkers at a point (0 on bridges and water). */
+  surfaceY(x: number, z: number): number {
+    return this.relief.surfaceY(x, z);
+  }
+
+  /** Height where a building on this tile stands. */
+  levelY(x: number, z: number): number {
+    return this.relief.levelY(x, z);
+  }
+
+  /** Mark a rectangle as changed for the views (ground, roads, trees): used by the terrain tools. */
+  touchArea(x0: number, z0: number, x1: number, z1: number): void {
+    const per = this.chunksPerSide;
+    for (let cz = Math.max(0, Math.floor(z0 / CHUNK)); cz <= Math.min(per - 1, Math.floor(z1 / CHUNK)); cz++)
+      for (let cx = Math.max(0, Math.floor(x0 / CHUNK)); cx <= Math.min(per - 1, Math.floor(x1 / CHUNK)); cx++) {
+        this.roadChunkRevision[cz * per + cx]++;
+        this.treeChunkRevision[cz * per + cx]++;
+      }
+    this.terrainRevision++;
+    this.roadsRevision++;
+    this.treesRevision++;
   }
 
   // ---- queries -------------------------------------------------------------
@@ -208,6 +240,7 @@ export class City {
   // ---- buildings -----------------------------------------------------------
 
   checkArea(x: number, z: number, w: number, d: number, ignoreId = -1): Result {
+    const lv = this.relief.level(x, z);
     for (let dz = 0; dz < d; dz++) {
       for (let dx = 0; dx < w; dx++) {
         const tx = x + dx;
@@ -218,6 +251,7 @@ export class City {
         if (t !== Tile.Grass) return { ok: false, message: `Can't build on ${TILE_NAMES[t]}.` };
         if (this.roads[i]) return { ok: false, message: "A road is in the way. Remove it first or pick another spot." };
         if (this.ways[i]) return { ok: false, message: this.ways[i] === WAY_PATH ? "A path is in the way." : "The railway is in the way." };
+        if (this.relief.elev[i] !== lv) return { ok: false, message: "The ground is not level there. Level it with the terrain tools first." };
         const id = this.occupancy[i];
         if (id >= 0 && id !== ignoreId) {
           const other = this.buildings.get(id)!;
@@ -341,7 +375,19 @@ export class City {
     return path;
   }
 
+  /** Neighbouring tiles of a road, path or railway may differ by one level at most (a ramp). */
+  private tooSteep(path: [number, number][]): [number, number] | null {
+    for (let k = 1; k < path.length; k++) {
+      const [ax, az] = path[k - 1], [bx, bz] = path[k];
+      if (!this.inBounds(ax, az) || !this.inBounds(bx, bz)) continue;
+      if (Math.abs(this.relief.level(ax, az) - this.relief.level(bx, bz)) > 1) return [bx, bz];
+    }
+    return null;
+  }
+
   checkRoad(path: [number, number][]): Result {
+    const steep = this.tooSteep(path);
+    if (steep) return { ok: false, message: `Too steep at ${steep[0]}, ${steep[1]}: roads climb one level per tile at most.` };
     for (const [x, z] of path) {
       if (!this.inBounds(x, z)) return { ok: false, message: "The road runs off the edge of the map." };
       const i = this.index(x, z);
@@ -372,6 +418,7 @@ export class City {
       if (isWater(t)) water++;
       if (this.roads[i]) continue;
       if (t === Tile.Mountain) return { ok: false, message: "Can't build a bridge into the mountains." };
+      if (this.relief.elev[i]) return { ok: false, message: "Bridges start from low ground. Lower the land at the ends first." };
       const b = this.buildingAt(x, z);
       if (b) return { ok: false, message: `${b.kind === "myhouse" ? "Your house" : CATALOG[b.kind].label} is in the way at ${x}, ${z}.` };
     }
@@ -465,6 +512,8 @@ export class City {
   /** Paths: grass only, not on roads. Rail: grass or water (rail bridge), may cross roads (level crossing) but not road bridges. */
   checkWay(kind: number, path: [number, number][]): Result {
     const name = kind === WAY_PATH ? "path" : "railway";
+    const steep = this.tooSteep(path);
+    if (steep) return { ok: false, message: `Too steep at ${steep[0]}, ${steep[1]}: a ${name} climbs one level per tile at most.` };
     for (const [x, z] of path) {
       if (!this.inBounds(x, z)) return { ok: false, message: `The ${name} runs off the edge of the map.` };
       const i = this.index(x, z);

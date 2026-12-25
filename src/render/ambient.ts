@@ -28,8 +28,8 @@ function mesh(geo: THREE.BufferGeometry, material: THREE.Material, n: number): T
 }
 
 interface Flag { x: number; z: number; y: number; h: number; seed: number; colour: number }
-interface LaundryLine { x: number; z: number; alongX: boolean; seed: number }
-interface Flock { x: number; z: number; r: number; seed: number }
+interface LaundryLine { x: number; y: number; z: number; alongX: boolean; seed: number }
+interface Flock { x: number; y: number; z: number; r: number; seed: number }
 
 export class AmbientLife {
   readonly group = new THREE.Group();
@@ -83,16 +83,16 @@ export class AmbientLife {
     this.flocks = [];
     for (const b of c.buildings.values()) {
       if (FLAG_KINDS.has(b.kind) && this.flags.length < MAX_FLAGS * 2) {
-        this.flags.push({ x: b.x + 0.2, z: b.z + 0.2, y: this.heightOf(b), h: 0.5, seed: hash2(b.x, b.z, 71), colour: FLAG_COLOURS[b.kind] ?? 0xffffff });
+        this.flags.push({ x: b.x + 0.2, z: b.z + 0.2, y: this.heightOf(b) + c.levelY(b.x, b.z), h: 0.5, seed: hash2(b.x, b.z, 71), colour: FLAG_COLOURS[b.kind] ?? 0xffffff });
       } else if (b.kind === "house" && hash2(b.x, b.z, 72) < 0.35) {
         // The open plot behind the house (away from the road it faces).
         const back = (b.rot + 2) % 4;
         const [dx, dz] = NEIGHBOURS[[2, 1, 0, 3][back]];
         const tx = b.x + dx, tz = b.z + dz;
         if (!c.inBounds(tx, tz) || c.tile(tx, tz) !== Tile.Grass || c.buildingAt(tx, tz) || c.roads[c.index(tx, tz)] || c.ways[c.index(tx, tz)]) continue;
-        this.lines.push({ x: tx + 0.5, z: tz + 0.5, alongX: dz !== 0, seed: hash2(b.x, b.z, 73) });
+        this.lines.push({ x: tx + 0.5, y: c.surfaceY(tx + 0.5, tz + 0.5), z: tz + 0.5, alongX: dz !== 0, seed: hash2(b.x, b.z, 73) });
       } else if ((b.kind === "park" || b.kind === "plaza") && this.flocks.length < MAX_BIRDS / 6) {
-        if (hash2(b.x, b.z, 74) < 0.5) this.flocks.push({ x: b.x + b.w / 2, z: b.z + b.d / 2, r: 2.5 + hash2(b.x, b.z, 75) * 3, seed: hash2(b.x, b.z, 76) });
+        if (hash2(b.x, b.z, 74) < 0.5) this.flocks.push({ x: b.x + b.w / 2, y: c.levelY(b.x, b.z), z: b.z + b.d / 2, r: 2.5 + hash2(b.x, b.z, 75) * 3, seed: hash2(b.x, b.z, 76) });
       }
     }
   }
@@ -142,7 +142,7 @@ export class AmbientLife {
     for (const l of this.lines) {
       if (nl >= MAX_LINES || (l.x - target.x) ** 2 + (l.z - target.z) ** 2 > LAUNDRY_RANGE * LAUNDRY_RANGE) continue;
       e.set(0, l.alongX ? 0 : Math.PI / 2, 0);
-      p.set(l.x, 0, l.z);
+      p.set(l.x, l.y, l.z);
       m.compose(p, q.setFromEuler(e), sc.set(1, 1, 1));
       this.linePosts.setMatrixAt(nl, m);
       for (let k = 0; k < 3; k++) {
@@ -151,7 +151,7 @@ export class AmbientLife {
         const cx = l.alongX ? l.x + off : l.x;
         const cz = l.alongX ? l.z : l.z + off;
         e.set(sway, l.alongX ? 0 : Math.PI / 2, 0, "YXZ");
-        p.set(cx, 0.29, cz);
+        p.set(cx, 0.29 + l.y, cz);
         m.compose(p, q.setFromEuler(e), sc.set(1, 1, 1));
         this.cloth.setMatrixAt(nc, m);
         col.set(CLOTH_COLOURS[Math.floor(hash2(l.seed * 1000, k, 77) * CLOTH_COLOURS.length)]);
@@ -171,7 +171,7 @@ export class AmbientLife {
           const a = (this.reducedMotion ? fl.seed * 10 : t * (0.35 + fl.seed * 0.2)) + k * 0.45 + fl.seed * 6;
           const rr = fl.r + Math.sin(k * 1.7 + fl.seed) * 0.6;
           const y = 1.6 + fl.seed * 1.0 + Math.sin(a * 2 + k) * 0.2;
-          p.set(fl.x + Math.cos(a) * rr, y, fl.z + Math.sin(a) * rr);
+          p.set(fl.x + Math.cos(a) * rr, y + fl.y, fl.z + Math.sin(a) * rr);
           // Fly along the circle (tangent), wings flapping.
           e.set(0, -a, 0);
           const flap = this.reducedMotion ? 1 : 0.4 + 0.8 * Math.abs(Math.sin(t * 9 + k * 1.3 + fl.seed * 5));

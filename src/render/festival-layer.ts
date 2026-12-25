@@ -45,6 +45,8 @@ export class FestivalLayer {
   private heads: THREE.InstancedMesh;
   private lanternMat: THREE.MeshBasicMaterial;
   private lastKey = "";
+  /** Ground height (hills, phase 4). */
+  ground: (x: number, z: number) => number = () => 0;
 
   constructor() {
     const wood = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -89,7 +91,7 @@ export class FestivalLayer {
     let ns = 0, na = 0, np = 0;
     const person = (x: number, z: number, yaw: number, seed: number) => {
       if (np >= MAX * 4) return;
-      m.compose(v.set(x, 0.02, z), q.setFromAxisAngle(up, yaw), one);
+      m.compose(v.set(x, 0.02 + this.ground(x, z), z), q.setFromAxisAngle(up, yaw), one);
       this.people.setMatrixAt(np, m);
       this.heads.setMatrixAt(np, m);
       this.people.setColorAt(np, c.set(CLOTHES[Math.floor(seed * CLOTHES.length) % CLOTHES.length]));
@@ -101,13 +103,13 @@ export class FestivalLayer {
       if (s.kind === "photo") {
         if (na >= MAX) continue;
         // The arch spans across the pavement, facing the street.
-        m.compose(v.set(s.x, 0, s.z), q.setFromAxisAngle(up, yaw), one);
+        m.compose(v.set(s.x, this.ground(s.x, s.z), s.z), q.setFromAxisAngle(up, yaw), one);
         this.arches.setMatrixAt(na++, m);
         person(s.x + fx * 0.25, s.z + fz * 0.25, yaw + Math.PI, hash2(s.x, s.z, 1));
         continue;
       }
       if (ns >= MAX) continue;
-      m.compose(v.set(s.x, 0, s.z), q.setFromAxisAngle(up, yaw), one);
+      m.compose(v.set(s.x, this.ground(s.x, s.z), s.z), q.setFromAxisAngle(up, yaw), one);
       this.counters.setMatrixAt(ns, m);
       this.awnings.setMatrixAt(ns, m);
       this.lanterns.setMatrixAt(ns, m);

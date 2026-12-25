@@ -202,6 +202,11 @@ export class Shape {
   }
 
   /** Triangle count. */
+  /** Raise vertices [start, end) by `lift(x, z)` (phase 4: roads and paths follow hills and ramps). */
+  lift(start: number, end: number, lift: (x: number, z: number) => number): void {
+    for (let v = start; v < end; v++) this.pos[v * 3 + 1] += lift(this.pos[v * 3], this.pos[v * 3 + 2]);
+  }
+
   get triangles(): number {
     return this.idx.length / 3;
   }

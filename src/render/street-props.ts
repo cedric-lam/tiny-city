@@ -159,7 +159,7 @@ export class StreetProps {
         if ((kind === "shrine" || kind === "fence") && !beyondFree) continue;
         const off = kind === "shrine" ? 0.95 : kind === "fence" ? 0.54 : 0.38;
         const y = kind === "shrine" || kind === "fence" ? 0 : CURB_Y;
-        p.set(x + 0.5 + dx * off, y, z + 0.5 + dz * off);
+        p.set(x + 0.5 + dx * off, y + (kind === "shrine" || kind === "fence" ? city.surfaceY(x + 0.5 + dx * off, z + 0.5 + dz * off) : city.relief.surfaceIn(x, z, 0.5 + dx * off, 0.5 + dz * off)), z + 0.5 + dz * off);
         // Models face +z; turn them to face the road (fences run along it).
         q.setFromAxisAngle(up, Math.atan2(-dx, -dz));
         m.compose(p, q, one);

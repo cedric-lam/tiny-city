@@ -17,7 +17,7 @@ import { Transit } from "./transit";
 import { Ferries } from "./ferries";
 import { Player } from "./player";
 import { Activities } from "./activities";
-import { Terraform } from "./terraform";
+import { Terraform, type TerraMode } from "./terraform";
 import { Civics } from "./civics";
 import { Story, type Metric } from "./story";
 import { ScenarioSystem, type Scenario } from "./scenario";
@@ -47,6 +47,7 @@ interface Snapshot {
   ways: number[];
   zones: number[];
   terrain: [number, number][];
+  relief: { elev: number[]; walls: number[] } | null;
 }
 
 /** Price per road and bridge tile, path tile, rail tile and rail over water. */
@@ -236,7 +237,7 @@ export class Game {
   /** Changes whenever anything worth saving changes. */
   get changeStamp(): number {
     const c = this.city;
-    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13 + c.terrainRevision * 17;
+    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13 + c.terrainRevision * 17 + c.relief.revision * 19;
   }
 
   setQuality(q: Quality): void {
@@ -261,6 +262,7 @@ export class Game {
       ways: encodeRle(c.ways),
       zones: encodeRle(c.zones),
       terrain: this.terraform.list(),
+      relief: this.terraform.reliefSnapshot(),
     };
   }
 
@@ -268,6 +270,7 @@ export class Game {
     const n = this.city.size * this.city.size;
     // Terrain first, so buildings and roads go back onto the land they stood on.
     if (s.terrain.length || this.terraform.edits.size) this.terraform.setEdits(s.terrain);
+    if (s.relief || this.city.relief.hasRelief) this.terraform.setRelief(s.relief);
     this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
     this.sim.money = s.money;
     this.traffic.clear();
@@ -504,8 +507,18 @@ export class Game {
     });
   }
 
-  /** Terrain tool (phase 3, F1): dig water into grass and beach, or fill water and beach with new land. */
-  terraformArea(mode: "dig" | "fill", ax: number, az: number, bx: number, bz: number): Result {
+  /** Terrain tool: dig water, fill land (phase 3), or raise, lower, level, smooth and wall (phase 4). */
+  terraformArea(mode: TerraMode, ax: number, az: number, bx: number, bz: number): Result {
+    if (mode !== "dig" && mode !== "fill") {
+      return this.undoable(() => {
+        const p = this.terraform.planShape(mode, ax, az, bx, bz);
+        if (!p.tiles.length) return this.say(false, p.message);
+        const cost = this.sim.policies.freeBuilding ? 0 : p.cost;
+        if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
+        this.sim.spend(cost);
+        return this.report(this.terraform.applyShape(mode, p.tiles, p.values));
+      });
+    }
     return this.undoable(() => {
       const p = this.terraform.plan(mode, ax, az, bx, bz);
       if (!p.tiles.length) return this.say(false, p.message);
@@ -519,8 +532,8 @@ export class Game {
   }
 
   /** Price of a terrain edit before doing it. */
-  terraformCost(mode: "dig" | "fill", ax: number, az: number, bx: number, bz: number): { tiles: number[]; cost: number; message: string } {
-    const p = this.terraform.plan(mode, ax, az, bx, bz);
+  terraformCost(mode: TerraMode, ax: number, az: number, bx: number, bz: number): { tiles: number[]; cost: number; message: string } {
+    const p = mode === "dig" || mode === "fill" ? this.terraform.plan(mode, ax, az, bx, bz) : this.terraform.planShape(mode, ax, az, bx, bz);
     return this.sim.policies.freeBuilding ? { ...p, cost: 0 } : p;
   }
 

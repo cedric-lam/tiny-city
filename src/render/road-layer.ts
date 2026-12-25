@@ -127,6 +127,7 @@ export class RoadLayer {
   private lastLampCam = new THREE.Vector3(1e9, 0, 0);
   private lampRevision = -1;
   private lampTimer = 0;
+  private lampRelief = 0;
   readonly poolMaterial: THREE.MeshBasicMaterial;
   /** District street furniture (phase 3). */
   readonly props: StreetProps;
@@ -167,13 +168,14 @@ export class RoadLayer {
       this.buildChunk(c % per, Math.floor(c / per));
     }
     this.lampTimer -= dt;
-    if (city.roadsRevision !== this.lampRevision && this.lampTimer <= 0) {
+    if ((city.roadsRevision !== this.lampRevision || city.relief.revision !== this.lampRelief) && this.lampTimer <= 0) {
+      this.lampRelief = city.relief.revision;
       this.lampRevision = city.roadsRevision;
       this.lampTimer = 0.25;
       this.buildLamps();
     }
     // Props also depend on buildings (shrines and fences need an open plot).
-    const stamp = city.roadsRevision * 31 + city.buildingsRevision + city.waysRevision * 7;
+    const stamp = city.roadsRevision * 31 + city.buildingsRevision + city.waysRevision * 7 + city.relief.revision * 13;
     this.propTimer -= dt;
     if (stamp !== this.propStamp && this.propTimer <= 0) {
       this.propStamp = stamp;
@@ -192,12 +194,16 @@ export class RoadLayer {
     }
     const s = new Shape();
     const city = this.city;
+    const relief = city.relief;
     for (let z = cz * CHUNK; z < Math.min(city.size, (cz + 1) * CHUNK); z++)
       for (let x = cx * CHUNK; x < Math.min(city.size, (cx + 1) * CHUNK); x++) {
         const i = city.index(x, z);
+        const v0 = s.vertexCount;
         if (city.roads[i]) roadTile(s, city, x, z);
         if (city.ways[i] === WAY_PATH) pathTile(s, city, x, z);
         else if (city.ways[i]) railTile(s, city, x, z);
+        // Hills (phase 4): the tile's geometry follows its ground, so a road over a step becomes a ramp.
+        if (relief.hasRelief && s.vertexCount > v0 && relief.inBox(x, z)) s.lift(v0, s.vertexCount, (px, pz) => relief.surfaceIn(x, z, px - x, pz - z));
       }
     if (!s.vertexCount) return;
     const mesh = new THREE.Mesh(s.toGeometry(), this.material);
@@ -229,13 +235,13 @@ export class RoadLayer {
         if (dir < 0) continue;
         const [dx, dz] = NEIGHBOURS[dir];
         const y = r === BRIDGE ? 0.15 : CURB_Y;
-        p.set(x + 0.5 + dx * 0.42, y, z + 0.5 + dz * 0.42);
+        p.set(x + 0.5 + dx * 0.42, y + city.relief.surfaceIn(x, z, 0.5 + dx * 0.42, 0.5 + dz * 0.42), z + 0.5 + dz * 0.42);
         // Lamp arm points along +x in the model; turn it to face the road centre.
         q.setFromAxisAngle(up, Math.atan2(dz, -dx));
         m.compose(p, q, one);
         this.lamps.add(m, white);
         n++;
-        p.set(x + 0.5 + dx * 0.2, ROAD_Y + 0.01, z + 0.5 + dz * 0.2);
+        p.set(x + 0.5 + dx * 0.2, ROAD_Y + 0.01 + city.relief.surfaceIn(x, z, 0.5 + dx * 0.2, 0.5 + dz * 0.2), z + 0.5 + dz * 0.2);
         m.makeTranslation(p.x, p.y, p.z);
         this.pools.add(m, white);
       }

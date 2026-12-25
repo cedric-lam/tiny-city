@@ -76,7 +76,7 @@
       .room-body { display: flex; gap: 16px; padding: 12px 14px; overflow: auto; align-items: flex-start; flex-wrap: wrap; }
       #room-canvas { max-width: 100%; border-radius: 6px; touch-action: none; cursor: grab; }
       .room-side { display: grid; gap: 8px; max-width: 260px; }
-      #radio { position: fixed; z-index: 9; left: 276px; top: 12px; max-width: min(220px, calc(50vw - 520px)); display: none; padding: 6px 10px; border-radius: 8px; background: rgba(7, 10, 16, 0.82); border: 1px solid var(--panel-edge); color: var(--text-dim); font-size: 12px; line-height: 1.4; }
+      #radio { position: fixed; z-index: 9; left: 276px; top: 12px; max-width: 220px; display: none; padding: 6px 10px; border-radius: 8px; background: rgba(7, 10, 16, 0.82); border: 1px solid var(--panel-edge); color: var(--text-dim); font-size: 12px; line-height: 1.4; }
       .letter { display: block; width: 100%; text-align: left; margin: 2px 0; }
       .letter.unread { color: #e6c48a; font-weight: 600; }
       #minimap { position: fixed; z-index: 9; right: 270px; bottom: 14px; width: 192px; height: 192px; border: 1px solid var(--panel-edge); border-radius: 8px; cursor: crosshair; image-rendering: pixelated; }
@@ -88,6 +88,7 @@
       #tutorial .row { margin-top: 6px; justify-content: flex-end; }
       #panels-toggle { position: fixed; z-index: 16; left: 50%; top: 6px; transform: translateX(-50%); display: none; }
       body.touch #panels-toggle { display: block; }
+      @media (max-width: 1280px) { #radio { display: none !important; } }
       @media (max-width: 900px) { #panels-toggle { display: block; } #minimap { width: 128px; height: 128px; right: 8px; bottom: 90px; } #radio { display: none !important; } }
       body.panels-hidden #palette, body.panels-hidden #side { display: none; }
       body.touch button { min-height: 40px; }

@@ -15,6 +15,9 @@ export class Preview {
   private tiles: THREE.InstancedMesh;
   private rect: THREE.Mesh;
   private ghostKey = "";
+  /** Ground height at a point (hills, phase 4); the building ghost uses its tile's level. */
+  ground: (x: number, z: number) => number = () => 0;
+  level: (x: number, z: number) => number = () => 0;
 
   constructor(private models: ModelCache) {
     this.ghostMaterial = new THREE.MeshBasicMaterial({ color: OK, transparent: true, opacity: 0.45, depthWrite: false });
@@ -48,7 +51,7 @@ export class Preview {
       this.ghost.geometry = this.models.get(kind, variant).near;
     }
     this.ghost.visible = true;
-    this.ghost.position.set(x + w / 2, 0.01, z + d / 2);
+    this.ghost.position.set(x + w / 2, 0.01 + this.level(x, z), z + d / 2);
     this.ghost.rotation.y = (rot * Math.PI) / 2;
     this.ghostMaterial.color.copy(ok ? OK : BAD);
     const cells: [number, number][] = [];
@@ -61,7 +64,7 @@ export class Preview {
     const colour = state === "ok" ? OK : state === "bad" ? BAD : WARN;
     const n = Math.min(cells.length, MAX_TILES);
     for (let i = 0; i < n; i++) {
-      m.makeTranslation(cells[i][0] + 0.5, y, cells[i][1] + 0.5);
+      m.makeTranslation(cells[i][0] + 0.5, y + this.ground(cells[i][0] + 0.5, cells[i][1] + 0.5), cells[i][1] + 0.5);
       this.tiles.setMatrixAt(i, m);
       this.tiles.setColorAt(i, colour);
     }
@@ -75,7 +78,7 @@ export class Preview {
     const m = new THREE.Matrix4();
     const n = Math.min(cells.length, MAX_TILES);
     for (let i = 0; i < n; i++) {
-      m.makeTranslation(cells[i][0] + 0.5, y, cells[i][1] + 0.5);
+      m.makeTranslation(cells[i][0] + 0.5, y + this.ground(cells[i][0] + 0.5, cells[i][1] + 0.5), cells[i][1] + 0.5);
       this.tiles.setMatrixAt(i, m);
       this.tiles.setColorAt(i, cells[i][2] ? OK : BAD);
     }
@@ -88,7 +91,7 @@ export class Preview {
   box(x0: number, z0: number, x1: number, z1: number, height: number, warn = false): void {
     this.rect.visible = true;
     (this.rect.material as THREE.MeshBasicMaterial).color.copy(warn ? WARN : BAD);
-    this.rect.position.set(Math.min(x0, x1), 0, Math.min(z0, z1));
+    this.rect.position.set(Math.min(x0, x1), this.ground(Math.min(x0, x1) + 0.5, Math.min(z0, z1) + 0.5), Math.min(z0, z1));
     this.rect.scale.set(Math.abs(x1 - x0) + 1, height, Math.abs(z1 - z0) + 1);
   }
 }

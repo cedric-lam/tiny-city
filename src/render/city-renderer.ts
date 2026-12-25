@@ -131,12 +131,16 @@ export class CityRenderer {
     this.scene.add(buildSurroundings(city.terrain, this.material));
     this.sky = new Sky(this.scene);
     this.terrainView = new TerrainView(city, ground, this.material, this.sky.water.material as THREE.Material);
-    this.scene.add(this.terrainView.ponds);
+    this.scene.add(this.terrainView.ponds, this.terrainView.hills);
     this.roads = new RoadLayer(city, this.material);
     this.buildings = new BuildingLayer(city, this.models, this.material);
     this.trees = new TreeLayer(city, this.material);
     this.traffic = new TrafficLayer(this.material);
+    this.traffic.groundY = (x, z) => city.surfaceY(x, z);
     this.preview = new Preview(this.models);
+    this.preview.ground = (x, z) => city.surfaceY(x, z);
+    this.preview.level = (x, z) => city.levelY(x, z);
+    this.festivalLayer.ground = (x, z) => city.surfaceY(x, z);
     this.overlay = new MapOverlay(game);
     // The overlay travels with the placement ghost between the classic and anime scenes.
     this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group, this.decorLayer.group);
@@ -398,7 +402,7 @@ export class CityRenderer {
     const p = this.game.player;
     const c = this.game.city;
     const i = c.inBounds(Math.floor(p.x), Math.floor(p.z)) ? c.index(Math.floor(p.x), Math.floor(p.z)) : -1;
-    const ground = i < 0 ? 0 : c.roads[i] === BRIDGE ? 0.16 : c.roads[i] ? 0.03 : 0;
+    const ground = (i < 0 ? 0 : c.roads[i] === BRIDGE ? 0.16 : c.roads[i] ? 0.03 : 0) + c.surfaceY(p.x, p.z);
     this.playerLayer.update(p, this.game.life.outfit, dt, ground);
     this.activityLayer.reducedMotion = this.reducedMotion;
     this.activityLayer.update(c, this.game.activities, p, dt);
@@ -526,6 +530,21 @@ export class CityRenderer {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hit = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(this.plane, hit)) return null;
+    // Hills (phase 4): walk the ray to the ground, from the camera, so a slope in front of a lower tile wins.
+    const city = this.game.city;
+    if (city.relief.hasRelief) {
+      const ray = this.raycaster.ray;
+      const far = ray.origin.distanceTo(hit);
+      const step = 0.15;
+      const p = new THREE.Vector3();
+      for (let d = Math.max(0, far - 120); d <= far + 2; d += step) {
+        ray.at(d, p);
+        if (p.y <= city.surfaceY(p.x, p.z) + 0.02) {
+          hit.copy(p);
+          break;
+        }
+      }
+    }
     const x = Math.floor(hit.x);
     const z = Math.floor(hit.z);
     if (!this.game.city.inBounds(x, z)) return null;

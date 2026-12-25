@@ -55,6 +55,9 @@ export class MapOverlay {
   private trafficTex: THREE.DataTexture;
   private mat: THREE.ShaderMaterial;
   private seenZones = -1;
+  /** Hills (phase 4): the overlay over raised ground, rebuilt when the hills change. */
+  private hills: THREE.Mesh;
+  private seenRelief = -1;
   private timer = 0;
 
   constructor(private game: Game) {
@@ -88,6 +91,37 @@ export class MapOverlay {
     this.mesh.renderOrder = 3;
     this.mesh.visible = false;
     this.mesh.frustumCulled = false;
+    this.hills = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
+    this.hills.renderOrder = 3;
+    this.hills.frustumCulled = false;
+    // The parent plane sits at the map centre; the hills piece uses world tile coordinates.
+    this.hills.position.set(-size / 2, -0.05, -size / 2);
+    this.mesh.add(this.hills);
+  }
+
+  private rebuildHills(): void {
+    const c = this.game.city;
+    const R = c.relief;
+    this.seenRelief = R.revision;
+    const pos: number[] = [], uv: number[] = [];
+    const t = [0, 0, 0, 0];
+    const s = c.size;
+    R.forEachInBox((x, z) => {
+      R.tileCorners(x, z, t);
+      if (Math.max(...t) < 0.01) return;
+      const y = 0.07;
+      const v = (px: number, h: number, pz: number) => {
+        pos.push(px, h + y, pz);
+        uv.push(px / s, pz / s);
+      };
+      v(x, t[0], z); v(x, t[3], z + 1); v(x + 1, t[1], z);
+      v(x + 1, t[1], z); v(x, t[3], z + 1); v(x + 1, t[2], z + 1);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    this.hills.geometry.dispose();
+    this.hills.geometry = g;
   }
 
   setMode(mode: OverlayMode): void {
@@ -101,6 +135,7 @@ export class MapOverlay {
     this.mesh.visible = on;
     if (!on) return;
     const city = this.game.city;
+    if (city.relief.revision !== this.seenRelief) this.rebuildHills();
     if (this.mode === "zones") {
       this.mat.uniforms.uZones.value = 1;
       this.mat.uniforms.uMap.value = this.zoneTex;

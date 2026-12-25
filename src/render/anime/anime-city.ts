@@ -78,7 +78,7 @@ function turn(x: number, z: number, rot: number): [number, number] {
   }
 }
 
-interface Placed { model: Packed; x: number; z: number; rot: number }
+interface Placed { model: Packed; x: number; y: number; z: number; rot: number }
 
 function mergeBodies(items: Placed[]): THREE.BufferGeometry {
   let nv = 0, ni = 0;
@@ -92,7 +92,7 @@ function mergeBodies(items: Placed[]): THREE.BufferGeometry {
       const [x, z] = turn(m.pos[k * 3], m.pos[k * 3 + 2], it.rot);
       const [nx, nz] = turn(m.nor[k * 3], m.nor[k * 3 + 2], it.rot);
       const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.pos[k * 3 + 1]; pos[o + 2] = z + it.z;
+      pos[o] = x + it.x; pos[o + 1] = m.pos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
       nor[o] = nx; nor[o + 1] = m.nor[k * 3 + 1]; nor[o + 2] = nz;
     }
     col.set(m.col, v * 3);
@@ -125,7 +125,7 @@ function mergeOutlines(items: Placed[]): THREE.BufferGeometry | null {
       const [x, z] = turn(m.oPos[k * 3], m.oPos[k * 3 + 2], it.rot);
       const [nx, nz] = turn(m.oNor![k * 3], m.oNor![k * 3 + 2], it.rot);
       const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.oPos[k * 3 + 1]; pos[o + 2] = z + it.z;
+      pos[o] = x + it.x; pos[o + 1] = m.oPos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
       nor[o] = nx; nor[o + 1] = m.oNor![k * 3 + 1]; nor[o + 2] = nz;
     }
     const oi = m.oIdx!;
@@ -154,7 +154,7 @@ function mergeSigns(items: Placed[]): THREE.BufferGeometry | null {
     for (let k = 0; k < n; k++) {
       const [x, z] = turn(m.sPos[k * 3], m.sPos[k * 3 + 2], it.rot);
       const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.sPos[k * 3 + 1]; pos[o + 2] = z + it.z;
+      pos[o] = x + it.x; pos[o + 1] = m.sPos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
     }
     uv.set(m.sUv!, v * 2);
     const si = m.sIdx!;
@@ -178,7 +178,7 @@ interface BuildingChunk {
   sphere: THREE.Sphere;
   /** Changes whenever the chunk's buildings change. */
   signature: string;
-  items: { kind: BuildingKind; variant: number; style: DistrictStyle; x: number; z: number; rot: number }[];
+  items: { kind: BuildingKind; variant: number; style: DistrictStyle; x: number; y: number; z: number; rot: number }[];
   near: MeshSet | null;
 }
 
@@ -303,7 +303,7 @@ export class AnimeCity {
     water.renderOrder = 1;
     this.scene.add(water);
     this.terrainView = new TerrainView(city, terrain, this.toonLift, this.waterMat);
-    this.scene.add(this.terrainView.ponds);
+    this.scene.add(this.terrainView.ponds, this.terrainView.hills);
     this.roads = new RoadLayer(city, this.toonLift);
     this.trees = new TreeLayer(city, this.toonTrees);
     this.ambient = new AmbientLife(city, this.toonLift);
@@ -321,6 +321,7 @@ export class AnimeCity {
       return h;
     };
     this.traffic = new TrafficLayer(this.toonLift);
+    this.traffic.groundY = (x, z) => city.surfaceY(x, z);
     this.traffic.setShadows(false);
     this.scene.add(this.roads.group, this.trees.group, this.traffic.group, this.group, this.casterGroup, this.ambient.group);
     this.halos = new THREE.Points(new THREE.BufferGeometry(), this.atmosphere.haloMaterial);
@@ -390,14 +391,14 @@ export class AnimeCity {
       const list = lists[i];
       list.sort((a, b) => a.id - b.id);
       const level = city.myHouseLevel;
-      const sig = list.map((b) => `${b.id}.${b.kind}.${b.x}.${b.z}.${b.rot}.${b.variant}${b.kind === "myhouse" ? "." + level : ""}`).join("|");
+      const sig = list.map((b) => `${b.id}.${b.kind}.${b.x}.${b.z}.${b.rot}.${b.variant}.${city.relief.level(b.x, b.z)}${b.kind === "myhouse" ? "." + level : ""}`).join("|");
       if (sig === ch.signature) return;
       ch.signature = sig;
       ch.items = list.map((b) => {
         const t = city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))];
         const style = DISTRICTS[t]?.style ?? "suburb";
         const variant = b.kind === "myhouse" ? level : b.variant % Math.max(1, CATALOG[b.kind].variants);
-        return { kind: b.kind, variant, style, x: b.x + b.w / 2, z: b.z + b.d / 2, rot: b.rot };
+        return { kind: b.kind, variant, style, x: b.x + b.w / 2, y: city.levelY(b.x, b.z), z: b.z + b.d / 2, rot: b.rot };
       });
       this.dropSet(ch.near);
       ch.near = null;
@@ -435,7 +436,7 @@ export class AnimeCity {
 
   private placed(chunks: BuildingChunk[], detail: boolean): Placed[] {
     const out: Placed[] = [];
-    for (const ch of chunks) for (const it of ch.items) out.push({ model: this.model(it.kind, it.variant, it.style, detail), x: it.x, z: it.z, rot: it.rot });
+    for (const ch of chunks) for (const it of ch.items) out.push({ model: this.model(it.kind, it.variant, it.style, detail), x: it.x, y: it.y, z: it.z, rot: it.rot });
     return out;
   }
 
@@ -464,7 +465,7 @@ export class AnimeCity {
       const gl = it.model.glows;
       for (let i = 0; i < gl.length; i += 5) {
         const [x, z] = turn(gl[i], gl[i + 2], it.rot);
-        glows.push(x + it.x, gl[i + 1], z + it.z, gl[i + 3], gl[i + 4]);
+        glows.push(x + it.x, gl[i + 1] + it.y, z + it.z, gl[i + 3], gl[i + 4]);
       }
     }
     g.glows = glows;

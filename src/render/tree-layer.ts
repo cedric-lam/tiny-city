@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { TREE_VARIANTS } from "../game/catalog";
 import type { City } from "../game/city";
 import { hash2 } from "../game/rng";
-import { Tile, groundHeight } from "../game/terrain";
+import { Tile } from "../game/terrain";
 import { LodInstances } from "./lod-instances";
 import { Shape } from "./shape";
 
@@ -80,7 +80,7 @@ export class TreeLayer {
           const px = x + 0.25 + hash2(x, z, 10 + k) * 0.5;
           const pz = z + 0.25 + hash2(z, x, 12 + k) * 0.5;
           const s = (mountain ? 1.5 : 1) * (0.8 + hash2(x + k, z, 14) * 0.6);
-          pos.set(px, groundHeight(terrain, px, pz), pz);
+          pos.set(px, this.city.groundY(px, pz), pz);
           q.setFromAxisAngle(up, hash2(x, z + k, 16) * Math.PI * 2);
           scl.set(s, s * (0.9 + hash2(x, z, 18) * 0.3), s);
           m4.compose(pos, q, scl);

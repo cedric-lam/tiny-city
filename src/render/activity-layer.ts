@@ -100,7 +100,7 @@ export class ActivityLayer {
       if (sp.done || Math.hypot(sp.x - p.x, sp.z - p.z) > RANGE) continue;
       const seed = (sp.x * 7.1 + sp.z * 3.3) % 6.28;
       if (sp.kind === "litter" && nl < 32) {
-        m.compose(v.set(sp.x, 0.03, sp.z), q.setFromAxisAngle(up, seed), s.set(1, 1, 1));
+        m.compose(v.set(sp.x, 0.03 + city.surfaceY(sp.x, sp.z), sp.z), q.setFromAxisAngle(up, seed), s.set(1, 1, 1));
         this.litter.setMatrixAt(nl++, m);
       } else if (sp.kind === "animal" && sp.species) {
         const sc = SIZES[sp.species] ?? 1;
@@ -109,7 +109,7 @@ export class ActivityLayer {
         const target = BIRDS.has(sp.species) ? this.birds : this.beasts;
         const n = BIRDS.has(sp.species) ? nf : nb;
         if (n >= 32) continue;
-        m.compose(v.set(sp.x, 0, sp.z), q.setFromAxisAngle(up, yaw), s.set(sc, sc, sc));
+        m.compose(v.set(sp.x, city.surfaceY(sp.x, sp.z), sp.z), q.setFromAxisAngle(up, yaw), s.set(sc, sc, sc));
         target.setMatrixAt(n, m);
         target.setColorAt(n, col.set(COLOURS[sp.species]));
         if (BIRDS.has(sp.species)) nf++;
@@ -126,7 +126,7 @@ export class ActivityLayer {
     // Delivery arrow over the address.
     const d = a.delivery && city.buildings.get(a.delivery.to);
     this.arrow.visible = !!d;
-    if (d) this.arrow.position.set(d.x + d.w / 2, 1.6 + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.1), d.z + d.d / 2);
+    if (d) this.arrow.position.set(d.x + d.w / 2, 1.6 + city.levelY(d.x, d.z) + (this.reducedMotion ? 0 : Math.sin(this.time * 3) * 0.1), d.z + d.d / 2);
     // Treasure sparkle when hot.
     const hint = a.treasureHint(p.x, p.z);
     this.sparkle.visible = hint === "hot";
@@ -134,7 +134,7 @@ export class ActivityLayer {
       let best = a.spots[0];
       let bd = Infinity;
       for (const sp of a.spots) if (sp.kind === "treasure" && !sp.done && Math.hypot(sp.x - p.x, sp.z - p.z) < bd) { bd = Math.hypot(sp.x - p.x, sp.z - p.z); best = sp; }
-      this.sparkle.position.set(best.x, 0.15 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 4)) * 0.1), best.z);
+      this.sparkle.position.set(best.x, 0.15 + city.surfaceY(best.x, best.z) + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 4)) * 0.1), best.z);
       this.sparkle.rotation.y = this.time * 2;
     }
     // Garden plot.
@@ -142,8 +142,9 @@ export class ActivityLayer {
     this.soil.visible = !!gt;
     this.sprouts.visible = !!gt && !!a.garden;
     if (gt) {
-      this.soil.position.set(gt[0], 0, gt[1]);
-      this.sprouts.position.set(gt[0], 0, gt[1]);
+      const gy = city.surfaceY(gt[0] + 0.5, gt[1] + 0.5);
+      this.soil.position.set(gt[0], gy, gt[1]);
+      this.sprouts.position.set(gt[0], gy, gt[1]);
       const g = a.garden;
       this.sprouts.scale.setScalar(g ? (g.watered ? 1.6 : 0.8) : 1);
     }
@@ -157,7 +158,7 @@ export class ActivityLayer {
       const dx = (behind.x - this.petPos.x) * k, dz = (behind.z - this.petPos.z) * k;
       this.petPos.x += dx;
       this.petPos.z += dz;
-      this.pet.position.set(this.petPos.x, 0, this.petPos.z);
+      this.pet.position.set(this.petPos.x, city.surfaceY(this.petPos.x, this.petPos.z), this.petPos.z);
       if (Math.hypot(dx, dz) > 1e-4) this.pet.rotation.y = Math.atan2(dz, dx) * -1;
     }
   }

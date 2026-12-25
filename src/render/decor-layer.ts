@@ -116,7 +116,7 @@ export class DecorLayer {
     };
     const put = (kind: Decor, x: number, z: number, yaw: number) => {
       if (counts[kind] >= MAX) return;
-      m.compose(v.set(x, 0.02, z), q.setFromAxisAngle(up, yaw), one);
+      m.compose(v.set(x, 0.02 + city.surfaceY(x, z), z), q.setFromAxisAngle(up, yaw), one);
       this.decor[kind].setMatrixAt(counts[kind]++, m);
     };
     for (const b of city.buildings.values()) {
@@ -126,7 +126,7 @@ export class DecorLayer {
       const cat = CATALOG[b.kind].category;
       if (near && night > 0.05 && hasHours(b.kind) && SIGN_COLOURS[b.kind] && isOpen(b.kind, hour, day) && ns < MAX) {
         const [x, z, yaw] = front(b, 0.03);
-        m.compose(v.set(x, b.kind === "office" ? 0.55 : 0.36, z), q.setFromAxisAngle(up, yaw), one);
+        m.compose(v.set(x, (b.kind === "office" ? 0.55 : 0.36) + city.levelY(b.x, b.z), z), q.setFromAxisAngle(up, yaw), one);
         this.signs.setMatrixAt(ns, m);
         this.signs.setColorAt(ns, c.set(SIGN_COLOURS[b.kind]!));
         ns++;

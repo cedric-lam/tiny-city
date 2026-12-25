@@ -76,7 +76,7 @@ export class BuildingLayer {
     for (const b of this.city.buildings.values()) {
       const variant = b.kind === "myhouse" ? this.city.myHouseLevel : b.variant;
       const s = this.set(b.kind, variant);
-      pos.set(b.x + b.w / 2, 0, b.z + b.d / 2);
+      pos.set(b.x + b.w / 2, this.city.levelY(b.x, b.z), b.z + b.d / 2);
       q.setFromAxisAngle(up, (b.rot * Math.PI) / 2);
       m4.compose(pos, q, one);
       if (b.kind === "myhouse") tint.copy(white);

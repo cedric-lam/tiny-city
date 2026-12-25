@@ -1,6 +1,7 @@
 // The build palette: every tool, its button label, icon and keyboard shortcut. Text comes from i18n keys.
 import type { BuildingKind } from "../game/catalog";
 import type { StringKey } from "./i18n";
+import type { TerraMode } from "../game/terraform";
 
 export type Tool =
   | { type: "none" }
@@ -17,7 +18,7 @@ export type Tool =
   | { type: "select" }
   | { type: "stamp" }
   | { type: "library" }
-  | { type: "terrain"; mode: "dig" | "fill" }
+  | { type: "terrain"; mode: TerraMode }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -62,6 +63,11 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     buttons: [
       { id: "terrain-dig", label: "tool.dig", icon: "💧", tool: { type: "terrain", mode: "dig" }, hint: "hint.dig" },
       { id: "terrain-fill", label: "tool.fill", icon: "⛰", tool: { type: "terrain", mode: "fill" }, hint: "hint.fill" },
+      { id: "terrain-raise", label: "tool.raise", icon: "▲", key: "U", tool: { type: "terrain", mode: "raise" }, hint: "hint.raise" },
+      { id: "terrain-lower", label: "tool.lower", icon: "▼", key: "J", tool: { type: "terrain", mode: "lower" }, hint: "hint.lower" },
+      { id: "terrain-level", label: "tool.level", icon: "═", tool: { type: "terrain", mode: "level" }, hint: "hint.level" },
+      { id: "terrain-smooth", label: "tool.smooth", icon: "≈", tool: { type: "terrain", mode: "smooth" }, hint: "hint.smooth" },
+      { id: "terrain-wall", label: "tool.wall", icon: "▥", tool: { type: "terrain", mode: "wall" }, hint: "hint.wall" },
     ],
   },
   { title: "pal.homes", buttons: [build("house", "🏠", "3"), build("apartment", "🏢", "4"), build("myhouse", "⭐", "H")] },
