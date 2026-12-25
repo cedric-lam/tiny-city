@@ -178,3 +178,23 @@ Screenshots: `docs/phase3/d1-walk.png`, `docs/phase3/d2-animal.png`, `docs/phase
 - The home interior is a 2D top-down room, not a 3D scene. Furniture icons are emoji, which the headless test browser cannot draw; Windows draws them.
 - Animals idle in place; they do not wander. Wildlife and walk-mode markers show only while walking.
 - The headless browser runs at about 2–3 real frames a second, so walking there looks slow; movement is time-based and normal on a real machine.
+
+## Checkpoint E — events, generator, scenarios (done)
+
+### E1 Festival stalls (commit 2986502)
+- On days with stalls (night market every Saturday, snow festival, hanami, summer festival, school festival, Halloween, autumn market, Christmas market) up to 6 parks and plazas nearest Downtown and your house get up to 5 stalls each on the surrounding pavement: food and game stalls with striped awnings and lanterns that brighten after dark, and a red lantern-arch photo spot. A vendor stands at every stall and 2–3 visitors in front. Instanced, near the view target, both looks, no shadows.
+- While walking, Space at a stall: **food** (150) gives the event's treat (dango, shaved ice, takoyaki, amazake, candy apple, roasted sweet potato); the **game** (100) wins a prize about half the time (goldfish, daruma doll, festival mask, dango); the **arch** takes a festival photo for the album. New achievement "Festival goer" (5 stalls).
+- Screenshot: `docs/phase3/e1-festival.png`.
+
+### E2 Seeded city generator (commit 15a44fb)
+- Settings → City generator: city seed (or 🎲), this map or a new map from a map seed, size (village 600 / town 1,500 / city 4,200 buildings), mix (balanced, mostly homes, shops and offices, green), block size (small, normal, large), and services (schools, clinics, fire and police, libraries, bus stops).
+- The same seed and options always give the same city (tested). Plain Auto-grow is unchanged: still 4,201 buildings (tested).
+- Generating keeps the old save in `tiny-city.save.backup` first. A new map restarts the page. The game now starts on the map of the saved city, so a generated map stays after a reload (headless check: map seed 777 survives a reload).
+- Screenshots: `docs/phase3/e2-generated.png`, `docs/phase3/e2-newmap.png`.
+
+### E3 Scenarios and editor
+- 🎯 Scenarios: the active scenario with a progress bar per goal and days left; two examples ("Green town", "Market street"); an editor with name, description, day limit, starting money, 1–10 goals (population, happiness %, money, buildings, buildings of a kind, service coverage %, land value %) and an option to include the current city as the starting point. Start it, export it as `.scenario.json`, or import a file.
+- Files are validated field by field (format, version, goal types and ranges, known building kinds and services, sizes) and contain no code. A file with its own city asks before replacing yours; the city must be on the same map.
+- Won and lost are announced once; progress is saved in `ext.scenario` (without the embedded city).
+- Tests: `tests/game/scenario.test.ts`, `tests/game/generator.test.ts`; 92 unit tests pass. Headless: start an example, import a scenario file (won at once on a grown city), a damaged file is refused.
+- Screenshot: `docs/phase3/e3-scenarios.png`.

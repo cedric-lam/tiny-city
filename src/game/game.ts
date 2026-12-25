@@ -16,6 +16,7 @@ import { Traffic } from "./traffic";
 import { Transit } from "./transit";
 import { Player } from "./player";
 import { Activities } from "./activities";
+import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -57,6 +58,7 @@ export class Game {
   readonly transit: Transit;
   readonly player: Player;
   readonly activities: Activities;
+  readonly scenario: ScenarioSystem;
   private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
@@ -87,7 +89,8 @@ export class Game {
     this.player = new Player(this.city);
     this.activities = new Activities(this.city, this.life);
     this.activities.walkedRef = () => this.player.walked;
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities);
+    this.scenario = new ScenarioSystem(this.city, this.sim);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario);
   }
 
   update(dt: number): void {
@@ -119,10 +122,23 @@ export class Game {
     if (!this.autoGrowing) this.land.update(this.lastHours);
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
     this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
+    const outcome = this.scenario.check(c.day);
+    if (outcome) this.message = { ok: outcome === "won", message: outcome === "won" ? `Scenario complete: ${this.scenario.active!.scenario.name}!` : `Time is up for ${this.scenario.active!.scenario.name}. Try again or keep building.` };
     if (this.activities.lastMessage) {
       this.message = this.activities.lastMessage;
       this.activities.lastMessage = null;
     }
+  }
+
+  /** Start a scenario: load its city if it has one (same map only), set the money, start the clock on it. */
+  startScenario(sc: Scenario): Result {
+    if (sc.city) {
+      const r = this.importText(sc.city);
+      if (!r.ok) return this.say(false, `This scenario's city could not be loaded: ${r.message}`);
+    }
+    if (sc.startMoney !== undefined) this.sim.money = sc.startMoney;
+    this.scenario.start(sc, this.clock.day);
+    return this.say(true, `Scenario started: ${sc.name}.`);
   }
 
   /** Space in walk mode: do whatever is here (dig, pick up, photograph, deliver, start a shift, garden, watch an animal). */

@@ -2,6 +2,7 @@
 import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
 import { HomeRoom } from "./ui/home-room";
+import { ScenarioSheet } from "./ui/scenarios";
 import { generatorSection, savedMapSeed, takePending } from "./ui/generator";
 import { WORLD_SEED } from "./game/config";
 import type { OverlayMode } from "./render/overlay";
@@ -233,6 +234,9 @@ function updateWalkPrompt(): void {
   }
   for (const id of game.activities.takeNews()) game.message = { ok: true, message: t("ach.unlocked", { name: t(`ach.${id}` as StringKey) }) };
 }
+const scenarios = new ScenarioSheet(game);
+hud.addSideButton("sc.open", () => scenarios.toggle(), "open-scenarios");
+scenarios.onStarted = () => saveNow();
 const places = new PlacesSheet(game, view);
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
@@ -313,6 +317,7 @@ function frame(now: number): void {
   settingsSheet.update(dt);
   lifePanel.update(dt);
   homeRoom.update(dt);
+  scenarios.update(dt);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;
 
