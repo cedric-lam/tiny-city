@@ -4,6 +4,113 @@ Superseding brief of 2026-12-23. Every item is labelled **done** (built, wired i
 **partial** (what exists is listed) or **not attempted**. Headless numbers come from Chromium with SwiftShader
 (no GPU, no meaningful fps) on the auto-grown city (4,201 buildings). They are claims to check on the Surface.
 
+## Final summary (checkpoint K)
+
+### Status of every item
+
+| # | Item | Status | Commit |
+|---|---|---|---|
+| A | Performance; automatic quality with manual override | done | 8499a5f |
+| B | Zoning, demand growth, overlays, de-zoning | done | d0e2262 |
+| B | Paths, plazas, parks networks; rail, stations, crossings, rail bridges | done | d0e2262 |
+| B | Multi-select (rectangle), area bulldoze, rotate, copy, blueprints with cost preview and undo | done (multi-select is a rectangle only) | 9812831 |
+| B | District street props (instanced, range-culled) | done (bus stops stay a building) | 9259cfd |
+| B | Bookmarks and search | done | 9259cfd |
+| C | Moving buses and trains, traffic density and congestion | done (no queueing behind stopped cars) | 1a54a16 |
+| C | Named residents: jobs, schedules, families, requests, dialogue | done (not tied to individual walkers) | 4f87c62 |
+| C | Ambient animation: pedestrians, cyclists, birds, flags, laundry, water, trees | done | b38a0c4 |
+| D | Player character, outfits, third-person walk camera | done | 50f4cf8 |
+| D | Home interior with furniture placement and visitors | done (2D top-down room, not 3D) | 50f4cf8 |
+| D | Pets and wildlife with a log | done (animals idle, do not wander) | 50f4cf8 |
+| D | Gardening, cooking, crafting, photography, deliveries, jobs, clean-up, treasure hunts, achievements | done | 50f4cf8 |
+| E | Event stalls, event NPCs, mini-activities, photo spots | done | 2986502 |
+| E | Seeded city generator with options | done | 15a44fb |
+| E | Scenario editor with objectives, import and export | done | 0f35e5e |
+| F | Terrain tools | partial (water ⇄ land only; no hills) | abf0d65 |
+| F | Water bodies, harbour, ferries | done | abf0d65 |
+| F | Landmarks (TV tower, temple) | done | abf0d65 |
+| F | Business hours | done | abf0d65 |
+| F | Illuminated signs | partial (lit open boards per building; windows inside merged meshes follow the city-wide glow) | abf0d65 |
+| F | Seasonal decorations | done | abf0d65 |
+| G | Education, healthcare, economy chain, tourism, culture, gentle disasters, reputation, elections | done | 89532e1 |
+| G | Networks | partial (utility strain from coverage; no hand-laid pipes or cables) | 89532e1 |
+| H | Story campaign, procedural quests, collections, relationship arcs, mail, noticeboard, radio | done (radio is text; sound comes from I) | 417badb |
+| I | Save slots and damaged-save recovery | done | 417652c |
+| I | Tutorial, minimap, photo mode, tours, timelapse | done | 417652c |
+| I | Procedural audio and captions | done in code, not heard (headless, no audio device) | 417652c |
+| I | Keyboard map operation | done | 417652c |
+| I | Gamepad | partial (standard mapping written, no pad to test) | 417652c |
+| I | Touch layout | partial (CSS and fold button, not tested on a touch screen) | 417652c |
+| J | Visual pack editors | done (one editor for items and chat lines) | bb97787 |
+| J | Pack dependency and version checks | done | bb97787 |
+| J | Blueprint, postcard and scenario sharing | done (share codes and files; no online sharing by design) | bb97787 |
+| K | Tests, CI, docs, final report | done | this commit |
+
+### Performance, before (phase 2) and after (phase 3 K)
+
+Balanced at 14:00 on the auto-grown city, headless (SwiftShader, so no fps).
+
+| View / preset | Phase 2 | Phase 3 A | Phase 3 K (final) |
+|---|---|---|---|
+| Balanced default: normal / one map redrawn / both maps | 130 calls / 1,011k; 147 / 1,290k; 164 / 1,569k | 94 / 949k; 111 / 1,074k; 128 / 1,198k | 112 / 907k; 129 / 1,031k; 146 / 1,156k |
+| Balanced closer: normal / one map redrawn | 117 / 964k | 100 / 885k; 117 / 1,010k | 119 / 887k; 136 / 1,012k |
+| Balanced dusk (default) | – | – | 116 / 918k; both maps 156 / 1,223k |
+| Low (anime) | 105 / 761k | 67 / 691k | 81 / 702k |
+| High (anime) | 186 / 1,378k | 162 / 1,220k | 181 / 1,229k; redraw 214 / 1,457k |
+| Classic Balanced / Low / High | 60 / 545k; –; – | 60 / 467k; 60 / 437k; 138 / 881k | 75 / 465k; 69 / 444k; 154 / 908k |
+| Anime update CPU (Balanced / High) | – | 0.7 / 1.3 ms | 0.70 / 1.4–2.1 ms steady (the first calls after the city appears reach 6–9 ms) |
+
+The extra 15–20 calls since A are the instanced layers: 7 street-prop kinds, ambient life, buses, bikes, trains, ferries, festival, decorations and markers. Each shows only when it has something to draw. Triangles are below phase 2 in every preset. Bundle: 1,140 kB (338 kB gzipped), up from 879 kB at B1. A full city's save is 177,523 characters, so the autosave, its spare copy and three slots fit in browser storage (tested).
+
+### Shadow motion (full city, Balanced, 120 frames, same metric as rounds 4–5)
+
+| Time | Default 1× still / pan | Closer 1× still / pan | Default 4× worst frame / pan | Closer 4× worst frame / pan |
+|---|---|---|---|---|
+| 09:00 | 0 ticks / 2 ppm | 0 / 0 | 118 ppm, 4/255 / 3 | 204, 4/255 / 0 |
+| 14:00 | 0 / 3 | 0 / 0 | 416, 6/255 / 3 | 568, 5/255 / 0 |
+| 16:30 | 0 / 4 | 0 / 0 | 362, 5/255 / 3 | 641, 5/255 / 0 |
+| 17:00 | 0 / 3 | 0 / 0 | 79, 5/255 / 4 | 79, 3/255 / 0 |
+| 18:00 | 0 (worst 2 ppm) / 3 | 0 (worst 6 ppm) / 0 | 437, 12/255 / 3 | 424, 31/255 / 0 |
+| 18:18 | 0 / 2 | 0 (worst 2 ppm) / 0 | 66, 3/255 / 3 | 36, 3/255 / 0 |
+| 18:30 | 0 / 4 | 0 / 0 | 197, 4/255 / 4 | 236, 3/255 / 0 |
+| 19:00 | 0 / 2 | 0 / 0 | 5/255 wall fade / 3 | 4/255 wall fade / 0 |
+| 19:24 | 0 / 3 | 0 / 0 | 0 / 3 | 0 / 0 |
+
+Still frames at 1× have no ticks at any time in either view, as in A. The 4× worst-frame ppm figures match A within a few ppm. The default-view pan measure is 2–4 ppm per frame instead of A's 0: that is the ambient animation (swaying trees, flags, birds) added in C3, and switching the ambient layer off brings it back to 0. The bigger single-pixel changes at 18:00 (12/255 default, 31/255 closer) are birds shrinking away for the night over 17:30–18:30.
+
+Three problems were found by these sweeps and fixed in K or F:
+- **Stall shading (fixed in F):** festival stalls and the other small layers used Three's plain toon material, whose bands stepped at dusk. They now use smooth shading.
+- **Black sign boards (fixed in K):** at 18:30 the lit sign boards appeared as black boards before they lit up (952 ppm, 99/255). They are now additive, so they fade in from nothing.
+- **Birds vanishing (fixed in K):** birds disappeared at once at 18:36 (133/255). They now shrink away over an hour.
+
+### Tests and checks
+- 115 unit tests in 26 files, all passing. They include the new `tests/game/hardening.test.ts`: every literal i18n key used in the UI exists, the game layer never touches the browser, three.js or `Math.random`, a phase-2 save without any phase-3 block loads and plays, and a full city's save fits in storage.
+- `npx tsc --noEmit` clean; `npm run build` passes; CI (typecheck, tests, build) is green on the last pushed commits.
+- Headless click and keyboard checks: input 10/10, builder (select, copy, paste, rotate, undo, library, delete), places, transit, residents, walk, home room, festival, generator (including a new map surviving a reload), scenarios, terrain and ferries, troubles, town hall, tutorial, keyboard road, photo, slots, recovery, pack editor, share codes, postcard.
+
+### Trade-offs and known bugs
+- Many systems are deliberately gentle: troubles never destroy anything, a lost election only resets reputation, and money is topped up by the grant.
+- The civics effects apply to old saves when they load: income changes a little (−381 a day on the demo city). Reputation starts at 50.
+- Camera tours move the target straight between stops, so they can pass through tall buildings.
+- Emoji icons (home room, palette) depend on the system font; the headless browser shows boxes.
+- Ferries take the first water route found, which may hug a river bank. Routes over 600 tiles are not served.
+- The default-view pan measure is 2–4 ppm because of the intended ambient motion. Reduced motion stops it.
+- Audio, gamepad and touch could not be checked here. They are first on the list below.
+
+### Surface acceptance checklist (in priority order)
+1. **Frame rate:** default view, Balanced, day and dusk; then High. Expect 50+ fps (Performance panel), and watch "resolution (auto)" settle without bouncing.
+2. **Shadows at dusk:** leave the clock at 1× from 17:00 to 19:30 in the default and closer views. There should be no flicker or step; only the slow wall fade around 19:00.
+3. **Save safety:** play, reload, check the city is there; Settings → Save slots → save in slot 1, change something, load slot 1.
+4. **Builder:** zone homes (Z) next to a road and watch buildings grow at 4×; lay rail (L) across a road, then select (V) → Copy → R → paste, then Ctrl+Z.
+5. **Transit:** build two bus stops and a railway with a station; watch buses wait at stops and cars wait at the crossing.
+6. **Walk (G):** walk around, Space on litter, an animal and a shop (delivery); check the camera does not hide you behind towers.
+7. **Sound (🔊):** turn it on and listen at day, night and in rain (Settings → World → weather), then try captions.
+8. **Gamepad** (if you have one): left stick, right stick, triggers, A, B, Y.
+9. **Touch** (Surface screen): tap tools, pinch to zoom, the ☰ button.
+10. **Town hall, Report → City life, Scenarios, Festival** (Settings → World → jump to an event): read, click, check all three languages once.
+11. **Terrain and water:** dig a pond, place two ferry piers on it, watch a ferry.
+12. **Photo mode:** Shift+P, a look, Save photo and Postcard; paste the postcard code into Places.
+
 ## Checkpoint A — performance (done)
 
 ### What changed

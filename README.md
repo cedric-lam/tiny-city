@@ -36,6 +36,22 @@ Starts the game. Open http://localhost:5173 in Edge or Chrome. Press Ctrl+C in t
   event); export / import a city file; load content packs.
 - **Language:** English, 繁體中文, 日本語 (bottom of the right panel; first visit follows the browser).
 
+Phase 3 added (full list and status in [`docs/phase3.md`](docs/phase3.md)):
+- **Builder:** paths (P), railway (L), zones (Z) with demand growth, map overlays, terrain tools (dig water, fill
+  land), select area (V) to copy, turn (R) and paste, blueprints (K), street props, Places (F: search and bookmarks).
+- **Living city:** buses between bus stops, trains on rail lines, level crossings, ferries between piers,
+  congestion, cyclists, birds, flags, laundry, wind in the trees; residents with homes, jobs, schedules and wishes.
+- **On foot (G):** walk with WASD, Space to pick up litter, dig treasure, photograph, deliver, work shifts,
+  garden, watch animals and help with troubles; a pet; a home interior with visitors; achievements.
+- **More to do:** festival stalls, a seeded city generator (Settings), scenarios (🎯), the Town hall (📮: story,
+  noticeboard, mail, collections), the town radio, business hours, seasonal decorations, landmarks and a harbour.
+- **Deeper simulation:** education, health, utility strain, harbour goods, tourism, culture, gentle troubles,
+  reputation and elections (Report → City life).
+- **Comfort and sharing:** save slots and damaged-save recovery, a tutorial, minimap (N), photo mode and
+  postcards (Shift+P), tours and timelapse, sound and captions (off until you turn it on), keyboard map cursor
+  (Shift + arrows, Enter), gamepad, touch layout, a pack editor, and share codes for blueprints, scenarios and
+  postcard views.
+
 ## Architecture
 
 ```
@@ -44,7 +60,9 @@ src/game/      Pure logic (no Three.js, no DOM, no Math.random, no wall clock). 
   sim.ts         Coverage, land value, pollution, noise, happiness, population, jobs, demand, budget, policies, milestones, incidents, news
   calendar.ts    Calendar, seasons, daily weather, yearly events
   life.ts        Wallet, bank, shop, bag, home decoration, outfits, fishing, museum, neighbours, daily goals
-  content-pack.ts  JSON content-pack validator
+  content-pack.ts  JSON content-pack validator (format 2: versions and dependencies)
+  land.ts transit.ts ferries.ts people.ts player.ts activities.ts festival.ts scenario.ts terraform.ts
+  hours.ts civics.ts story.ts radio.ts blueprint.ts share.ts   Phase 3 systems (each saves its own block)
   save.ts        Save format v2 and migration from v1; every system saves its own block (GameSystem)
 src/render/    Three.js view; reads the game, never changes it.
   city-renderer.ts   Camera, controls, picking, style switch (anime / classic), profiler numbers
@@ -61,7 +79,7 @@ src/ui/        HUD, palette, board input, report, settings, life sheet, i18n (al
 
 Targets: 50+ fps on a Surface Laptop 4; at most about 1.0 M triangles on ordinary frames and 1.3 M when a shadow
 map is redrawn; under 160 draw calls; CPU under 4 ms. Headless numbers (SwiftShader, so no fps) are in
-[`docs/phase2.md`](docs/phase2.md). They are claims until checked on the Surface.
+[`docs/phase2.md`](docs/phase2.md) and [`docs/phase3.md`](docs/phase3.md). They are claims until checked on the Surface.
 
 ## Content packs
 
@@ -92,4 +110,5 @@ runs **only when started by hand** from the Actions tab (it never runs on push o
 
 ## Known limitations
 
-See [`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done).
+See [`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done) and the limits listed per checkpoint in
+[`docs/phase3.md`](docs/phase3.md).

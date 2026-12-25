@@ -162,8 +162,9 @@ export class AmbientLife {
     }
 
     let nb = 0;
-    const day = hour > 6 && hour < 18.6;
-    if (day) {
+    // Birds settle for the night: they shrink away over 17:30–18:30 and come back over 06:00–07:00 (no pop).
+    const presence = THREE.MathUtils.smoothstep(hour, 6, 7) * (1 - THREE.MathUtils.smoothstep(hour, 17.5, 18.5));
+    if (presence > 0.01) {
       for (const fl of this.flocks) {
         if (!near(fl.x, fl.z)) continue;
         for (let k = 0; k < 6 && nb < MAX_BIRDS; k++) {
@@ -174,7 +175,7 @@ export class AmbientLife {
           // Fly along the circle (tangent), wings flapping.
           e.set(0, -a, 0);
           const flap = this.reducedMotion ? 1 : 0.4 + 0.8 * Math.abs(Math.sin(t * 9 + k * 1.3 + fl.seed * 5));
-          m.compose(p, q.setFromEuler(e), sc.set(1.4, flap * 1.4, 1.4));
+          m.compose(p, q.setFromEuler(e), sc.set(1.4 * presence, flap * 1.4 * presence, 1.4 * presence));
           this.birds.setMatrixAt(nb, m);
           nb++;
         }

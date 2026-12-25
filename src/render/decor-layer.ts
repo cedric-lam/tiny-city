@@ -56,7 +56,8 @@ export class DecorLayer {
   shown = { signs: 0, decor: 0 };
 
   constructor() {
-    this.signs = inst(new THREE.BoxGeometry(0.22, 0.09, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    // Additive, so a sign at zero brightness is invisible (it fades in with the dusk instead of popping in dark).
+    this.signs = inst(new THREE.BoxGeometry(0.22, 0.09, 0.02), new THREE.MeshBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     const toon = (c: number) => new THREE.MeshLambertMaterial({ color: c });
     this.decor = {
       kadomatsu: inst(merge([-0.05, 0, 0.05].map((x, i) => new THREE.CylinderGeometry(0.02, 0.02, 0.22 + i * 0.03, 6).translate(x, 0.11, 0)).concat([new THREE.CylinderGeometry(0.07, 0.07, 0.06, 8).translate(0, 0.03, 0)])), toon(0x4aa04a)),
