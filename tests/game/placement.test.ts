@@ -6,10 +6,12 @@ import { findGrass, newCity } from "./helpers";
 describe("placement", () => {
   it("places every kind on empty grass and fills its footprint", () => {
     const city = newCity();
-    let z = 60;
+    let z = 60, x0 = 100;
     const inland = BUILDING_KINDS.filter((k) => !WATERFRONT.has(k)); // waterfront kinds: waterfront.test.ts
     for (const kind of inland) {
-      const spot = findGrass(city, 5, 5, 100, z);
+      // A new column of spots when the last one reaches the south of the map (more kinds than fit in one).
+      if (z > 200) (z = 60), (x0 += 12);
+      const spot = findGrass(city, 5, 5, x0, z);
       const r = city.place(kind, spot.x, spot.z, 0);
       expect(r.ok, `${kind}: ${r.message}`).toBe(true);
       const { w, d } = footprint(kind, 0, city.myHouseLevel);
