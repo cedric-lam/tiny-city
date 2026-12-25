@@ -3,10 +3,12 @@ import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
 import { HomeRoom } from "./ui/home-room";
 import { ScenarioSheet } from "./ui/scenarios";
+import { TownHall } from "./ui/townhall";
+import { radioLines } from "./game/radio";
 import { generatorSection, savedMapSeed, takePending } from "./ui/generator";
 import { WORLD_SEED } from "./game/config";
 import type { OverlayMode } from "./render/overlay";
-import { LANGS, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
+import { LANGS, districtName, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
 import { LifePanel } from "./ui/life-panel";
 import { SettingsSheet, loadSettings } from "./ui/settings";
@@ -243,6 +245,50 @@ function updateWalkPrompt(): void {
 const scenarios = new ScenarioSheet(game);
 hud.addSideButton("sc.open", () => scenarios.toggle(), "open-scenarios");
 scenarios.onStarted = () => saveNow();
+const townHall = new TownHall(game);
+const hallButton = hud.addSideButton("hall.open", () => townHall.toggle(), "open-townhall");
+// Town radio: one line at a time along the bottom left, every 9 seconds; off with the 📻 button (remembered).
+const radio = document.createElement("div");
+radio.id = "radio";
+radio.setAttribute("role", "status");
+radio.setAttribute("aria-live", "off");
+document.body.append(radio);
+let radioOn = true;
+try {
+  radioOn = localStorage.getItem("tiny-city.radio") !== "off";
+} catch {
+  // Storage blocked: on.
+}
+const radioButton = hud.addSideButton("radio.toggle", () => {
+  radioOn = !radioOn;
+  radioTimer = 0;
+  try {
+    localStorage.setItem("tiny-city.radio", radioOn ? "on" : "off");
+  } catch {
+    // Not important.
+  }
+}, "radio-toggle");
+let radioTimer = 0;
+let radioIndex = 0;
+function updateTownLife(dt: number): void {
+  radioTimer -= dt;
+  if (radioTimer <= 0) {
+    radioTimer = 9;
+    radioButton.classList.toggle("on", radioOn);
+    const lines = radioOn ? radioLines(game) : [];
+    radio.style.display = lines.length && !view.previewOn ? "block" : "none";
+    if (lines.length) {
+      const ln = lines[radioIndex++ % lines.length];
+      const v = { ...(ln.vars ?? {}) };
+      if (typeof v.place === "string") v.place = districtName(v.place);
+      if (typeof v.event === "string") v.event = t(`event.${v.event}` as StringKey);
+      radio.textContent = `📻 ${t(ln.key as StringKey, v)}`;
+    }
+    const n = game.story.unread;
+    hallButton.textContent = n ? `${t("hall.open")} (${n})` : t("hall.open");
+  }
+  for (const item of game.story.takeNews()) game.message = { ok: true, message: t(item.key as StringKey, item.vars) };
+}
 const places = new PlacesSheet(game, view);
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
@@ -324,6 +370,8 @@ function frame(now: number): void {
   lifePanel.update(dt);
   homeRoom.update(dt);
   scenarios.update(dt);
+  townHall.update(dt);
+  updateTownLife(dt);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;
 

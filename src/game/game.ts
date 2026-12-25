@@ -19,6 +19,7 @@ import { Player } from "./player";
 import { Activities } from "./activities";
 import { Terraform } from "./terraform";
 import { Civics } from "./civics";
+import { Story, type Metric } from "./story";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
@@ -66,6 +67,10 @@ export class Game {
   readonly scenario: ScenarioSystem;
   readonly terraform: Terraform;
   readonly civics: Civics;
+  readonly story: Story;
+  /** Building counts by kind, cached per buildings revision (story metrics). */
+  private kindCounts = new Map<string, number>();
+  private kindRev = -1;
   private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
@@ -101,7 +106,15 @@ export class Game {
     this.terraform = new Terraform(this.city);
     this.civics = new Civics(this.city, this.sim);
     this.sim.onRecompute = () => this.civics.derive();
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics);
+    this.story = new Story();
+    this.story.read = (m) => this.metric(m);
+    this.story.pay = (amount, wallet) => {
+      if (wallet) this.life.wallet += amount;
+      else this.sim.money += amount;
+    };
+    this.story.residents = () => this.life.residents;
+    this.activities.onTreat = (id) => this.story.treat(id);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story);
   }
 
   update(dt: number): void {
@@ -131,6 +144,11 @@ export class Game {
     this.sim.update(this.lastHours, c.day, c.hour, dt);
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
     this.civics.update(c.day, this.calendar.weather(c.day, c.dayOfYear) === "rain");
+    if (this.player.active) {
+      const px = Math.floor(this.player.x), pz = Math.floor(this.player.z);
+      if (this.city.inBounds(px, pz)) this.story.stamp(this.city.terrain.district[this.city.index(px, pz)]);
+    }
+    if (!this.autoGrowing) this.story.update(c.day);
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
@@ -163,6 +181,42 @@ export class Game {
       return this.report(help);
     }
     return this.report(this.activities.interact(this.player.x, this.player.z, this.clock.hour, this.clock.day));
+  }
+
+  /** Numbers the story and quests read. */
+  metric(m: Metric): number {
+    const A = this.activities.stats;
+    switch (m) {
+      case "population": return this.sim.population;
+      case "buildings": return this.city.buildings.size;
+      case "myhouse": return this.city.myHouse ? 1 : 0;
+      case "houseLevel": return this.city.myHouseLevel;
+      case "litter": return A.litter;
+      case "photos": return A.photos;
+      case "deliveries": return A.deliveries;
+      case "harvests": return A.harvests;
+      case "caught": return this.life.caught;
+      case "stalls": return A.stalls;
+      case "trees": return this.treesPlanted;
+      case "wishes": return this.life.requestsDone;
+      case "stamps": return this.story.stamps.length;
+      case "terms": return this.civics.terms;
+      case "tourists": return this.civics.tourists;
+      case "friends": return this.life.residents.filter((r) => r.friendship >= 20).length;
+      default: {
+        if (this.kindRev !== this.city.buildingsRevision) {
+          this.kindRev = this.city.buildingsRevision;
+          this.kindCounts.clear();
+          for (const b of this.city.buildings.values()) this.kindCounts.set(b.kind, (this.kindCounts.get(b.kind) ?? 0) + 1);
+        }
+        return this.kindCounts.get(m.slice(5)) ?? 0;
+      }
+    }
+  }
+
+  /** Trees planted with the tree tool (quests). */
+  get treesPlanted(): number {
+    return this.activities.treesPlanted;
   }
 
   /** A named resident's household, job or school and schedule, and where they are now. */
@@ -480,7 +534,9 @@ export class Game {
   }
 
   private do_placeTree(x: number, z: number): Result {
-    return this.report(this.city.placeTree(x, z));
+    const r = this.city.placeTree(x, z);
+    if (r.ok) this.activities.treesPlanted++;
+    return this.report(r);
   }
 
   remove(x: number, z: number): Result {

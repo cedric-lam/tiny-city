@@ -383,6 +383,7 @@ export class Activities implements GameSystem {
         if (s.kind === "food") {
           const food = EVENT_FOOD[s.event] ?? "dango";
           this.life.give(food);
+          this.onTreat(food);
           return { ok: true, message: `Bought a treat: ${food}.` };
         }
         // Game stall: about half the plays win a prize.
@@ -517,6 +518,10 @@ export class Activities implements GameSystem {
     }
   }
 
+  /** Trees planted with the tree tool (story quests). */
+  treesPlanted = 0;
+  /** Set by the game: a festival treat was bought (story collections). */
+  onTreat: (id: string) => void = () => {};
   /** Set by the game: tiles walked by the player. */
   walkedRef: () => number = () => 0;
 
@@ -530,7 +535,7 @@ export class Activities implements GameSystem {
     const { walked: _w, species: _s, wishes: _r, ...stats } = this.stats;
     return {
       stats, scrap: this.scrap, photos: this.photos, shot: [...this.photographed].slice(-200), seen: this.seen, pet: this.pet,
-      garden: this.garden, unlocked: this.unlocked, room: this.room, welcomed: this.welcomedDay, delivery: this.delivery, spotsDay: this.spotsDay,
+      garden: this.garden, unlocked: this.unlocked, room: this.room, welcomed: this.welcomedDay, trees: this.treesPlanted, delivery: this.delivery, spotsDay: this.spotsDay,
       done: this.spots.map((s, i) => (s.done ? i : -1)).filter((i) => i >= 0),
     };
   }
@@ -563,6 +568,7 @@ export class Activities implements GameSystem {
         .map((p) => ({ x: n(p.x, 0, 11), y: n(p.y, 0, 8), r: n(p.r, 0, 3) }));
     }
     this.welcomedDay = n(d.welcomed, -1, 1e7);
+    this.treesPlanted = n(d.trees, 0, 1e9);
     // Re-create the saved day's spots and mark the ones already done.
     const day = n(d.spotsDay, -1, 1e7);
     if (day >= 0) {
@@ -599,5 +605,6 @@ export class Activities implements GameSystem {
     this.lastMessage = null;
     this.room = [];
     this.welcomedDay = -1;
+    this.treesPlanted = 0;
   }
 }

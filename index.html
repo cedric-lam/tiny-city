@@ -76,6 +76,9 @@
       .room-body { display: flex; gap: 16px; padding: 12px 14px; overflow: auto; align-items: flex-start; flex-wrap: wrap; }
       #room-canvas { max-width: 100%; border-radius: 6px; touch-action: none; cursor: grab; }
       .room-side { display: grid; gap: 8px; max-width: 260px; }
+      #radio { position: fixed; z-index: 9; left: 280px; bottom: 14px; max-width: 30vw; display: none; padding: 6px 10px; border-radius: 8px; background: rgba(7, 10, 16, 0.82); border: 1px solid var(--panel-edge); color: var(--text-dim); font-size: 12px; line-height: 1.4; }
+      .letter { display: block; width: 100%; text-align: left; margin: 2px 0; }
+      .letter.unread { color: #e6c48a; font-weight: 600; }
       #walk-prompt { position: fixed; z-index: 11; left: 50%; bottom: 84px; transform: translateX(-50%); display: none; padding: 6px 12px; border-radius: 8px; background: rgba(7, 10, 16, 0.9); border: 1px solid #e0a64a; color: #f0d8a0; font-weight: 600; }
       .ach { display: flex; flex-wrap: wrap; gap: 4px 10px; }
       .ach .off { color: var(--text-dim); }

@@ -146,6 +146,8 @@ export class Life {
   instalment = 0;
   inventory: Record<string, number> = {};
   donated: string[] = [];
+  /** Fish and insects caught in total (phase 3 quests). */
+  caught = 0;
   /** Furniture placed in the player's home (ids); decoration score comes from these. */
   home: string[] = [];
   outfit: string | null = null;
@@ -414,6 +416,7 @@ export class Life {
     const list = pool.length ? pool : [this.spec(fallback)!];
     const pick = list[Math.floor(hash2(day * 31 + Math.floor(hour), attempt, kind === "fish" ? 501 : 502) * list.length)];
     this.inventory[pick.id] = (this.inventory[pick.id] ?? 0) + 1;
+    this.caught++;
     this.progress("catch1");
     // Now and then a fossil turns up while digging around the river bank.
     if (kind === "fish" && hash2(day, attempt, 503) < 0.08) this.inventory.ammonite = (this.inventory.ammonite ?? 0) + 1;
@@ -485,6 +488,7 @@ export class Life {
       donated: [...this.donated], home: [...this.home], outfit: this.outfit, lastDay: this.lastDay,
       residents: this.residents.map((r) => ({ id: r.id, f: r.friendship, t: r.talked, g: r.gifted, ...(r.request ? { rq: [r.request.type, r.request.kind, r.request.until] } : {}) })),
       requestDay: this.requestDay,
+      caught: this.caught,
       requestsDone: this.requestsDone,
     };
   }
@@ -524,6 +528,7 @@ export class Life {
     }
     this.requestDay = num(d.requestDay, -1, -1, 1e7);
     this.requestsDone = num(d.requestsDone, 0, 0, 1e9);
+    this.caught = num(d.caught, 0, 0, 1e9);
   }
 
   reset(): void {
@@ -541,5 +546,6 @@ export class Life {
     this.lastDay = -1;
     this.requestDay = -1;
     this.requestsDone = 0;
+    this.caught = 0;
   }
 }

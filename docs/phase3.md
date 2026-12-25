@@ -251,3 +251,18 @@ New `game/civics.ts`, saved in `ext.civics`. It reads the main simulation after 
 Screenshots: `docs/phase3/g-trouble.png`, `docs/phase3/g-report.png`.
 
 Not attempted in G: separate water and power pipe networks you lay by hand (utilities remain coverage by capacity), and traffic accidents.
+
+## Checkpoint H — story and town life (done)
+
+New `game/story.ts`, saved in `ext.story`, `game/radio.ts`, and a 📮 **Town hall** sheet (the button shows the number of unread letters).
+- **Story campaign**: eight chapters (Arrival, Neighbours, Main street, Growing up, All aboard, Festival days, Waterfront, Hometown). Each has an intro, 2–3 goals with progress bars and a city reward (1,500 to 25,000). Finishing a chapter sends a letter and announces it.
+- **Noticeboard**: three different procedural jobs every morning (pick up litter, take photos, deliveries, harvest, catch fish or bugs, plant trees, build a kind), each from a named resident. Take up to three at once. They count only what happens after you take them, and the reward goes to your wallet with a thank-you letter.
+- **Relationship arcs**: each resident writes when your friendship reaches 20, 50 and 80. That is three letters per personality type (18 in all), each in three languages. A save from before H gets no flood of letters for friendships it already had (tested).
+- **Mail**: up to 60 letters; click one to read it, and unread letters are highlighted.
+- **Collections**: district stamps (walk into each of the 9 districts), festival treats (6, bought at stalls), plus links to the wildlife log and museum counts.
+- **Town radio** (📻, on by default, remembered): one line every 9 seconds at the bottom left. Lines cover the time of day, the weather, today's events, traffic, open troubles, the election poll in its last week, tourists, new noticeboard jobs, a resident's wish, and the "now playing" song. Text only; sound is in checkpoint I.
+- Tests: `tests/game/story.test.ts` (4: chapter completion and reward; job counting from acceptance; letters, stamps and treats with save and load; no letter flood for old saves; every radio, story and letter key exists). 106 unit tests pass. Headless: the radio line shows, a job is taken, a friendship letter is read in the Town hall.
+
+Screenshot: `docs/phase3/h-townhall.png`.
+
+Limits: the campaign is linear, and chapter goals reuse existing systems; there are no cut-scenes or voiced dialogue.
