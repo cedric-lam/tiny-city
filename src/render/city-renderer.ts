@@ -7,6 +7,7 @@ import type { Game } from "../game/game";
 import { AnimeCity } from "./anime/anime-city";
 import { AnimePreview } from "./anime/anime-preview";
 import { CITY_SHADOWS, PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
+import { AdaptiveQuality } from "./adaptive";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
@@ -33,6 +34,9 @@ export interface PerfNumbers {
   shadowPasses: number;
   /** Worst CPU frame time in the last half second. */
   worstMs: number;
+  /** Render resolution multiplier from automatic quality (1 = the preset's own). */
+  resolution: number;
+  adaptive: boolean;
 }
 
 /** "anime" = the full city in the anime style (phase 2); "classic" = the original look, kept as a fallback. */
@@ -57,7 +61,7 @@ export class CityRenderer {
   private keys = new Set<string>();
   private frustum = new THREE.Frustum();
   private projScreen = new THREE.Matrix4();
-  readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0, shadowPasses: 0, worstMs: 0 };
+  readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0, shadowPasses: 0, worstMs: 0, resolution: 1, adaptive: true };
   private worstAccum = 0;
   private frames = 0;
   private fpsTime = 0;
@@ -68,6 +72,8 @@ export class CityRenderer {
   /** Full city in the anime style. Built the first time the anime style is used. */
   private animeCity: AnimeCity | null = null;
   style: CityStyle = "anime";
+  /** Automatic quality: lowers only the render resolution when the frame rate drops (phase 3). */
+  readonly adaptive = new AdaptiveQuality();
   /** Accessibility: no cloud drift or water ripples, no camera glide. */
   reducedMotion = false;
   /** Accessibility: gentler fireworks. */
@@ -128,7 +134,7 @@ export class CityRenderer {
   setQuality(q: Quality): void {
     this.quality = q;
     const cfg = QUALITY[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatio));
+    this.applyPixelRatio();
     this.renderer.shadowMap.enabled = cfg.shadows;
     this.sky.sun.castShadow = cfg.shadows;
     this.buildings.setShadows(cfg.shadows);
@@ -181,6 +187,18 @@ export class CityRenderer {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
       if (m) m.needsUpdate = true;
     });
+  }
+
+  private applyPixelRatio(): void {
+    const cfg = QUALITY[this.quality];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatio) * this.adaptive.scale);
+  }
+
+  setAdaptive(on: boolean): void {
+    this.adaptive.enabled = on;
+    if (!on) this.adaptive.reset();
+    this.applyPixelRatio();
+    this.resize();
   }
 
   private resize(): void {
@@ -272,6 +290,10 @@ export class CityRenderer {
   }
 
   render(dt: number): void {
+    if (this.adaptive.frame(dt)) {
+      this.applyPixelRatio();
+      this.resize();
+    }
     const t0 = performance.now();
     const game = this.game;
     this.keyboardCamera(dt);
@@ -321,8 +343,9 @@ export class CityRenderer {
     this.projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projScreen);
     this.buildings.refresh(this.camera.position, cfg.nearBuildings, this.frustum, this.controls.target);
+    this.roads.refresh(this.camera.position, this.frustum);
     this.trees.refresh(this.camera.position, cfg.nearTrees, this.frustum, this.controls.target);
-    this.traffic.update(game.traffic, this.controls.target, night, dt);
+    this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position);
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
@@ -354,6 +377,8 @@ export class CityRenderer {
       this.perf.fps = this.frames / this.fpsTime;
       this.perf.frameMs = this.cpuAccum / this.frames;
       this.perf.worstMs = this.worstAccum;
+      this.perf.resolution = this.adaptive.scale;
+      this.perf.adaptive = this.adaptive.enabled;
       this.worstAccum = 0;
       this.frames = 0;
       this.fpsTime = 0;

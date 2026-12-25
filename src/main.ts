@@ -141,6 +141,7 @@ hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
 const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
+  view.setAdaptive(st.adaptive);
 });
 settingsSheet.getView = () => view.getView();
 settingsSheet.onImported = (v) => {

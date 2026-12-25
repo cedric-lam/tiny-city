@@ -24,6 +24,30 @@ function carShape(): Shape {
   return s;
 }
 
+/** Far car: body, cabin and one strip each for head and tail lights (wheels and separate lamps dropped). */
+function carFarShape(): Shape {
+  const s = new Shape();
+  s.box(0, 0.025, 0, 0.17, 0.08, 0.36, 0xffffff, { bottom: false });
+  s.box(0, 0.105, -0.02, 0.15, 0.065, 0.19, 0x2a3440, { bottom: false });
+  s.quad([-0.075, 0.05, 0.181], [0.075, 0.05, 0.181], [0.075, 0.07, 0.181], [-0.075, 0.07, 0.181], 0xfff4d0, GLOW_LIGHT);
+  s.quad([0.075, 0.06, -0.181], [-0.075, 0.06, -0.181], [-0.075, 0.08, -0.181], [0.075, 0.08, -0.181], 0xff2a2a, GLOW_LIGHT);
+  return s;
+}
+
+/** Far walker: body and head in one low mesh (4-sided body, 4-sided head). */
+function walkerFarShape(): Shape {
+  const s = new Shape();
+  s.cylinder(0, 0, 0, 0.034, 0.03, 0.135, 4, 0xffffff, { cap: false });
+  s.box(0, 0.14, 0, 0.045, 0.05, 0.045, 0xf0c8a8, { bottom: false });
+  return s;
+}
+
+/** Walkers further than this from the camera use the far model (a 7-pixel figure on a 1000-pixel-high view). */
+const WALKER_NEAR = 34;
+
+/** Cars further than this from the camera use the far model. */
+const CAR_NEAR = 60;
+
 function bodyShape(): Shape {
   const s = new Shape();
   s.cylinder(0, 0, 0, 0.03, 0.026, 0.07, 5, 0x2e2e36, { cap: false });
@@ -40,6 +64,8 @@ function headShape(): Shape {
 export class TrafficLayer {
   readonly group = new THREE.Group();
   private cars: THREE.InstancedMesh;
+  private carsFar: THREE.InstancedMesh;
+  private walkersFar: THREE.InstancedMesh;
   private beams: THREE.InstancedMesh;
   private bodies: THREE.InstancedMesh;
   private heads: THREE.InstancedMesh;
@@ -54,8 +80,10 @@ export class TrafficLayer {
     const maxCars = AGENT_CAPS.high.cars;
     const maxWalkers = AGENT_CAPS.high.pedestrians;
     this.cars = this.mesh(carShape().toGeometry(), material, maxCars);
+    this.carsFar = this.mesh(carFarShape().toGeometry(), material, maxCars);
     this.bodies = this.mesh(bodyShape().toGeometry(), material, maxWalkers);
     this.heads = this.mesh(headShape().toGeometry(), material, maxWalkers);
+    this.walkersFar = this.mesh(walkerFarShape().toGeometry(), material, maxWalkers);
     const beamGeo = new THREE.PlaneGeometry(0.42, 1.1).rotateX(-Math.PI / 2).translate(0, 0, 0.18 + 0.55);
     // Flip v so the bright end of the texture sits at the car.
     const uv = beamGeo.attributes.uv as THREE.BufferAttribute;
@@ -65,7 +93,7 @@ export class TrafficLayer {
     this.beams.frustumCulled = false;
     this.beams.count = 0;
     this.beams.renderOrder = 3;
-    this.group.add(this.cars, this.bodies, this.heads, this.beams);
+    this.group.add(this.cars, this.carsFar, this.bodies, this.heads, this.walkersFar, this.beams);
   }
 
   private mesh(geo: THREE.BufferGeometry, material: THREE.Material, n: number): THREE.InstancedMesh {
@@ -76,10 +104,19 @@ export class TrafficLayer {
     return m;
   }
 
-  update(traffic: Traffic, target: THREE.Vector3, night: number, dt: number): void {
+  /** `eye` (camera position) picks near or far models; `target` decides which agents are shown at all. */
+  update(traffic: Traffic, target: THREE.Vector3, night: number, dt: number, eye: THREE.Vector3 = target): void {
     this.time += dt;
     const carM = this.cars.instanceMatrix.array as Float32Array;
     const carC = this.cars.instanceColor!.array as Float32Array;
+    const farM = this.carsFar.instanceMatrix.array as Float32Array;
+    const farC = this.carsFar.instanceColor!.array as Float32Array;
+    const near2 = CAR_NEAR * CAR_NEAR;
+    let nf = 0;
+    const wfM = this.walkersFar.instanceMatrix.array as Float32Array;
+    const wfC = this.walkersFar.instanceColor!.array as Float32Array;
+    const wn2 = WALKER_NEAR * WALKER_NEAR;
+    let nwf = 0;
     const beamM = this.beams.instanceMatrix.array as Float32Array;
     const bodyM = this.bodies.instanceMatrix.array as Float32Array;
     const bodyC = this.bodies.instanceColor!.array as Float32Array;
@@ -96,21 +133,40 @@ export class TrafficLayer {
       const dx = a.x - target.x;
       const dz = a.z - target.z;
       const d2 = dx * dx + dz * dz;
+      const ex = a.x - eye.x, ey = eye.y, ez = a.z - eye.z;
+      const e2 = ex * ex + ey * ey + ez * ez;
       const cos = Math.cos(a.heading);
       const sin = Math.sin(a.heading);
       if (a.kind === CAR) {
-        if (d2 > cr2 || nc >= maxCars) continue;
-        const o = nc * 16;
-        writeMatrix(carM, o, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
-        beamM.set(carM.subarray(o, o + 16), o);
+        if (d2 > cr2 || nc + nf >= maxCars) continue;
+        const beamO = (nc + nf) * 16;
         c.set(CAR_COLOURS[a.look % CAR_COLOURS.length]);
-        c.toArray(carC, nc * 3);
-        nc++;
+        if (e2 < near2) {
+          const o = nc * 16;
+          writeMatrix(carM, o, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
+          beamM.set(carM.subarray(o, o + 16), beamO);
+          c.toArray(carC, nc * 3);
+          nc++;
+        } else {
+          const o = nf * 16;
+          writeMatrix(farM, o, cos, sin, a.x, ROAD_Y + 0.005, a.z, 1);
+          beamM.set(farM.subarray(o, o + 16), beamO);
+          c.toArray(farC, nf * 3);
+          nf++;
+        }
       } else {
-        if (d2 > wr2 || nw >= maxWalkers) continue;
-        const o = nw * 16;
+        if (d2 > wr2 || nw + nwf >= maxWalkers) continue;
         const bob = Math.abs(Math.sin(this.time * 9 * a.speed + a.look)) * 0.012;
         const s = 0.9 + hash2(a.look, 1, 2) * 0.25;
+        if (e2 > wn2) {
+          const o = nwf * 16;
+          writeMatrix(wfM, o, cos, sin, a.x, 0.045 + bob, a.z, s);
+          c.set(OUTFITS[a.look % OUTFITS.length]);
+          c.toArray(wfC, nwf * 3);
+          nwf++;
+          continue;
+        }
+        const o = nw * 16;
         writeMatrix(bodyM, o, cos, sin, a.x, 0.045 + bob, a.z, s);
         headM.set(bodyM.subarray(o, o + 16), o);
         c.set(OUTFITS[a.look % OUTFITS.length]);
@@ -120,13 +176,15 @@ export class TrafficLayer {
         nw++;
       }
     }
-    this.drawnCars = nc;
-    this.drawnWalkers = nw;
+    this.drawnCars = nc + nf;
+    this.drawnWalkers = nw + nwf;
+    this.walkersFar.count = nwf;
     this.cars.count = nc;
-    this.beams.count = night > 0.05 ? nc : 0;
+    this.carsFar.count = nf;
+    this.beams.count = night > 0.05 ? nc + nf : 0;
     this.bodies.count = nw;
     this.heads.count = nw;
-    for (const m of [this.cars, this.beams, this.bodies, this.heads]) {
+    for (const m of [this.cars, this.carsFar, this.beams, this.bodies, this.heads, this.walkersFar]) {
       m.instanceMatrix.clearUpdateRanges();
       m.instanceMatrix.addUpdateRange(0, m.count * 16);
       m.instanceMatrix.needsUpdate = true;
@@ -141,6 +199,7 @@ export class TrafficLayer {
 
   setShadows(on: boolean): void {
     this.cars.castShadow = on;
+    this.carsFar.castShadow = on;
   }
 }
 

@@ -337,6 +337,7 @@ export class Hud {
       sim: game.simMs.toFixed(2),
       mem: memoryText(),
       preset: this.preset,
+      res: Math.round(perf.resolution * 100) + (perf.adaptive ? " (auto)" : ""),
     });
 
     // Locked kinds (milestone unlocks) look disabled; the hint of a building tool shows its price.

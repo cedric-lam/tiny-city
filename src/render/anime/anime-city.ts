@@ -43,6 +43,8 @@ const NEAR_DISTANCE: Record<Quality, number> = { low: 22, balanced: 34, high: 70
 const PREFETCH = 24;
 /** Tiles beyond the near distance a detailed group keeps its detail. */
 const HYSTERESIS = 8;
+/** Far groups beyond this (tiles, past the outline fade end and deep in the haze) get no ink outline. */
+const OUTLINE_CULL = 230;
 /** Seconds between checks of the building list while the city changes (auto-grow). */
 const SYNC_INTERVAL = 0.3;
 
@@ -191,6 +193,8 @@ interface ChunkGroup {
   glows: number[];
   /** Shown detailed last frame (LOD hysteresis). */
   wasNear: boolean;
+  /** This group's sign quads in the city-wide sign mesh (start index, count), when shown far. */
+  signRange: [number, number];
 }
 
 /** Anime water: hazy sky-coloured surface with a soft depth tint (no reflection pass). */
@@ -254,6 +258,11 @@ export class AnimeCity {
   private traffic: TrafficLayer;
   private waterMat = createWater();
   private halos: THREE.Points;
+  /** Signs of every simple (far) group in one mesh; its index lists only the groups shown far (one draw call). */
+  private farSigns: THREE.Mesh;
+  private farSignIndex: Uint32Array = new Uint32Array(0);
+  private farSignKey = "";
+  private farSignsDirty = true;
   private group = new THREE.Group();
   readonly fx = new WeatherFx();
   private casterGroup = new THREE.Group();
@@ -294,7 +303,9 @@ export class AnimeCity {
     this.halos = new THREE.Points(new THREE.BufferGeometry(), this.atmosphere.haloMaterial);
     this.halos.frustumCulled = false;
     this.halos.renderOrder = 4;
-    this.scene.add(this.halos, this.fx.group);
+    this.farSigns = new THREE.Mesh(new THREE.BufferGeometry(), this.signMat);
+    this.farSigns.frustumCulled = false;
+    this.scene.add(this.halos, this.fx.group, this.farSigns);
 
     const per = Math.ceil(size / CHUNK);
     const sphereOf = (c: THREE.Vector3, r: number) => new THREE.Sphere(c, r + 4);
@@ -315,7 +326,7 @@ export class AnimeCity {
         }
         const centre = new THREE.Vector3((gx + 0.5) * CHUNK * 2, 2, (gz + 0.5) * CHUNK * 2);
         const radius = CHUNK * 1.42 + 2;
-        this.groups.push({ centre, radius, sphere: sphereOf(centre, radius), children, signature: "", far: null, caster: null, glows: [], wasNear: false });
+        this.groups.push({ centre, radius, sphere: sphereOf(centre, radius), children, signature: "", far: null, caster: null, glows: [], wasNear: false, signRange: [0, 0] });
       }
     }
   }
@@ -374,6 +385,7 @@ export class AnimeCity {
       g.signature = sig;
       this.dropSet(g.far);
       g.far = null;
+      this.farSignsDirty = true;
       if (g.caster) g.caster.parent?.remove(g.caster);
       g.caster = null;
       g.glows = [];
@@ -433,6 +445,50 @@ export class AnimeCity {
     }
     g.glows = glows;
     this.rebuildHalosLater = true;
+    this.farSignsDirty = true;
+  }
+
+  /** Rebuild the city-wide far-sign geometry from every group's simple signs. */
+  private rebuildFarSigns(): void {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    for (const g of this.groups) {
+      const sg = g.far?.signs?.geometry;
+      const start = idx.length;
+      if (sg) {
+        const base = pos.length / 3;
+        const p = sg.getAttribute("position").array as Float32Array, u = sg.getAttribute("uv").array as Float32Array, ix = sg.getIndex()!.array;
+        for (let i = 0; i < p.length; i++) pos.push(p[i]);
+        for (let i = 0; i < u.length; i++) uv.push(u[i]);
+        for (let i = 0; i < ix.length; i++) idx.push(ix[i] + base);
+      }
+      g.signRange = [start, idx.length - start];
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx.length), 1));
+    this.farSigns.geometry.dispose();
+    this.farSigns.geometry = geo;
+    this.farSignIndex = Uint32Array.from(idx);
+    this.farSignKey = "";
+    this.farSignsDirty = false;
+  }
+
+  /** Point the far-sign index at the groups shown far and near enough to read (only when that set changes). */
+  private selectFarSigns(shown: ChunkGroup[]): void {
+    const key = shown.map((g) => this.groups.indexOf(g)).join(",");
+    if (key === this.farSignKey) return;
+    this.farSignKey = key;
+    const index = this.farSigns.geometry.getIndex() as THREE.BufferAttribute;
+    const arr = index.array as Uint32Array;
+    let n = 0;
+    for (const g of shown) {
+      const [a, c] = g.signRange;
+      arr.set(this.farSignIndex.subarray(a, a + c), n);
+      n += c;
+    }
+    index.needsUpdate = true;
+    this.farSigns.geometry.setDrawRange(0, n);
   }
 
   private rebuildHalos(): void {
@@ -464,12 +520,14 @@ export class AnimeCity {
       }
       if (want && g.far) {
         if (!g.caster) {
-          g.caster = new THREE.Mesh(g.far.body.geometry, this.toon);
+          // Solid parts only (the outline geometry): window panes, lot plates and other flat parts lie on walls
+          // or the ground and cast nothing visible, but were half of the shadow pass.
+          g.caster = new THREE.Mesh(g.far.outline?.geometry ?? g.far.body.geometry, this.toon);
           g.caster.castShadow = true;
           g.caster.layers.set(1);
           this.casterGroup.add(g.caster);
         }
-        tris += g.far.body.geometry.index!.count / 3;
+        tris += (g.far.outline?.geometry ?? g.far.body.geometry).index!.count / 3;
         count++;
       } else if (g.caster) {
         this.casterGroup.remove(g.caster);
@@ -505,6 +563,7 @@ export class AnimeCity {
     const fogFar = Math.min(this.atmosphere.light.fogFar || 360, this.quality === "low" ? 190 : Infinity);
     const farOutlines = this.quality !== "low";
     let nearN = 0, farN = 0, built = 0;
+    const farSignGroups: ChunkGroup[] = [];
     const canBuild = () => built === 0 || performance.now() < deadline;
     for (const g of this.groups) {
       if (!g.children.some((c) => c.items.length)) continue;
@@ -548,10 +607,14 @@ export class AnimeCity {
       }
       const useFar = gVisible && !useNear && !!g.far;
       this.show(g.far?.body, useFar);
-      this.show(g.far?.outline ?? undefined, useFar && farOutlines);
-      this.show(g.far?.signs ?? undefined, useFar && gDist < 140);
+      // Ink outlines are drawn a fixed number of pixels wide but the shader thins them with distance; past
+      // OUTLINE_CULL they are under about half a pixel, so the pass is skipped.
+      this.show(g.far?.outline ?? undefined, useFar && farOutlines && gDist < OUTLINE_CULL);
+      if (useFar && gDist < 140) farSignGroups.push(g);
       if (useFar) farN++;
     }
+    if (this.farSignsDirty) this.rebuildFarSigns();
+    this.selectFarSigns(farSignGroups);
     if (this.rebuildHalosLater) {
       this.rebuildHalosLater = false;
       this.rebuildHalos();
@@ -584,9 +647,10 @@ export class AnimeCity {
     const cfg = QUALITY[this.quality];
     this.roads.setNight(Math.max(night, L.glow * 0.8));
     this.roads.sync(dt);
+    this.roads.refresh(camera.position, this.frustum);
     this.trees.sync(dt);
     this.trees.refresh(camera.position, cfg.nearTrees, this.frustum, target);
-    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt);
+    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position);
   }
 
   private show(m: THREE.Mesh | undefined, on: boolean): void {

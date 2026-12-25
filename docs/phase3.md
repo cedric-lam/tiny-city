@@ -1,0 +1,60 @@
+# Phase 3: status, measurements and blockers
+
+Superseding brief of 2026-12-23. Every item is labelled **done** (built, wired into the game and tested),
+**partial** (what exists is listed) or **not attempted**. Headless numbers come from Chromium with SwiftShader
+(no GPU, no meaningful fps) on the auto-grown city (4,201 buildings). They are claims to check on the Surface.
+
+## Checkpoint A — performance (done)
+
+### What changed
+- **Signs:** every far group's sign quads go into one city-wide mesh whose index lists only the groups shown,
+  instead of one mesh per group (about 40 draw calls became 1).
+- **Shadow casters:** solid parts only (window panes, lot plates and other flat parts lie on walls or the ground
+  and cast nothing visible). Caster triangles 376k → 183k.
+- **Street lamps and light pools:** per-instance frustum culling with a near/far lamp model (they were all 2,217
+  drawn every frame, even behind the camera).
+- **Cars and walkers:** far models beyond 60 / 34 tiles from the camera (no wheels; one-mesh walker).
+- **Ink outlines:** skipped for groups more than 230 tiles away (past the outline fade, deep in the haze).
+  In the default view no group is that far, so this changes nothing there.
+- **Automatic quality** (`src/render/adaptive.ts`, Settings → "Automatic quality", on by default): lowers only
+  the render resolution, in steps of 10 % down to 60 %. Buildings, LOD, shadows and outlines are never touched,
+  so nothing pops or swaps. It steps down after 4 s under 46 fps and up after 12 s over 57 fps, waits 20 s
+  after a step down, and backs off for 2, then 4, 8 and 16 minutes after each down-up-down. The current
+  resolution is shown in the Performance panel. It is off by default under automated browsers, so scripted
+  measurements keep a fixed resolution. 4 unit tests.
+
+### Before / after (default view 80 tiles from the target, closer view 40; day 14:00)
+
+| Preset | Phase 2: ordinary frame | Phase 2: shadow-redraw frame | Phase 3: ordinary frame | Phase 3: shadow-redraw frame |
+|---|---|---|---|---|
+| Balanced default | 130 calls / 1,011k | 147 / 1,290k | **94 / 949k** | **111 / 1,074k** |
+| Balanced closer | 117 / 964k | 134 / 1,243k | **100 / 885k** | **117 / 1,010k** |
+| Low default | 105 / 761k | no shadows | **67 / 691k** | no shadows |
+| High default | 186 / 1,378k | — | **162 / 1,220k** | 193 / 1,432k |
+| Classic Balanced | 60 / 545k | — | **60 / 467k** | — |
+| Classic Low / High | — | — | 60 / 437k, 138 / 881k | — |
+
+- Shadow-redraw spike on Balanced: +279k triangles → **+125k**. Frames redrawing both maps (after a 10-tile pan
+  or a nearby build): 164 / 1,569k → 128 / 1,198k.
+- Dusk 18:12 and night 22:00, Balanced default: 97 / 952k ordinary (phase 2: 133 / 1,017k).
+- CPU time of the anime city's `update`: 0.7 ms on Balanced (unchanged), 0.4 ms on Low, 1.3 ms on High.
+- Simulation recompute of the whole city: 1.8–17 ms per run (it varies with what else the browser does), at most
+  once per in-game hour.
+
+### Shadow motion (full city, Balanced, 120 frames; same metric as rounds 4–5)
+
+| Time | Default 1× still / pan | Closer 1× still / pan | Default 4× worst frame / pan | Closer 4× worst frame / pan |
+|---|---|---|---|---|
+| 09:00 | 0 ticks / 0 ppm | 0 / 0 | 124 ppm, 4/255 / 0 | 208 ppm, 4/255 / 0 |
+| 14:00 | 0 / 0 | 0 / 0 | 410, 6/255 / 0 | 572, 5/255 / 0 |
+| 16:30 | 0 / 0 | 0 / 0 | 367, 5/255 / 0 | 637, 5/255 / 0 |
+| 17:00 | 0 / 0 | 0 / 0 | 77, 5/255 / 0 | 77, 3/255 / 0 |
+| 18:00 | 0 / 0 | 0 / 0 | 429, 6/255 / 0 | 424, 6/255 / 0 |
+| 18:18 | 0 / 0 | 0 / 0 | 67, 3/255 / 0 | 34, 3/255 / 0 |
+| 18:30 | 0 / 0 | 0 / 0 | 202, 4/255 / 0 | 253, 3/255 / 0 |
+| 19:00 | 0 / 0 | 0 / 0 | 4–5/255 wall fade* / 0 | 4/255 wall fade* / 0 |
+| 19:24 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Same as phase 2. *At 4×, 19:00 has the light swinging to its night direction (lit walls fade); it is the same with
+cast shadows off. The first pan run showed 24–40 ppm per frame: cars and walkers chose their model by distance
+from the view target, so panning moved the boundary. They now choose by distance from the camera (pan 0 ppm).

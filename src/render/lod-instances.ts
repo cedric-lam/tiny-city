@@ -57,6 +57,10 @@ export class LodInstances {
   private replaceMesh(old: THREE.InstancedMesh, capacity: number): THREE.InstancedMesh {
     const mesh = this.makeMesh(old.geometry, old.material as THREE.Material, capacity);
     mesh.castShadow = old.castShadow;
+    mesh.receiveShadow = old.receiveShadow;
+    mesh.renderOrder = old.renderOrder;
+    mesh.visible = old.visible;
+    mesh.layers.mask = old.layers.mask;
     old.parent?.add(mesh);
     old.parent?.remove(old);
     old.dispose();

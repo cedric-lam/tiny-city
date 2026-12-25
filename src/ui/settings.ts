@@ -35,9 +35,11 @@ export interface Settings {
   textScale: number;
   reducedMotion: boolean;
   reduceFlashing: boolean;
+  /** Automatic quality (render resolution). */
+  adaptive: boolean;
 }
 
-const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false };
+const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true };
 const SCALES = [0.9, 1, 1.15, 1.3, 1.5];
 const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -48,9 +50,11 @@ export function loadSettings(): Settings {
       textScale: SCALES.includes(raw.textScale) ? raw.textScale : DEFAULTS.textScale,
       reducedMotion: raw.reducedMotion === true || (raw.reducedMotion === undefined && matchMedia?.("(prefers-reduced-motion: reduce)").matches === true),
       reduceFlashing: raw.reduceFlashing === true,
+      // Off by default under automated browsers (scripted measurements need a fixed resolution).
+      adaptive: typeof raw.adaptive === "boolean" ? raw.adaptive : !navigator.webdriver,
     };
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, adaptive: !navigator.webdriver };
   }
 }
 
@@ -149,7 +153,7 @@ export class SettingsSheet {
     });
     sizeRow.append(el("span", {}, t("set.textScale")), size);
     disp.append(sizeRow);
-    const check = (key: StringKey, field: "reducedMotion" | "reduceFlashing", id: string) => {
+    const check = (key: StringKey, field: "reducedMotion" | "reduceFlashing" | "adaptive", id: string) => {
       const lab = el("label", { class: "check" });
       const box = el("input", { type: "checkbox", id });
       box.checked = s[field];
@@ -162,6 +166,7 @@ export class SettingsSheet {
     };
     check("set.reducedMotion", "reducedMotion", "set-motion");
     check("set.reduceFlashing", "reduceFlashing", "set-flash");
+    check("set.adaptive", "adaptive", "set-adaptive");
     b.append(disp);
 
     const world = el("section");

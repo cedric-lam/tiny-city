@@ -1,5 +1,6 @@
 // Roads and bridges as one merged mesh per 32x32 chunk (rebuilt only when that chunk changes),
 // plus street lamps and their light pools, derived from the road layout.
+import { LodInstances } from "./lod-instances";
 import * as THREE from "three";
 import { BRIDGE, CHUNK, type City } from "../game/city";
 import { hash2 } from "../game/rng";
@@ -69,12 +70,18 @@ function roadTile(s: Shape, city: City, x: number, z: number): void {
   }
 }
 
+/** Lamps closer than this to the camera use the detailed model. */
+const LAMP_NEAR = 45;
+
 export class RoadLayer {
   readonly group = new THREE.Group();
   private chunks = new Map<number, THREE.Mesh>();
   private seen: Uint32Array;
-  private lamps: THREE.InstancedMesh;
-  private pools: THREE.InstancedMesh;
+  /** Street lamps and their light pools: near/far instances with per-instance frustum culling. */
+  private lamps: LodInstances;
+  private pools: LodInstances;
+  private lampsDirty = true;
+  private lastLampCam = new THREE.Vector3(1e9, 0, 0);
   private lampRevision = -1;
   private lampTimer = 0;
   readonly poolMaterial: THREE.MeshBasicMaterial;
@@ -85,17 +92,20 @@ export class RoadLayer {
     lamp.cylinder(0, 0, 0, 0.016, 0.014, LAMP.height, 4, RC.lampPole, { cap: false });
     lamp.box(0.05, LAMP.height - 0.02, 0, 0.12, 0.02, 0.03, RC.lampPole);
     lamp.box(0.1, LAMP.height - 0.05, 0, 0.06, 0.03, 0.05, RC.lampLight, { glow: GLOW_LIGHT });
-    this.lamps = new THREE.InstancedMesh(lamp.toGeometry(), material, 8192);
-    this.lamps.count = 0;
-    this.lamps.frustumCulled = false;
-    this.lamps.castShadow = false;
+    // Far lamp: three-sided pole and the light, no arm (12 triangles instead of 28).
+    const lampFar = new Shape();
+    lampFar.cylinder(0.02, 0, 0, 0.016, 0.014, LAMP.height, 3, RC.lampPole, { cap: false });
+    lampFar.box(0.1, LAMP.height - 0.05, 0, 0.06, 0.03, 0.05, RC.lampLight, { glow: GLOW_LIGHT });
+    this.lamps = new LodInstances(lamp.toGeometry(), lampFar.toGeometry(), material, false);
     const poolGeo = new THREE.PlaneGeometry(LAMP.poolRadius * 2, LAMP.poolRadius * 2).rotateX(-Math.PI / 2);
+    poolGeo.computeBoundingSphere();
     this.poolMaterial = new THREE.MeshBasicMaterial({ map: glowTexture(), color: RC.lampLight, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: LAMP.poolOpacity });
-    this.pools = new THREE.InstancedMesh(poolGeo, this.poolMaterial, 8192);
-    this.pools.count = 0;
-    this.pools.frustumCulled = false;
-    this.pools.renderOrder = 2;
-    this.group.add(this.lamps, this.pools);
+    this.pools = new LodInstances(poolGeo, poolGeo, this.poolMaterial, false);
+    for (const m of [this.pools.near, this.pools.far]) {
+      m.renderOrder = 2;
+      m.receiveShadow = false;
+    }
+    this.group.add(this.lamps.near, this.lamps.far, this.pools.near, this.pools.far);
   }
 
   /** Rebuild chunks whose revision changed. Lamps at most four times a second. */
@@ -141,10 +151,10 @@ export class RoadLayer {
     const up = new THREE.Vector3(0, 1, 0);
     const one = new THREE.Vector3(1, 1, 1);
     const p = new THREE.Vector3();
+    const white = new THREE.Color(1, 1, 1);
+    this.lamps.clear();
+    this.pools.clear();
     let n = 0;
-    let pools = 0;
-    const lampArr = this.lamps.instanceMatrix.array as Float32Array;
-    const poolArr = this.pools.instanceMatrix.array as Float32Array;
     for (let z = 0; z < city.size && n < 8192; z++) {
       for (let x = 0; x < city.size && n < 8192; x++) {
         const r = city.roads[city.index(x, z)];
@@ -161,23 +171,34 @@ export class RoadLayer {
         // Lamp arm points along +x in the model; turn it to face the road centre.
         q.setFromAxisAngle(up, Math.atan2(dz, -dx));
         m.compose(p, q, one);
-        m.toArray(lampArr, n * 16);
+        this.lamps.add(m, white);
         n++;
         p.set(x + 0.5 + dx * 0.2, ROAD_Y + 0.01, z + 0.5 + dz * 0.2);
         m.makeTranslation(p.x, p.y, p.z);
-        m.toArray(poolArr, pools * 16);
-        pools++;
+        this.pools.add(m, white);
       }
     }
-    this.lamps.count = n;
-    this.pools.count = pools;
-    this.lamps.instanceMatrix.needsUpdate = true;
-    this.pools.instanceMatrix.needsUpdate = true;
+    this.lampsDirty = true;
+  }
+
+  /** Cull lamps to the view and pick near or far lamps (when the camera moved a tile, or after a rebuild). */
+  refresh(camera: THREE.Vector3, frustum: THREE.Frustum): void {
+    if (!this.lampsDirty && camera.distanceToSquared(this.lastLampCam) < 1) return;
+    this.lampsDirty = false;
+    this.lastLampCam.copy(camera);
+    this.lamps.refresh(camera.x, camera.y, camera.z, LAMP_NEAR, frustum);
+    this.pools.refresh(camera.x, camera.y, camera.z, Infinity, frustum);
+  }
+
+  /** Total lamps (for checks). */
+  get lampCount(): number {
+    return this.lamps.size;
   }
 
   setNight(night: number): void {
     this.poolMaterial.opacity = LAMP.poolOpacity * night;
-    this.pools.visible = night > 0.03;
+    this.pools.near.visible = night > 0.03;
+    this.pools.far.visible = false;
   }
 
   get chunkCount(): number {
