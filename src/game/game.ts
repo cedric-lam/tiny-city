@@ -117,6 +117,7 @@ export class Game {
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
+    this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
     this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
     if (this.activities.lastMessage) {
       this.message = this.activities.lastMessage;

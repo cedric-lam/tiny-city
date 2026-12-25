@@ -256,6 +256,11 @@ export const STRINGS = {
   "home.noVisitor": { en: "No visitors right now. Friends (♥ 20+) drop by some evenings.", "zh-Hant": "現在沒有訪客。好朋友（♥ 20+）有些晚上會來探你。", ja: "今はお客さんなし。仲良し（♥ 20 以上）が夕方に来ることがあります。" },
   "home.empty": { en: "Your room is empty: buy furniture and press Place at home in My life.", "zh-Hant": "房間是空的：買傢俬後在「我的生活」按「放在家中」。", ja: "部屋は空っぽ：家具を買って「マイライフ」で「家に置く」。" },
   "home.noHouse": { en: "Build your house first (H).", "zh-Hant": "請先建造你的家（H）。", ja: "まず家を建てよう（H）。" },
+  "act.stall.food": { en: "Space: buy a festival treat (150)", "zh-Hant": "空白鍵：買祭典小食（150）", ja: "スペース：屋台で買う（150）" },
+  "act.stall.game": { en: "Space: play the stall game (100)", "zh-Hant": "空白鍵：玩攤位遊戲（100）", ja: "スペース：屋台ゲーム（100）" },
+  "act.stall.photo": { en: "Space: photo at the lantern arch", "zh-Hant": "空白鍵：在燈籠拱門拍照", ja: "スペース：ちょうちんアーチで撮影" },
+  "ach.festivalGoer": { en: "Festival goer", "zh-Hant": "祭典常客", ja: "お祭り好き" },
+  "life.photoEvent": { en: "Festival photo · {district} · day {day} {time}", "zh-Hant": "祭典相片 · {district} · 第 {day} 天 {time}", ja: "お祭り写真 · {district} · {day} 日目 {time}" },
   "hint.start": { en: "Click to start here.", "zh-Hant": "點擊從這裏開始。", ja: "クリックしてここから始めます。" },
   "hint.zoneEnd": { en: "Click the opposite corner.", "zh-Hant": "點擊對角。", ja: "対角をクリックします。" },
   "ov.title": { en: "Map overlay", "zh-Hant": "地圖圖層", ja: "マップ表示" },
@@ -484,7 +489,7 @@ export const STRINGS = {
 export type StringKey = keyof typeof STRINGS;
 
 /** Game messages (English, from src/game) and their translations. `{0}`, `{1}`… are captured parts. */
-export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?: number[]; nested?: number[] }[] = [
+export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?: number[]; nested?: number[]; items?: number[] }[] = [
   { re: /^(.+) built in (.+)\.$/, t: { en: "{0} built in {1}.", "zh-Hant": "已在{1}建成{0}。", ja: "{1}に{0}を建てました。" }, kinds: [0], places: [1] },
   { re: /^(.+) was removed\.$/, t: { en: "{0} was removed.", "zh-Hant": "已移除{0}。", ja: "{0}を撤去しました。" }, kinds: [0] },
   { re: /^Your house was removed\.$/, t: { en: "Your house was removed.", "zh-Hant": "已移除你的家。", ja: "自宅を撤去しました。" } },
@@ -526,7 +531,6 @@ export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?
   { re: /^Still growing: (\d+) hours to go\.$/, t: { en: "Still growing: {0} hours to go.", "zh-Hant": "還在生長：還有 {0} 小時。", ja: "成長中：あと {0} 時間。" } },
   { re: /^Nothing to do here\.$/, t: { en: "Nothing to do here.", "zh-Hant": "這裏沒有事可做。", ja: "ここではすることがない。" } },
   { re: /^Start walking first \(G\)\.$/, t: { en: "Start walking first (G).", "zh-Hant": "請先散步（G）。", ja: "まず散歩を始めよう（G）。" } },
-  { re: /^Made: (\w+)\.$/, t: { en: "Made: {0}.", "zh-Hant": "做好了：{0}。", ja: "できた：{0}。" } },
   { re: /^You don't have the ingredients\.$/, t: { en: "You don't have the ingredients.", "zh-Hant": "材料不足。", ja: "材料が足りない。" } },
   { re: /^Not enough scrap\. Pick up litter in town\.$/, t: { en: "Not enough scrap. Pick up litter in town.", "zh-Hant": "廢料不足。到街上撿垃圾吧。", ja: "廃材が足りない。町でごみを拾おう。" } },
   { re: /^A (\w+) has come to live with you!$/, t: { en: "A {0} has come to live with you!", "zh-Hant": "一隻{0}來和你一起住了！", ja: "{0}が家族になった！" } },
@@ -534,6 +538,12 @@ export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?
   { re: /^Nobody is visiting right now\.$/, t: { en: "Nobody is visiting right now.", "zh-Hant": "現在沒有訪客。", ja: "今はお客さんがいない。" } },
   { re: /^(.+) is already enjoying the visit\.$/, t: { en: "{0} is already enjoying the visit.", "zh-Hant": "{0}已經很享受這次探訪。", ja: "{0}はもう楽しんでいる。" } },
   { re: /^(.+) enjoyed visiting your home\.$/, t: { en: "{0} enjoyed visiting your home.", "zh-Hant": "{0}很喜歡來你家。", ja: "{0}はわが家を楽しんだ。" } },
+  { re: /^Festival photo taken\.$/, t: { en: "Festival photo taken.", "zh-Hant": "拍下了祭典相片。", ja: "お祭りの写真を撮った。" } },
+  { re: /^You need (\d+) coins in your wallet\.$/, t: { en: "You need {0} coins in your wallet.", "zh-Hant": "錢包裏需要 {0} 金幣。", ja: "財布に {0} コイン必要。" } },
+  { re: /^Bought a treat: (\w+)\.$/, t: { en: "Bought a treat: {0}.", "zh-Hant": "買了小食：{0}。", ja: "{0}を買った。" }, items: [0] },
+  { re: /^So close! No prize this time\.$/, t: { en: "So close! No prize this time.", "zh-Hant": "差一點！這次沒有獎品。", ja: "惜しい！今回は景品なし。" } },
+  { re: /^You won a prize: (\w+)!$/, t: { en: "You won a prize: {0}!", "zh-Hant": "贏了獎品：{0}！", ja: "景品をゲット：{0}！" }, items: [0] },
+  { re: /^Made: (\w+)\.$/, t: { en: "Made: {0}.", "zh-Hant": "做好了：{0}。", ja: "できた：{0}。" }, items: [0] },
   { re: /^Not enough money: this blueprint costs (\d+)\. Income arrives every morning\.$/, t: { en: "Not enough money: this blueprint costs {0}. Income arrives every morning.", "zh-Hant": "資金不足：這個藍圖需要 {0}。每天早上會有收入。", ja: "資金が足りません：この設計図は {0}。収入は毎朝入ります。" } },
   { re: /^Blueprint placed: (\d+) buildings? for (\d+)\.$/, t: { en: "Blueprint placed: {0} buildings for {1}.", "zh-Hant": "已放置藍圖：{0} 座建築，花費 {1}。", ja: "設計図を配置しました：建物 {0} 件、費用 {1}。" } },
   { re: /^Nothing to copy there\.$/, t: { en: "Nothing to copy there.", "zh-Hant": "那裏沒有可複製的東西。", ja: "そこにはコピーするものがありません。" } },
@@ -570,6 +580,9 @@ const KIND_BY_LABEL: Record<string, StringKey> = {
 const ITEM_NAMES: Record<string, [string, string, string]> = {
   turnip: ["Turnip", "蕪菁", "かぶ"], bento: ["Bento box", "便當", "お弁当"], grilledfish: ["Grilled fish", "烤魚", "焼き魚"],
   planter: ["Wooden planter", "木花槽", "木のプランター"], birdhouse: ["Birdhouse", "雀鳥屋", "巣箱"],
+  kakigori: ["Shaved ice", "刨冰", "かき氷"], takoyaki: ["Takoyaki", "章魚燒", "たこ焼き"], amazake: ["Amazake", "甜酒", "甘酒"],
+  candyapple: ["Candy apple", "糖蘋果", "りんご飴"], sweetpotato: ["Roasted sweet potato", "烤番薯", "焼き芋"], goldfish: ["Goldfish", "金魚", "金魚"],
+  daruma: ["Daruma doll", "達摩不倒翁", "だるま"], mask: ["Festival mask", "祭典面具", "お面"],
   sofa: ["Soft sofa", "軟沙發", "ふかふかソファ"], lamp: ["Paper lamp", "紙燈", "和紙ランプ"], kotatsu: ["Kotatsu table", "暖桌", "こたつ"],
   bookcase: ["Bookcase", "書櫃", "本棚"], plant: ["Potted plant", "盆栽", "観葉植物"], fridge: ["Fridge", "雪櫃", "冷蔵庫"], tv: ["Television", "電視", "テレビ"],
   futon: ["Futon", "床鋪", "布団"], yukata: ["Summer yukata", "夏日浴衣", "浴衣"], raincoat: ["Yellow raincoat", "黃色雨衣", "黄色いレインコート"],
@@ -637,7 +650,7 @@ export function translateMessage(msg: string): string {
   for (const p of MESSAGE_PATTERNS) {
     const m = p.re.exec(msg);
     if (!m) continue;
-    const parts = m.slice(1).map((v, i) => (p.kinds?.includes(i) && KIND_BY_LABEL[v] ? t(KIND_BY_LABEL[v]) : p.places?.includes(i) ? districtName(v) : p.nested?.includes(i) ? translateMessage(v + ".").replace(/[.。]$/, "") : v));
+    const parts = m.slice(1).map((v, i) => (p.kinds?.includes(i) && KIND_BY_LABEL[v] ? t(KIND_BY_LABEL[v]) : p.places?.includes(i) ? districtName(v) : p.nested?.includes(i) ? translateMessage(v + ".").replace(/[.。]$/, "") : p.items?.includes(i) ? itemName(v, v) : v));
     return fill(p.t[lang], Object.fromEntries(parts.map((v, i) => [String(i), v])));
   }
   return msg;

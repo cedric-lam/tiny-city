@@ -15,6 +15,7 @@ import { createNightMaterial, nightUniforms } from "./night-material";
 import { Preview } from "./preview";
 import { PlayerLayer } from "./player-layer";
 import { ActivityLayer } from "./activity-layer";
+import { FestivalLayer } from "./festival-layer";
 import { BRIDGE } from "../game/city";
 import { RoadLayer } from "./road-layer";
 import { Sky } from "./sky";
@@ -56,6 +57,7 @@ export class CityRenderer {
   /** The walking player (phase 3, D1). */
   readonly playerLayer = new PlayerLayer();
   readonly activityLayer = new ActivityLayer();
+  readonly festivalLayer = new FestivalLayer();
   private walkSaved: { left: number; min: number; max: number; view: ViewState } | null = null;
   private sky: Sky;
   private buildings: BuildingLayer;
@@ -130,7 +132,7 @@ export class CityRenderer {
     this.preview = new Preview(this.models);
     this.overlay = new MapOverlay(game);
     // The overlay travels with the placement ghost between the classic and anime scenes.
-    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group);
+    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -410,6 +412,7 @@ export class CityRenderer {
     const t0 = performance.now();
     const game = this.game;
     this.followPlayer(dt);
+    this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.night());
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();

@@ -206,7 +206,7 @@ function updateWalkPrompt(): void {
       if (a.type === "animal" && a.spot.species) vars.species = t(`sp.${a.spot.species}` as StringKey);
       if (b) vars.kind = kindName(b.kind);
       if (a.type === "deliveryEnd" && A.delivery) vars.name = A.delivery.resident;
-      parts.push(t(`act.${a.type}` as StringKey, vars));
+      parts.push(t((a.type === "stall" ? `act.stall.${a.stall.kind}` : `act.${a.type}`) as StringKey, vars));
     }
     const hint = A.treasureHint(p.x, p.z);
     if (hint) parts.push(t(hint === "hot" ? "act.hot" : "act.warm"));

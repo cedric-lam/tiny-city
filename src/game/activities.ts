@@ -6,6 +6,8 @@ import type { City, Result } from "./city";
 import { DISTRICTS } from "./districts";
 import type { GameSystem } from "./game";
 import type { Life } from "./life";
+import { EVENT_FOOD, FOOD_PRICE, GAME_PRICE, PRIZES, festivalStalls, type Stall } from "./festival";
+import type { EventId } from "./calendar";
 import { hash2 } from "./rng";
 import { NEIGHBOURS, Tile, isWater } from "./terrain";
 
@@ -27,6 +29,8 @@ export interface Photo {
   district: string;
   day: number;
   hour: number;
+  /** Festival photo spot (E1). */
+  event?: string;
 }
 
 export type Action =
@@ -35,7 +39,8 @@ export type Action =
   | { type: "deliveryStart"; building: number }
   | { type: "deliveryEnd"; building: number }
   | { type: "shift"; building: number }
-  | { type: "garden" };
+  | { type: "garden" }
+  | { type: "stall"; stall: Stall };
 
 export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: number }> = {
   bento: { needs: { turnip: 1, dango: 1 } },
@@ -64,6 +69,7 @@ interface Stats {
   species: number;
   wishes: number;
   pet: number;
+  stalls: number;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -84,6 +90,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "naturalist", stat: "species", target: 6 },
   { id: "goodNeighbour", stat: "wishes", target: 5 },
   { id: "bestFriend", stat: "pet", target: 1 },
+  { id: "festivalGoer", stat: "stalls", target: 5 },
 ];
 
 const PHOTO_KINDS = new Set<BuildingKind>(["park", "plaza", "museum", "station", "library", "school", "bank"]);
@@ -113,6 +120,11 @@ export class Activities implements GameSystem {
   shift: { building: number; hours: number } | null = null;
   garden: { planted: number; watered: boolean } | null = null;
   unlocked: Record<string, number> = {};
+  /** Today's festival stalls (empty on ordinary days). */
+  stalls: Stall[] = [];
+  private stallsKey = "";
+  /** Events with stalls today (set by the game each update). */
+  events: EventId[] = [];
   /** Home interior layout (D4): where each placed furniture item stands, by index into life.home. */
   room: { x: number; y: number; r: number }[] = [];
   /** Day the last visitor was welcomed. */
@@ -123,7 +135,7 @@ export class Activities implements GameSystem {
   constructor(private city: City, private life: Life) {}
 
   static zero(): Stats {
-    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0 };
+    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0, stalls: 0 };
   }
 
   /** Where the hunt is centred: your house, or Downtown. */
@@ -214,6 +226,11 @@ export class Activities implements GameSystem {
         }
       }
     }
+    const key = `${day}:${this.events.join(",")}:${this.city.buildingsRevision}:${this.city.roadsRevision}`;
+    if (key !== this.stallsKey) {
+      this.stallsKey = key;
+      this.stalls = festivalStalls(this.city, this.events);
+    }
     this.stats.wishes = this.life.requestsDone;
     this.stats.species = Object.keys(this.seen).length;
     this.checkAchievements(day);
@@ -261,6 +278,16 @@ export class Activities implements GameSystem {
       }
     }
     if (spot) return { type: spot.kind, spot };
+    let stall: Stall | null = null;
+    let st = REACH;
+    for (const s of this.stalls) {
+      const d = Math.hypot(s.x - px, s.z - pz);
+      if (d < st) {
+        st = d;
+        stall = s;
+      }
+    }
+    if (stall) return { type: "stall", stall };
     const g = this.gardenTile();
     if (g && Math.hypot(g[0] + 0.5 - px, g[1] + 0.5 - pz) < REACH) return { type: "garden" };
     if (this.delivery) {
@@ -341,6 +368,30 @@ export class Activities implements GameSystem {
       case "shift":
         this.shift = { building: a.building, hours: 0 };
         return { ok: true, message: `Shift started at the ${CATALOG[c.buildings.get(a.building)!.kind].label}. Stay nearby for an hour.` };
+      case "stall": {
+        const s = a.stall;
+        this.stats.stalls++;
+        if (s.kind === "photo") {
+          this.photos.push({ kind: "plaza", district: c.districtName(Math.floor(s.x), Math.floor(s.z)), day, hour: Math.round(hour * 4) / 4, event: s.event });
+          if (this.photos.length > 60) this.photos.shift();
+          this.stats.photos++;
+          return { ok: true, message: "Festival photo taken." };
+        }
+        const price = s.kind === "food" ? FOOD_PRICE : GAME_PRICE;
+        if (this.life.wallet < price) return { ok: false, message: `You need ${price} coins in your wallet.` };
+        this.life.wallet -= price;
+        if (s.kind === "food") {
+          const food = EVENT_FOOD[s.event] ?? "dango";
+          this.life.give(food);
+          return { ok: true, message: `Bought a treat: ${food}.` };
+        }
+        // Game stall: about half the plays win a prize.
+        const roll = hash2(day * 31 + this.stats.stalls, Math.floor(s.x * 10), 611);
+        if (roll < 0.45) return { ok: true, message: "So close! No prize this time." };
+        const prize = PRIZES[Math.floor(hash2(this.stats.stalls, day, 612) * PRIZES.length)];
+        this.life.give(prize);
+        return { ok: true, message: `You won a prize: ${prize}!` };
+      }
       case "garden": {
         const now = day * 24 + hour;
         const g = this.garden;
@@ -495,7 +546,7 @@ export class Activities implements GameSystem {
       this.photos = d.photos
         .filter((p): p is Photo => !!p && typeof p === "object" && typeof (p as Photo).kind === "string" && (p as Photo).kind in CATALOG && typeof (p as Photo).district === "string")
         .slice(-60)
-        .map((p) => ({ kind: p.kind, district: p.district.slice(0, 40), day: n(p.day), hour: n(p.hour, 0, 24) }));
+        .map((p) => ({ kind: p.kind, district: p.district.slice(0, 40), day: n(p.day), hour: n(p.hour, 0, 24), ...(typeof p.event === "string" && /^[a-zA-Z]{1,24}$/.test(p.event) ? { event: p.event } : {}) }));
     }
     if (Array.isArray(d.shot)) for (const id of d.shot) if (typeof id === "number" && Number.isInteger(id)) this.photographed.add(id);
     if (d.seen && typeof d.seen === "object") for (const sp of SPECIES) if (n((d.seen as Record<string, unknown>)[sp]) > 0) this.seen[sp] = n((d.seen as Record<string, unknown>)[sp]);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS } from "../../src/game/activities";
+import { eventsOn } from "../../src/game/calendar";
 import { Game } from "../../src/game/game";
 import { MemoryStore, findGrass } from "./helpers";
 
@@ -13,6 +14,10 @@ function town() {
   g.city.place("bakery", s.x + 14, s.z + 5, 2);
   g.city.place("office", s.x + 18, s.z + 5, 2);
   g.city.place("park", s.x + 22, s.z + 5, 2);
+  // An ordinary day (no festival stalls), a weekday.
+  let d = 0;
+  while (eventsOn(d).some((e) => e.stalls) || d % 7 >= 5) d++;
+  g.clock.setDayOfYear(d);
   g.update(0.01);
   return { g, s };
 }
@@ -59,7 +64,7 @@ describe("activities", () => {
     expect(A.actionAt(l.x, l.z, 12, g.clock.day)?.type).toBe("litter");
     expect(g.interact().ok).toBe(true);
     expect(A.scrap).toBe(1);
-    expect(A.actionAt(l.x, l.z, 12, g.clock.day)?.type).not.toBe("litter");
+    expect(A.spots.filter((x) => x.done).length).toBe(1);
     const t = A.spots.find((s) => s.kind === "treasure");
     if (t) {
       expect(A.treasureHint(t.x + 1, t.z)).toBe("hot");
@@ -118,7 +123,6 @@ describe("activities", () => {
     const A = g.activities;
     g.player.enter(0, 0);
     A.spots = [];
-    g.clock.day = 1;
     g.clock.setHour(10);
     g.player.x = s.x + 19;
     g.player.z = s.z + 4.6;
@@ -198,5 +202,33 @@ describe("home interior", () => {
     expect(A.visitor(day, 10)).toBeNull();
     expect(A.welcome(day, 19).ok).toBe(true);
     expect(A.welcome(day, 19).ok).toBe(false);
+  });
+});
+
+describe("festival stalls", () => {
+  it("appear around parks on stall days, sell treats and run games, and count photos", () => {
+    const { g, s } = town();
+    const A = g.activities;
+    g.update(0.01);
+    expect(A.stalls.length).toBe(0); // ordinary day
+    g.jumpToEvent("hanami");
+    g.update(0.01);
+    expect(A.stalls.length).toBeGreaterThan(0);
+    expect(A.stalls.some((x) => x.kind === "photo")).toBe(true);
+    g.player.enter(0, 0);
+    A.spots = [];
+    const food = A.stalls.find((x) => x.kind === "food") ?? A.stalls.find((x) => x.kind === "game")!;
+    g.player.x = food.x;
+    g.player.z = food.z;
+    const w = g.life.wallet;
+    const r = g.interact();
+    expect(r.ok).toBe(true);
+    expect(g.life.wallet).toBeLessThan(w);
+    const photo = A.stalls.find((x) => x.kind === "photo")!;
+    g.player.x = photo.x;
+    g.player.z = photo.z;
+    expect(g.interact().message).toBe("Festival photo taken.");
+    expect(A.photos.at(-1)?.event).toBe("hanami");
+    void s;
   });
 });

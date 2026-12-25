@@ -193,7 +193,7 @@ export class LifePanel {
     if (!A.photos.length) album.append(el("div", { class: "note" }, t("life.noPhotos")));
     for (const ph of A.photos.slice(-10).reverse()) {
       const hh = `${Math.floor(ph.hour)}:${String(Math.round((ph.hour % 1) * 60)).padStart(2, "0")}`;
-      album.append(el("div", { class: "dim" }, t("life.photo", { kind: kindName(ph.kind), district: districtName(ph.district), day: ph.day + 1, time: hh })));
+      album.append(el("div", { class: "dim" }, t(ph.event ? "life.photoEvent" : "life.photo", { kind: kindName(ph.kind), district: districtName(ph.district), day: ph.day + 1, time: hh })));
     }
 
     const ppl = section("life.residents");

@@ -61,6 +61,15 @@ export const ITEMS: ItemSpec[] = [
   { id: "grilledfish", kind: "food", name: "Grilled fish", price: 380 },
   { id: "planter", kind: "furniture", name: "Wooden planter", price: 300, deco: 4 },
   { id: "birdhouse", kind: "furniture", name: "Birdhouse", price: 500, deco: 5 },
+  // Festival stalls (E1).
+  { id: "kakigori", kind: "food", name: "Shaved ice", price: 150 },
+  { id: "takoyaki", kind: "food", name: "Takoyaki", price: 150 },
+  { id: "amazake", kind: "food", name: "Amazake", price: 150 },
+  { id: "candyapple", kind: "food", name: "Candy apple", price: 150 },
+  { id: "sweetpotato", kind: "food", name: "Roasted sweet potato", price: 150 },
+  { id: "goldfish", kind: "fish", name: "Goldfish", price: 200 },
+  { id: "daruma", kind: "furniture", name: "Daruma doll", price: 600, deco: 6 },
+  { id: "mask", kind: "clothing", name: "Festival mask", price: 300 },
 ];
 
 const SHOP_KINDS: ItemKind[] = ["furniture", "clothing", "food"];
