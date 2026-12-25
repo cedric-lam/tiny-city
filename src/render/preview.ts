@@ -6,7 +6,7 @@ import type { ModelCache } from "./building-layer";
 const OK = new THREE.Color(0x58e08a);
 const BAD = new THREE.Color(0xff6060);
 const WARN = new THREE.Color(0xffb040);
-const MAX_TILES = 2048;
+const MAX_TILES = 4096;
 
 export class Preview {
   readonly group = new THREE.Group();
@@ -70,8 +70,24 @@ export class Preview {
     this.tiles.instanceColor!.needsUpdate = true;
   }
 
-  box(x0: number, z0: number, x1: number, z1: number, height: number): void {
+  /** Tiles that are each fine or not (blueprint stamps). */
+  setCells(cells: [number, number, boolean][], y = 0.08): void {
+    const m = new THREE.Matrix4();
+    const n = Math.min(cells.length, MAX_TILES);
+    for (let i = 0; i < n; i++) {
+      m.makeTranslation(cells[i][0] + 0.5, y, cells[i][1] + 0.5);
+      this.tiles.setMatrixAt(i, m);
+      this.tiles.setColorAt(i, cells[i][2] ? OK : BAD);
+    }
+    this.tiles.count = n;
+    this.tiles.instanceMatrix.needsUpdate = true;
+    this.tiles.instanceColor!.needsUpdate = true;
+  }
+
+  /** A see-through box over a rectangle; `warn` colours it amber (selection) instead of red (bulldoze). */
+  box(x0: number, z0: number, x1: number, z1: number, height: number, warn = false): void {
     this.rect.visible = true;
+    (this.rect.material as THREE.MeshBasicMaterial).color.copy(warn ? WARN : BAD);
     this.rect.position.set(Math.min(x0, x1), 0, Math.min(z0, z1));
     this.rect.scale.set(Math.abs(x1 - x0) + 1, height, Math.abs(z1 - z0) + 1);
   }

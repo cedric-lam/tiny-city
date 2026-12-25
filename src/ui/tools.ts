@@ -14,6 +14,9 @@ export type Tool =
   | { type: "path" }
   | { type: "rail" }
   | { type: "zone"; zone: number }
+  | { type: "select" }
+  | { type: "stamp" }
+  | { type: "library" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -80,6 +83,8 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     buttons: [
       { id: "move", label: "tool.move", icon: "✥", key: "M", tool: { type: "move" }, hint: "hint.move" },
       { id: "copy", label: "tool.copy", icon: "⧉", key: "C", tool: { type: "copy" }, hint: "hint.copy" },
+      { id: "select", label: "tool.select", icon: "⬚", key: "V", tool: { type: "select" }, hint: "hint.select" },
+      { id: "library", label: "tool.library", icon: "📐", key: "K", tool: { type: "library" }, hint: "hint.library" },
     ],
   },
 ];

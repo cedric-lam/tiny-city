@@ -281,7 +281,7 @@ export class Hud {
     this.active = tool.type === "build" ? tool.kind : tool.type === "zone" ? `zone${tool.zone}` : tool.type;
     for (const [id, b] of this.toolButtons) b.classList.toggle("on", id === this.active);
     const all = PALETTE.flatMap((g) => g.buttons);
-    this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : PAN_HINT);
+    this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : tool.type === "stamp" ? "hint.stamp" : PAN_HINT);
     this.lastMessage = "";
   }
 

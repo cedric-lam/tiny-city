@@ -1,11 +1,13 @@
 // Pointer and keyboard input on the map: hover preview, click to build, two-click roads, bridges and bulldozing.
 // A drag always moves the camera; only a click (little movement) uses the tool.
-import { t as tr, type StringKey } from "./i18n";
+import { t as tr, translateMessage, type StringKey } from "./i18n";
 import { MY_HOUSE_LEVELS, type BuildingKind } from "../game/catalog";
 import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
 import { confirmBox } from "./modal";
 import { PALETTE, type Tool } from "./tools";
+import { blueprintOrigin, rotateBlueprint, type Blueprint } from "../game/blueprint";
+import { el } from "./hud";
 
 const CLICK_SLOP = 6;
 
@@ -20,11 +22,26 @@ export class BoardInput {
   private busy = false;
   onToolChange: (tool: Tool) => void = () => {};
   onRotationText: (text: string) => void = () => {};
+  /** The blueprint library opens (palette button or K). */
+  onOpenLibrary: () => void = () => {};
+  /** Keep a copied area in the library. */
+  onSaveBlueprint: (bp: Blueprint) => void = () => {};
+  /** The chosen rectangle of the Select tool (inclusive corners). */
+  selection: { x0: number; z0: number; x1: number; z1: number } | null = null;
+  /** What the Stamp tool places, already turned by `stampTurns`. */
+  private stampBase: Blueprint | null = null;
+  private stampTurns = 0;
+  private stamp: Blueprint | null = null;
+  private stampCheck: { key: string; res: ReturnType<Game["checkPaste"]> } | null = null;
+  private selBar: HTMLElement;
 
   constructor(private game: Game, private view: CityRenderer, canvas: HTMLCanvasElement) {
     this.hoverEl = document.createElement("div");
     this.hoverEl.id = "hover";
     document.body.append(this.hoverEl);
+    this.selBar = el("div", { id: "selbar", class: "panel", role: "toolbar" });
+    this.selBar.style.display = "none";
+    document.body.append(this.selBar);
     canvas.addEventListener("pointerdown", (e) => {
       this.down = { x: e.clientX, y: e.clientY, button: e.button };
     });
@@ -46,15 +63,76 @@ export class BoardInput {
   }
 
   setTool(tool: Tool): void {
+    if (tool.type === "library") {
+      this.onOpenLibrary();
+      return;
+    }
+    if (tool.type !== "select") this.setSelection(null);
     this.tool = tool;
     this.start = null;
     this.manualRot = null;
     this.onToolChange(tool);
   }
 
+  /** Pick up a blueprint and place it with clicks (R turns it). */
+  useBlueprint(bp: Blueprint): void {
+    this.stampBase = bp;
+    this.stampTurns = 0;
+    this.stamp = bp;
+    this.stampCheck = null;
+    this.setTool({ type: "stamp" });
+  }
+
   private cancel(): void {
     if (this.start) this.start = null;
+    else if (this.selection) this.setSelection(null);
     else this.setTool({ type: "none" });
+  }
+
+  private setSelection(sel: BoardInput["selection"]): void {
+    this.selection = sel;
+    this.renderSelBar();
+  }
+
+  /** The bar under a selection: copy, keep as blueprint, bulldoze, cancel. */
+  private renderSelBar(): void {
+    const sel = this.selection;
+    this.selBar.replaceChildren();
+    if (!sel) {
+      this.selBar.style.display = "none";
+      return;
+    }
+    const w = sel.x1 - sel.x0 + 1, d = sel.z1 - sel.z0 + 1;
+    this.selBar.append(el("span", { class: "dim" }, tr("sel.size", { w, d })));
+    const button = (id: string, key: StringKey, fn: () => void, cls = "") => {
+      const b = el("button", { id, class: cls }, tr(key));
+      b.addEventListener("click", fn);
+      this.selBar.append(b);
+    };
+    button("sel-copy", "sel.copy", () => this.copySelection());
+    button("sel-keep", "sel.keep", () => {
+      const bp = this.copyBlueprint();
+      if (bp) this.onSaveBlueprint(bp);
+    });
+    button("sel-clear", "sel.bulldoze", () => {
+      this.game.bulldoze(sel.x0, sel.z0, sel.x1, sel.z1);
+      this.setSelection(null);
+    }, "danger");
+    button("sel-cancel", "sel.cancel", () => this.setSelection(null));
+    this.selBar.style.display = "flex";
+  }
+
+  private copyBlueprint(): Blueprint | null {
+    const sel = this.selection;
+    if (!sel) return null;
+    const bp = this.game.copyArea(sel.x0, sel.z0, sel.x1, sel.z1, tr("bp.defaultName", { w: sel.x1 - sel.x0 + 1, d: sel.z1 - sel.z0 + 1 }));
+    if (!bp) this.game.message = { ok: false, message: "Nothing to copy there." };
+    return bp;
+  }
+
+  private copySelection(): void {
+    const bp = this.copyBlueprint();
+    if (bp) this.useBlueprint(bp);
   }
 
   private key(e: KeyboardEvent): void {
@@ -62,12 +140,25 @@ export class BoardInput {
     if (this.view.previewOn) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (k === "c" && this.selection) { e.preventDefault(); this.copySelection(); return; }
       if (k === "z" && !e.shiftKey) { e.preventDefault(); this.game.undo(); }
       else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); this.game.redo(); }
       return;
     }
     if (e.altKey) return;
     if (k === "escape") return this.cancel();
+    if (this.tool.type === "select" && this.selection && (k === "delete" || k === "backspace")) {
+      const s = this.selection;
+      this.game.bulldoze(s.x0, s.z0, s.x1, s.z1);
+      this.setSelection(null);
+      return;
+    }
+    if (k === "r" && this.tool.type === "stamp" && this.stampBase) {
+      this.stampTurns = (this.stampTurns + (e.shiftKey ? 3 : 1)) % 4;
+      this.stamp = rotateBlueprint(this.stampBase, this.stampTurns);
+      this.stampCheck = null;
+      return;
+    }
     if (k === "r" && this.tool.type === "build") {
       this.manualRot = ((this.manualRot ?? this.autoRot) + 1) % 4;
       return;
@@ -114,6 +205,22 @@ export class BoardInput {
         // Roads, paths and rail continue from where the last one ended, so a line can be drawn click by click.
         this.start = (tool.type === "road" || tool.type === "path" || tool.type === "rail") && game.message.ok ? t : null;
         break;
+      case "select":
+        if (!this.start) {
+          this.start = t;
+          this.setSelection(null);
+          break;
+        }
+        this.setSelection(this.clampSelection(this.start.x, this.start.z, t.x, t.z));
+        this.start = null;
+        break;
+      case "stamp": {
+        if (!this.stamp) break;
+        const o = blueprintOrigin(this.stamp, t.x, t.z);
+        game.pasteBlueprint(this.stamp, o.x, o.z);
+        this.stampCheck = null;
+        break;
+      }
       case "tree":
         game.placeTree(t.x, t.z);
         break;
@@ -142,6 +249,16 @@ export class BoardInput {
       default:
         break;
     }
+  }
+
+  /** Selections are at most 64 tiles a side (the blueprint limit). */
+  private clampSelection(ax: number, az: number, bx: number, bz: number): NonNullable<BoardInput["selection"]> {
+    const max = 63;
+    const cx = Math.max(ax - max, Math.min(ax + max, bx));
+    const cz = Math.max(az - max, Math.min(az + max, bz));
+    const n = this.game.city.size - 1;
+    const c = (v: number) => Math.max(0, Math.min(n, v));
+    return { x0: c(Math.min(ax, cx)), z0: c(Math.min(az, cz)), x1: c(Math.max(ax, cx)), z1: c(Math.max(az, cz)) };
   }
 
   private rotation(kind: BuildingKind, x: number, z: number): number {
@@ -193,13 +310,34 @@ export class BoardInput {
       this.onRotationText("");
     } else if (tool.type === "zone") {
       if (this.start) {
-        preview.box(this.start.x, this.start.z, t.x, t.z, 0.15);
+        preview.box(this.start.x, this.start.z, t.x, t.z, 0.15, true);
         reason = tr("hint.zoneEnd");
       } else {
         preview.setTiles([[t.x, t.z]], "ok");
         reason = tr("hint.start");
       }
       this.onRotationText("");
+    } else if (tool.type === "select") {
+      if (this.start) {
+        const s = this.clampSelection(this.start.x, this.start.z, t.x, t.z);
+        preview.box(s.x0, s.z0, s.x1, s.z1, 0.3, true);
+        reason = tr("sel.end", { w: s.x1 - s.x0 + 1, d: s.z1 - s.z0 + 1 });
+      } else {
+        if (this.selection) preview.box(this.selection.x0, this.selection.z0, this.selection.x1, this.selection.z1, 0.3, true);
+        else preview.setTiles([[t.x, t.z]], "warn");
+        reason = tr("hint.start");
+      }
+      this.onRotationText("");
+    } else if (tool.type === "stamp" && this.stamp) {
+      const o = blueprintOrigin(this.stamp, t.x, t.z);
+      const key = `${o.x},${o.z},${this.stampTurns},${this.game.changeStamp},${this.game.sim.money}`;
+      if (this.stampCheck?.key !== key) this.stampCheck = { key, res: this.game.checkPaste(this.stamp, o.x, o.z) };
+      const res = this.stampCheck.res;
+      preview.setCells(res.cells);
+      preview.box(o.x, o.z, o.x + this.stamp.w - 1, o.z + this.stamp.d - 1, 0.05, res.ok);
+      reason = res.ok ? tr("bp.cost", { cost: res.cost.toLocaleString() }) : `${translateMessage(res.message)} (${tr("cost", { cost: res.cost.toLocaleString() })})`;
+      bad = !res.ok;
+      this.onRotationText(tr("bp.turn", { name: this.stamp.name || "—", turns: this.stampTurns * 90 }));
     } else if (tool.type === "bulldoze") {
       if (this.start) {
         preview.box(this.start.x, this.start.z, t.x, t.z, 1.2);

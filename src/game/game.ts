@@ -1,13 +1,14 @@
 // The whole simulation: city, clock, traffic and auto-grow. main.ts calls update(dt) once per frame.
 import { AutoGrow } from "./autogrow";
-import { CATALOG, type BuildingKind } from "./catalog";
+import { CATALOG, footprint, type BuildingKind } from "./catalog";
 import { City, type Result } from "./city";
 import { Clock } from "./clock";
 import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
 import { BRIDGE, WAY_PATH, WAY_RAIL, WAY_RAIL_BRIDGE, ZONE_OFFICE } from "./city";
 import { Land } from "./land";
-import { isWater } from "./terrain";
+import { Tile, isWater } from "./terrain";
+import { captureArea, isEmpty, type Blueprint } from "./blueprint";
 import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
 import { Life } from "./life";
 import { Simulation } from "./sim";
@@ -279,6 +280,100 @@ export class Game {
     const r = this.city.placeWay(kind, path);
     if (r.ok) this.sim.spend(cost);
     return this.report(r);
+  }
+
+  // ---- area copy and blueprints (phase 3) -----------------------------------
+
+  /** Copy a rectangle into a blueprint (nothing changes in the city). */
+  copyArea(ax: number, az: number, bx: number, bz: number, name = ""): Blueprint | null {
+    const bp = captureArea(this.city, ax, az, bx, bz, name);
+    return bp && !isEmpty(bp) ? bp : null;
+  }
+
+  /**
+   * What stamping `bp` with its top-left corner at (ox, oz) would do, without changing anything: the price,
+   * the first problem if any, and every tile it touches with whether that tile is fine.
+   */
+  checkPaste(bp: Blueprint, ox: number, oz: number): Result & { cost: number; cells: [number, number, boolean][] } {
+    const c = this.city;
+    const cells: [number, number, boolean][] = [];
+    let cost = 0;
+    let problem = "";
+    const fail = (x: number, z: number, msg: string) => {
+      cells.push([x, z, false]);
+      if (!problem) problem = msg;
+    };
+    const free = this.sim.policies.freeBuilding;
+    for (const [dx, dz] of bp.roads) {
+      const x = ox + dx, z = oz + dz;
+      if (!c.inBounds(x, z)) { fail(x, z, "That spot runs off the edge of the map."); continue; }
+      const i = c.index(x, z);
+      if (c.roads[i]) { cells.push([x, z, true]); continue; }
+      const t = c.terrain.tiles[i];
+      const b = c.buildingAt(x, z);
+      if (b) { fail(x, z, `${b.kind === "myhouse" ? "Your house" : CATALOG[b.kind].label} is in the way at ${x}, ${z}.`); continue; }
+      if (t !== Tile.Grass && !isWater(t)) { fail(x, z, "The blueprint needs flat land or water for its roads."); continue; }
+      if (isWater(t) && c.ways[i] >= WAY_RAIL) { fail(x, z, "The railway is in the way."); continue; }
+      cost += free ? 0 : isWater(t) ? ROAD_COST.bridge : ROAD_COST.road;
+      cells.push([x, z, true]);
+    }
+    const roadAt = new Set(bp.roads.map(([dx, dz]) => (oz + dz) * c.size + ox + dx));
+    for (const [dx, dz, v] of bp.ways) {
+      const x = ox + dx, z = oz + dz;
+      const kind = v === WAY_PATH ? WAY_PATH : WAY_RAIL;
+      if (!c.inBounds(x, z)) { fail(x, z, "That spot runs off the edge of the map."); continue; }
+      const i = c.index(x, z);
+      // A blueprint path never sits under a blueprint road, but an existing road here would replace it: refuse.
+      const check = kind === WAY_RAIL && roadAt.has(i) && !c.roads[i] && isWater(c.terrain.tiles[i]) ? { ok: false, message: "Rail can't cross a road bridge." } : c.checkWay(kind, [[x, z]]);
+      if (!check.ok) { fail(x, z, check.message); continue; }
+      const have = kind === WAY_PATH ? c.ways[i] === WAY_PATH : c.ways[i] >= WAY_RAIL;
+      if (!have && !free) cost += kind === WAY_PATH ? ROAD_COST.path : isWater(c.terrain.tiles[i]) ? ROAD_COST.railBridge : ROAD_COST.rail;
+      cells.push([x, z, true]);
+    }
+    for (const [kind, dx, dz, rot] of bp.buildings) {
+      const x = ox + dx, z = oz + dz;
+      const { w, d } = footprint(kind, rot);
+      let check = c.checkArea(x, z, w, d);
+      if (check.ok && !this.sim.isUnlocked(kind)) check = { ok: false, message: `${CATALOG[kind].label} unlocks at ${this.sim.unlockedAt(kind)} residents.` };
+      for (let j = 0; j < d; j++) for (let k = 0; k < w; k++) cells.push([x + k, z + j, check.ok]);
+      if (!check.ok && !problem) problem = check.message;
+      cost += this.sim.costOf(kind);
+    }
+    if (!problem && this.sim.money < cost) problem = `Not enough money: this blueprint costs ${cost}. Income arrives every morning.`;
+    return { ok: !problem, message: problem, cost, cells };
+  }
+
+  /** Stamp a blueprint with its top-left corner at (ox, oz). All or nothing; one undo step. */
+  pasteBlueprint(bp: Blueprint, ox: number, oz: number): Result {
+    return this.undoable(() => {
+      const check = this.checkPaste(bp, ox, oz);
+      if (!check.ok) return this.say(false, check.message);
+      const before = this.snapshot("");
+      const c = this.city;
+      let ok = true;
+      for (const [dx, dz] of bp.roads) {
+        const x = ox + dx, z = oz + dz;
+        if (c.isRoad(x, z)) continue;
+        const r = isWater(c.tile(x, z)) ? c.placeBridge([[x, z]]) : c.placeRoad([[x, z]]);
+        ok &&= r.ok;
+      }
+      for (const [dx, dz, v] of bp.ways) ok &&= c.placeWay(v === WAY_PATH ? WAY_PATH : WAY_RAIL, [[ox + dx, oz + dz]]).ok;
+      let placed = 0;
+      for (const [kind, dx, dz, rot, variant] of bp.buildings) {
+        const r = c.place(kind, ox + dx, oz + dz, rot, variant);
+        ok &&= r.ok;
+        if (r.ok) placed++;
+      }
+      if (!ok) {
+        // Should not happen after checkPaste; never leave half a blueprint behind.
+        this.restoreSnapshot(before);
+        return this.say(false, "The blueprint does not fit here.");
+      }
+      for (const [dx, dz, v] of bp.trees) if (c.checkTree(ox + dx, oz + dz).ok) c.placeTree(ox + dx, oz + dz, v);
+      for (const [dx, dz, v] of bp.zones) c.zoneArea(v, ox + dx, oz + dz, ox + dx, oz + dz);
+      this.sim.spend(check.cost);
+      return this.say(true, `Blueprint placed: ${placed} building${placed === 1 ? "" : "s"} for ${check.cost}.`);
+    });
   }
 
   /** Zone a rectangle for homes (1), shops (2), offices (3), or 0 to de-zone. Free. */

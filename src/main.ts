@@ -1,4 +1,5 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
+import { BlueprintLibrary } from "./ui/blueprints";
 import type { OverlayMode } from "./render/overlay";
 import { LANGS, setLang, type Lang } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
@@ -167,6 +168,12 @@ input.onToolChange = (tool) => {
   hud.setOverlay(mode);
 };
 input.onRotationText = (text) => hud.setRotation(text);
+const library = new BlueprintLibrary();
+library.onUse = (bp) => input.useBlueprint(bp);
+input.onOpenLibrary = () => library.toggle();
+input.onSaveBlueprint = (bp) => {
+  game.message = library.add(bp);
+};
 hud.setTool(input.tool);
 view.setPreviewDayShadows(dayShadows);
 hud.setDayShadows(dayShadows);

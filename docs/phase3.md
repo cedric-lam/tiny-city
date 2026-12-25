@@ -72,5 +72,14 @@ from the view target, so panning moved the boundary. They now choose by distance
 
 Screenshots: `docs/phase3/b-zones.png`, `docs/phase3/b-built.png`, `docs/phase3/b-landvalue.png`.
 
+### B2: done (area select, copy, rotate, blueprints)
+- **Select area (V)**: two clicks pick a rectangle (up to 64 × 64). A bar offers Copy (Ctrl+C), Keep as blueprint, Bulldoze (Delete) and Cancel.
+- **Copy and paste**: the copy carries roads, bridges, paths, rail, zones, trees and every building that lies wholly inside (your own house never). While placing, every tile shows green or red and the hover box shows the price or the first problem. R turns it 90° (Shift+R the other way). Pasting is all or nothing, costs the same as building it by hand, and is one undo step.
+- **Blueprints (K)**: kept in this browser (`tiny-city.blueprints`, up to 50), renamed in place, downloaded as `.blueprint.json` and imported from a file. Files are validated field by field (format, version, size ≤ 64, known kinds, footprints inside, value ranges); they contain no code.
+- Tests: `tests/game/blueprint.test.ts` (copy, cost, all-or-nothing, undo, partial buildings left out, four turns = identity, turned buildings still face their road, file validation, money check). 69 unit tests pass. Headless click test: select → keep → copy → paste (3 buildings, 7,920) → turn → paste → refused on top of itself → undo → library Place → select + Delete.
+- Multi-select means the rectangle; there is no shift-click set of separate buildings.
+
+Screenshots: `docs/phase3/b2-select.png`, `docs/phase3/b2-stamp-turned.png`, `docs/phase3/b2-library.png`.
+
 ### Not yet done in B
-Multi-select, area copy/rotate, blueprints, district street props, bookmarks and search.
+District street props, bookmarks and search.
