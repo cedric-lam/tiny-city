@@ -14,7 +14,7 @@ import {
 } from "./props";
 import { SignList, type SignName } from "./signs";
 import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
-import { crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, playground, rowHouses, shopDecor, terraceTower } from "./variants";
+import { crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, nightMarket, playground, rowHouses, shopDecor, shrine, terraceTower } from "./variants";
 
 /** Palettes and habits per district style. */
 interface StyleSpec {
@@ -347,6 +347,12 @@ function serviceModel(c: Ctx, kind: BuildingKind): void {
       if (c.detail) for (const [x, z] of [[-1.15, 0.9], [1.15, 0.9]] as const) roundTree(c, x, z, 0.8);
       break;
     }
+    case "shrine":
+      shrine(c);
+      break;
+    case "nightmarket":
+      nightMarket(c);
+      break;
     default: {
       // Plaza: paving, fountain, benches, cherry trees, lamps.
       flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xe0d6c4);

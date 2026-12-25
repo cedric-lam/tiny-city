@@ -18,7 +18,7 @@ const DECOR_RANGE = 120;
 const MAX = 1200;
 const SIGN_COLOURS: Partial<Record<BuildingKind, number>> = {
   cafe: 0xffb060, bakery: 0xffd080, grocery: 0x80f0a0, bookshop: 0xa0c8ff, shop_clothing: 0xff90c0, shop_furniture: 0xffc890,
-  shop_appliance: 0x90e0ff, bank: 0xfff0a0, office: 0xd0e8ff, station: 0xe0f0ff, pier: 0x90c8ff, tvtower: 0xff8080, temple: 0xffd090,
+  shop_appliance: 0x90e0ff, bank: 0xfff0a0, office: 0xd0e8ff, station: 0xe0f0ff, pier: 0x90c8ff, tvtower: 0xff8080, temple: 0xffd090, nightmarket: 0xff9a60, shrine: 0xffd090,
 };
 
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {

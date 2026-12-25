@@ -2,10 +2,11 @@
 // Files are untrusted: every one goes through parseBlueprint before it is stored or used.
 import { parseBlueprint, type Blueprint } from "../game/blueprint";
 import { el } from "./hud";
-import { onLangChange, t, translateMessage } from "./i18n";
+import { onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
 import { decodeShare, encodeShare } from "../game/share";
 import { codeBox, pasteBox } from "./share-ui";
+import { KIT_IDS, kit } from "../game/kits";
 
 const KEY = "tiny-city.blueprints";
 export const MAX_BLUEPRINTS = 50;
@@ -93,7 +94,23 @@ export class BlueprintLibrary {
     const list = loadBlueprints();
     const b = this.body;
     b.replaceChildren();
+    // Built-in district kits (phase 4, N2).
+    const kits = el("section", { id: "bp-kits" });
+    kits.append(el("h2", {}, t("kits.title")), el("div", { class: "note" }, t("kits.note")));
+    for (const id of KIT_IDS) {
+      const k = kit(id);
+      const row = el("div", { class: "bp-row" });
+      const use = el("button", { class: "bp-use", id: `kit-${id}` }, t("bp.use"));
+      use.addEventListener("click", () => {
+        this.toggle(false);
+        this.onUse({ ...kit(id), name: t(`kit.${id}` as StringKey) });
+      });
+      row.append(el("b", {}, t(`kit.${id}` as StringKey)), el("div", { class: "dim" }, `${t(`kit.${id}.desc` as StringKey)} · ${t("bp.info", { w: k.w, d: k.d, n: k.buildings.length, roads: k.roads.length })}`), use);
+      kits.append(row);
+    }
+    b.append(kits);
     const sec = el("section");
+    sec.append(el("h2", {}, t("kits.yours")));
     if (!list.length) sec.append(el("div", { class: "note" }, t("bp.empty")));
     list.forEach((bp, i) => {
       const row = el("div", { class: "bp-row" });

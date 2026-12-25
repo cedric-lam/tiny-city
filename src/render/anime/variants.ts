@@ -279,3 +279,56 @@ export function shopDecor(c: Ctx, variant: number): void {
     for (let i = 0; i < 5; i++) lantern(c, -0.32 + i * 0.16, 0.5, 0.42, 0.018, COL.lanternWhite);
   }
 }
+
+/** Neighbourhood shrine (phase 4, N2): a small hall on a stone base, a torii, a rope, lanterns and a sacred tree. */
+export function shrine(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xe0d8c0);
+  flat(f, -0.16, -0.1, 0.16, 0.99, 0.024, 0xc8bea4);
+  s.box(0, 0.02, -0.45, 0.9, 0.08, 0.7, 0xb8b2a4);
+  s.box(0, 0.1, -0.45, 0.7, 0.32, 0.5, 0xf4ecd8, { top: 0x8a6a4a });
+  faceQuad(f, 0, 0, -0.2, -0.22, 0.22, 0.12, 0.38, 0xffe8b0, A_GLOW_LIGHT, 0.006);
+  s.gable(0, 0.42, -0.45, 1.0, 0.82, 0.3, 0x4a4a52, false, 0xf4ecd8);
+  // Torii at the gate.
+  for (const x of [-0.3, 0.3]) s.box(x, 0.02, 0.72, 0.06, 0.55, 0.06, 0xe0442c);
+  s.box(0, 0.57, 0.72, 0.84, 0.06, 0.1, 0x2a2a30);
+  s.box(0, 0.48, 0.72, 0.7, 0.04, 0.06, 0xe0442c);
+  if (detail) {
+    // Shimenawa rope, offering box, stone lanterns, a big sacred tree with a rope round it.
+    s.box(0, 0.38, -0.19, 0.5, 0.03, 0.03, 0xe8d8a0);
+    s.box(0, 0.12, -0.12, 0.2, 0.08, 0.1, 0x8a5a34);
+    for (const x of [-0.35, 0.35]) {
+      s.box(x, 0.02, 0.25, 0.07, 0.16, 0.07, 0xb8b2a4);
+      s.box(x, 0.18, 0.25, 0.12, 0.06, 0.12, 0xfff0c8, { glow: A_GLOW_LIGHT });
+      glow(c, x, 0.21, 0.25, 0.4, 0xffd080);
+    }
+    roundTree(c, 0.72, -0.6, 1.3);
+    s.cylinder(0.72, 0.12, -0.6, 0.07, 0.07, 0.03, 8, 0xe8d8a0);
+    cherryTree(c, -0.72, 0.6, 0.8);
+  }
+}
+
+/** Night market (phase 4, N2): three stall bays under striped roofs, strings of lanterns, tables and stools. */
+export function nightMarket(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.49, -0.99, 1.49, 0.99, 0.02, 0xc8c0b0);
+  const cols = [0xd8402c, 0xf0c030, 0x3a7ad8];
+  for (let i = 0; i < 3; i++) {
+    const x = -1 + i;
+    s.box(x, 0.02, -0.4, 0.84, 0.22, 0.4, 0xf4ecd8);
+    faceQuad(f, 0, x, -0.2, -0.38, 0.38, 0.05, 0.2, 0xffd890, A_GLOW_LIGHT, 0.006);
+    for (const dx of [-0.42, 0.42]) s.box(x + dx, 0.02, -0.1, 0.03, 0.42, 0.03, 0x6a5a4a);
+    s.gable(x, 0.44, -0.3, 0.92, 0.7, 0.12, cols[i], false, 0xf6efe0);
+    if (detail) for (let k = 0; k < 3; k++) s.box(x - 0.3 + k * 0.3, 0.24, -0.25, 0.14, 0.02, 0.08, pick(c.dr, [0xf0e0c0, 0xd86a3a, 0x8ac05a, 0xf0a040]));
+  }
+  // Lantern strings along the front and tables in the aisle.
+  for (let i = 0; i < 9; i++) lantern(c, -1.35 + i * 0.34, 0.5, 0.22, detail ? 0.028 : 0.04, i % 3 === 1 ? COL.lanternWhite : COL.lantern);
+  if (detail) {
+    for (const x of [-0.9, 0, 0.9]) {
+      s.cylinder(x, 0.02, 0.55, 0.09, 0.09, 0.12, 8, 0xd8d4cc);
+      for (const dx of [-0.16, 0.16]) s.cylinder(x + dx, 0.02, 0.55, 0.035, 0.035, 0.07, 6, 0xd84a3a);
+    }
+    nobori(c, -1.4, 0.8, 0xd8402c);
+    nobori(c, 1.4, 0.8, 0xf0c030);
+  }
+}

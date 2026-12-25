@@ -22,8 +22,8 @@ export interface Trouble {
 }
 
 /** Tourists a day each attraction draws at full appeal. */
-const ATTRACTION: Partial<Record<BuildingKind, number>> = { tvtower: 400, temple: 160, museum: 120, plaza: 25, park: 8, pier: 40, harbour: 20, station: 30, library: 10 };
-const CULTURE: Partial<Record<BuildingKind, number>> = { museum: 3, library: 2, temple: 3, tvtower: 1, plaza: 0.5 };
+const ATTRACTION: Partial<Record<BuildingKind, number>> = { tvtower: 400, temple: 160, museum: 120, plaza: 25, shrine: 30, nightmarket: 60, park: 8, pier: 40, harbour: 20, station: 30, library: 10 };
+const CULTURE: Partial<Record<BuildingKind, number>> = { museum: 3, library: 2, temple: 3, tvtower: 1, plaza: 0.5, shrine: 1, nightmarket: 1 };
 export const ELECTION_EVERY = 28;
 const TOURIST_SPEND = 2;
 const FIX_COST: Record<TroubleKind, number> = { fire: 600, pipe: 400, powerCut: 500, flood: 300 };

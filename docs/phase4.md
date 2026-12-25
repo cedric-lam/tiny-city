@@ -412,3 +412,22 @@ assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
 - Screenshots: `docs/phase4/n1-variants-day.png`, `n1-variants-dusk.png`, `n1-variants-night.png`,
   `n1-variants-classic.png`. They show the new looks in two rows (top: four houses and five shop looks; bottom:
   danchi, mixed-use, terrace tower, crown tower, playground).
+
+### N2 District kits and two new landmarks (done)
+- **Ten district kits** (`src/game/kits.ts`): built-in blueprints at the top of the blueprint library (K). Each
+  is placed like any blueprint (checked, priced, one undo step, R turns it). The kits are a shopping street,
+  station plaza, school campus, harbour, shrine and temple grounds, night market, office quarter, old town
+  (machiya and farmhouses), parkland and waterfront.
+  - Harbour and waterfront need water along their east side: the shore, or a canal dug with the terrain tools.
+  - Kits mix in the N1 looks, zones, paths and cherry trees.
+- **New buildings** (anime and classic models, three languages, palette buttons):
+  - **Neighbourhood shrine**: 2 × 2, 4,000, from 200 residents. It has a torii, a rope, a sacred tree and
+    stone lanterns, and gives park calm in a radius of 9 tiles.
+  - **Night market**: 3 × 2, 7,000, from 600 residents, 16 shop jobs. It has three striped stall bays and
+    strings of lanterns, opens 17:00–24:00 (its lights follow its hours), and draws tourists (attraction 60).
+- **Tests**: `tests/game/kits.test.ts` checks that all ten kits are valid blueprints and that each pastes whole
+  on open land in a sandbox city; shore kits paste after a canal is dug beside them. It also checks the new
+  kinds' service and hours. In the browser the library lists the ten kits, and four of them were pasted for
+  the screenshots.
+- Screenshots: `docs/phase4/n2-kits-list.png`, `n2-kits-day.png`, `n2-kits-dusk.png` (shopping street, night
+  market and old town).

@@ -2,6 +2,8 @@
 
 export type BuildingKind =
   | "house"
+  | "shrine"
+  | "nightmarket"
   | "apartment"
   | "office"
   | "shop_clothing"
@@ -100,6 +102,9 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   tvtower: { kind: "tvtower", label: "TV tower", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 80, cost: 40000, upkeep: 60, jobs: 12, unlock: 2000 },
   temple: { kind: "temple", label: "Temple", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 40, cost: 12000, upkeep: 15, jobs: 3, service: { type: "parks", radius: 10 }, unlock: 500 },
   telecom: { kind: "telecom", label: "Internet hub", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 5000, upkeep: 14, jobs: 3, service: { type: "internet", radius: 24 }, unlock: 300 },
+  // Phase 4, N2.
+  shrine: { kind: "shrine", label: "Neighbourhood shrine", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 4000, upkeep: 5, jobs: 1, service: { type: "parks", radius: 9 }, unlock: 200 },
+  nightmarket: { kind: "nightmarket", label: "Night market", category: "shops", w: 3, d: 2, variants: 1, residents: 0, visitors: 30, cost: 7000, upkeep: 3, jobs: 16, unlock: 600 },
   plaza: { kind: "plaza", label: "Plaza", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 14, cost: 3000, upkeep: 6, jobs: 2, service: { type: "parks", radius: 12 }, unlock: 500 },
 };
 

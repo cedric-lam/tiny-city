@@ -516,6 +516,21 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       s.box(0, 0.58, 1.2, 1.0, 0.05, 0.06, 0xd8402c);
       if (detail) for (const x of [-1.2, 1.2]) smallTree(s, x, 1.0);
       break;
+    case "shrine":
+      lot(s, 2, 2, 0xd8d0b8);
+      s.box(0, 0.02, -0.3, 0.8, 0.32, 0.6, 0xf2ead8, { glow: GLOW_HOUSE });
+      s.gable(0, 0.34, -0.3, 1.0, 0.8, 0.24, 0x3a3a40);
+      for (const x of [-0.3, 0.3]) s.box(x, 0.02, 0.6, 0.06, 0.5, 0.06, 0xd8402c);
+      s.box(0, 0.52, 0.6, 0.8, 0.06, 0.08, 0xd8402c);
+      if (detail) smallTree(s, 0.7, 0.6);
+      break;
+    case "nightmarket":
+      lot(s, 3, 2, C.paving);
+      for (const x of [-1, 0, 1]) {
+        s.box(x, 0.02, -0.1, 0.8, 0.3, 0.6, [0xd8402c, 0xf0c030, 0x3a7ad8][x + 1], { glow: GLOW_LIGHT });
+        s.gable(x, 0.32, -0.1, 0.9, 0.8, 0.14, 0xf6efe0);
+      }
+      break;
     case "telecom":
       lot(s, 1, 1, C.paving);
       s.box(0, 0.02, 0.2, 0.4, 0.25, 0.3, 0xd8dce2, { glow: GLOW_HOUSE, top: 0x8a929c });
@@ -532,7 +547,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 /** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */

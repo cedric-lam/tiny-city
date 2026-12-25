@@ -87,7 +87,7 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     title: "pal.shops",
     buttons: [build("shop_clothing", "👗"), build("shop_furniture", "🛋"), build("shop_appliance", "📺"), build("cafe", "☕"), build("bakery", "🥐"), build("grocery", "🥬"), build("bookshop", "📚")],
   },
-  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲"), build("temple", "⛩"), build("tvtower", "🗼")] },
+  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲"), build("temple", "⛩"), build("shrine", "⛩"), build("nightmarket", "🏮"), build("tvtower", "🗼")] },
   {
     title: "pal.services",
     buttons: [
