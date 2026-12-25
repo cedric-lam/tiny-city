@@ -141,3 +141,40 @@ Motion check (09:00, 14:00, 18:18, 19:00, default and closer, 1× and 4×): stil
 - Named residents are not individual walkers on the street, and buses and trains carry no counted passengers.
 - Auto-grow builds no bus stops, stations or rail, so a demo city shows buses and trains only after you build them.
 - Congestion slows cars that share a tile. There is no queueing behind a stopped car (vehicles may overlap briefly at a stop or crossing).
+
+## Checkpoint D — Cedric in his town (done, with limits listed below)
+
+### D1 Player, outfits, walk camera
+- **Walk (G)** puts Cedric in front of his house (or near the view centre if he has none). WASD or arrows walk relative to the camera, Shift runs, drag or Q/E looks around, the wheel zooms, and G or Esc returns to the map view at the same place. He walks on grass, beach, roads, bridges, paths and rail; buildings, water and mountains block him, and he slides along walls.
+- The figure wears the outfit chosen in My life (yukata, raincoat with hat, scarf, cap, or the default). A soft ring marks him.
+- The follow camera pulls in when a building would hide him, using each building's roof height from the models in use.
+- Position, facing and distance walked are saved in `ext.player`. Walk mode always starts off.
+
+### D2 Activities and achievements (Space while walking; a prompt shows what Space will do)
+- **Clean-up**: 12 pieces of litter a day on streets around home → scrap.
+- **Treasure hunt**: 3 buried spots a day; the prompt says "near" within 8 tiles and "very close" within 3, where a sparkle also shows. Digs give coins or a fossil.
+- **Photography**: parks, plazas, museums, stations, libraries, schools and banks, once each → photo album (last 60).
+- **Deliveries**: take a job at a shop; an arrow marks the resident's home; delivering pays 150 and +3 friendship.
+- **Job shifts**: weekdays 08:00–18:00 at a workplace; stay within 4 tiles for one in-game hour → 400.
+- **Gardening**: the plot next to your house: plant, water, harvest 3 turnips 12 in-game hours later.
+- **Cooking and crafting** (My life): bento (turnip + dango), grilled fish (carp), planter (3 scrap), birdhouse (5 scrap).
+- **Achievements**: 17, each +100, announced in the message bar and listed in My life.
+- Daily spots use fixed hashes per day around home, so a day always has the same hunt. Spots already done survive a save.
+
+### D3 Wildlife and pets
+- 9 species in their habitats (cats and dogs by houses, ducks, herons and frogs at the water, sparrows and squirrels in parks, tanuki at the trees, crows on streets), up to 10 a day around home, idling. Space watches one and logs it.
+- After watching cats (or dogs) three times you can adopt one in My life; the pet trots after you while you walk.
+
+### D4 Home interior and visitors
+- **Inside my home** (My life → 🏠): a top-down tatami room whose size grows with the house level. Furniture placed at home appears there; drag to move (swapping with what is there), click and R or Turn to rotate, arrow keys to nudge. The layout is saved.
+- Friends (♥ 20+) visit some evenings (17:00–22:00); Welcome gives +4 friendship, plus up to +4 more for a well-furnished room, once a day.
+
+### Tests and checks
+- `tests/game/activities.test.ts` (player movement and collisions; spots; deliveries, photos, garden, cooking, crafting; shifts; achievements and save; wildlife and adoption; damaged save block; home layout, visitors). 85 unit tests pass. Headless input check 10/10. Headless walk check: G enters walk mode, W moves, Space picks litter and watches an animal, the achievement shows, Esc leaves.
+
+Screenshots: `docs/phase3/d1-walk.png`, `docs/phase3/d2-animal.png`, `docs/phase3/d2-life.png`, `docs/phase3/d4-home.png`.
+
+### Limits of D
+- The home interior is a 2D top-down room, not a 3D scene. Furniture icons are emoji, which the headless test browser cannot draw; Windows draws them.
+- Animals idle in place; they do not wander. Wildlife and walk-mode markers show only while walking.
+- The headless browser runs at about 2–3 real frames a second, so walking there looks slow; movement is time-based and normal on a real machine.

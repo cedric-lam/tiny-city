@@ -1,8 +1,9 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
 import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
+import { HomeRoom } from "./ui/home-room";
 import type { OverlayMode } from "./render/overlay";
-import { LANGS, setLang, type Lang } from "./ui/i18n";
+import { LANGS, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
 import { LifePanel } from "./ui/life-panel";
 import { SettingsSheet, loadSettings } from "./ui/settings";
@@ -158,6 +159,11 @@ settingsSheet.onImported = (v) => {
 };
 hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
 const lifePanel = new LifePanel(game);
+const homeRoom = new HomeRoom(game);
+lifePanel.onOpenHome = () => {
+  lifePanel.toggle(false);
+  homeRoom.toggle(true);
+};
 hud.addSideButton("life.open", () => lifePanel.toggle(), "open-life");
 const undoButton = hud.addSideButton("undo", () => game.undo(), "undo");
 const redoButton = hud.addSideButton("redo", () => game.redo(), "redo");
@@ -169,12 +175,65 @@ input.onToolChange = (tool) => {
   hud.setOverlay(mode);
 };
 input.onRotationText = (text) => hud.setRotation(text);
+const setWalk = (on: boolean) => {
+  if (on === game.player.active) return;
+  if (on) {
+    const t = view.getView().target;
+    game.player.enter(t[0], t[2]);
+    if (!game.player.active) return;
+  } else game.player.exit();
+  view.setWalking(game.player.active);
+  walkButton.classList.toggle("on", game.player.active);
+  game.message = { ok: true, message: game.player.active ? "Walking. WASD to move, Shift to run, Space to interact, drag or Q/E to look around, G or Esc to stop." : "Back to the map." };
+};
+const walkButton = hud.addSideButton("walk.open", () => setWalk(!game.player.active), "walk");
+const walkPrompt = document.createElement("div");
+walkPrompt.id = "walk-prompt";
+walkPrompt.setAttribute("role", "status");
+document.body.append(walkPrompt);
+let promptText = "";
+/** The Space prompt while walking: what is here, treasure hints, shift and delivery progress. */
+function updateWalkPrompt(): void {
+  let text = "";
+  if (game.player.active) {
+    const A = game.activities;
+    const p = game.player;
+    const a = A.actionAt(p.x, p.z, game.clock.hour, game.clock.day);
+    const parts: string[] = [];
+    if (a) {
+      const b = "building" in a ? game.city.buildings.get(a.building) : undefined;
+      const vars: Record<string, string> = {};
+      if (a.type === "animal" && a.spot.species) vars.species = t(`sp.${a.spot.species}` as StringKey);
+      if (b) vars.kind = kindName(b.kind);
+      if (a.type === "deliveryEnd" && A.delivery) vars.name = A.delivery.resident;
+      parts.push(t(`act.${a.type}` as StringKey, vars));
+    }
+    const hint = A.treasureHint(p.x, p.z);
+    if (hint) parts.push(t(hint === "hot" ? "act.hot" : "act.warm"));
+    if (A.shift) parts.push(t("act.working", { pct: Math.round(A.shift.hours * 100) }));
+    if (A.delivery && a?.type !== "deliveryEnd") parts.push(t("act.delivering", { name: A.delivery.resident }));
+    text = parts.join(" · ");
+  }
+  if (text !== promptText) {
+    promptText = text;
+    walkPrompt.textContent = text;
+    walkPrompt.style.display = text ? "block" : "none";
+  }
+  for (const id of game.activities.takeNews()) game.message = { ok: true, message: t("ach.unlocked", { name: t(`ach.${id}` as StringKey) }) };
+}
 const places = new PlacesSheet(game, view);
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
   if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
     if (places.jump(Number(e.code.slice(5)) - 1)) e.preventDefault();
+  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "g" && !view.previewOn) {
+    setWalk(!game.player.active);
+  } else if (e.key === "Escape" && game.player.active) {
+    setWalk(false);
+  } else if (e.key === " " && game.player.active) {
+    e.preventDefault();
+    game.interact();
   } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f" && !view.previewOn) {
     e.preventDefault();
     places.toggle();
@@ -224,15 +283,21 @@ function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const simStart = performance.now();
+  if (game.player.active) {
+    const w = view.walkInput();
+    game.player.move(w.x, w.z, dt, w.run);
+  }
   game.update(dt);
   game.simMs = game.simMs * 0.9 + (performance.now() - simStart) * 0.1;
   input.update();
+  updateWalkPrompt();
   view.render(dt);
   labels.update();
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
   dashboard.update(dt);
   settingsSheet.update(dt);
   lifePanel.update(dt);
+  homeRoom.update(dt);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;
 

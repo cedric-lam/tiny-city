@@ -13,6 +13,9 @@ import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
 import { createNightMaterial, nightUniforms } from "./night-material";
 import { Preview } from "./preview";
+import { PlayerLayer } from "./player-layer";
+import { ActivityLayer } from "./activity-layer";
+import { BRIDGE } from "../game/city";
 import { RoadLayer } from "./road-layer";
 import { Sky } from "./sky";
 import { buildSurroundings, buildTerrainMesh } from "./terrain-mesh";
@@ -50,6 +53,10 @@ export class CityRenderer {
   readonly controls: MapControls;
   readonly models = new ModelCache();
   readonly preview: Preview;
+  /** The walking player (phase 3, D1). */
+  readonly playerLayer = new PlayerLayer();
+  readonly activityLayer = new ActivityLayer();
+  private walkSaved: { left: number; min: number; max: number; view: ViewState } | null = null;
   private sky: Sky;
   private buildings: BuildingLayer;
   private trees: TreeLayer;
@@ -123,7 +130,7 @@ export class CityRenderer {
     this.preview = new Preview(this.models);
     this.overlay = new MapOverlay(game);
     // The overlay travels with the placement ghost between the classic and anime scenes.
-    this.preview.group.add(this.overlay.mesh);
+    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -228,7 +235,7 @@ export class CityRenderer {
     if (k.has("s") || k.has("arrowdown")) move.sub(forward);
     if (k.has("d") || k.has("arrowright")) move.add(right);
     if (k.has("a") || k.has("arrowleft")) move.sub(right);
-    if (move.lengthSq() > 0) {
+    if (move.lengthSq() > 0 && !this.walkSaved) {
       move.normalize().multiplyScalar(CAMERA.keyPan * (dist / 100) * dt * 1.6 + dt * 4);
       this.camera.position.add(move);
       c.target.add(move);
@@ -295,6 +302,106 @@ export class CityRenderer {
     });
   }
 
+  /** Walk mode: the camera follows the player at a short distance; left-drag turns instead of panning. */
+  setWalking(on: boolean): void {
+    const c = this.controls;
+    if (on && !this.walkSaved) {
+      this.walkSaved = { left: c.mouseButtons.LEFT ?? THREE.MOUSE.PAN, min: c.minDistance, max: c.maxDistance, view: this.getView() };
+      c.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+      c.minDistance = 1.2;
+      this.walkDist = 7;
+      this.walkSet = 7;
+      c.maxDistance = 16;
+      const p = this.game.player;
+      const az = Math.atan2(this.camera.position.x - c.target.x, this.camera.position.z - c.target.z);
+      const polar = THREE.MathUtils.degToRad(62);
+      c.target.set(p.x, 0.3, p.z);
+      this.camera.position.set(p.x + Math.sin(polar) * Math.sin(az) * 7, 0.3 + Math.cos(polar) * 7, p.z + Math.sin(polar) * Math.cos(az) * 7);
+      c.update();
+    } else if (!on && this.walkSaved) {
+      c.mouseButtons.LEFT = this.walkSaved.left as THREE.MOUSE;
+      c.minDistance = this.walkSaved.min;
+      c.maxDistance = this.walkSaved.max;
+      // Back to the map view, centred where the walk ended.
+      const v = this.walkSaved.view;
+      const p = this.game.player;
+      const dx = p.x - v.target[0], dz = p.z - v.target[2];
+      this.setView({ target: [v.target[0] + dx, v.target[1], v.target[2] + dz], position: [v.position[0] + dx, v.position[1], v.position[2] + dz] });
+      this.walkSaved = null;
+    }
+  }
+
+  get walking(): boolean {
+    return this.walkSaved !== null;
+  }
+
+  /** WASD / arrows as a world direction relative to the camera, and Shift to run. */
+  walkInput(): { x: number; z: number; run: boolean } {
+    const k = this.keys;
+    const f = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
+    const r = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
+    const fw = new THREE.Vector3().subVectors(this.controls.target, this.camera.position).setY(0).normalize();
+    return { x: fw.x * f - fw.z * r, z: fw.z * f + fw.x * r, run: k.has("shift") };
+  }
+
+  private walkDist = 7;
+  private walkSet = 0;
+  private roofCache = new Map<string, number>();
+
+  /** Roof height of the building on a tile (0 if none), from the models of the look in use. */
+  private roofAt(x: number, z: number): number {
+    const b = this.game.city.buildingAt(x, z);
+    if (!b) return 0;
+    if (this.style === "anime") return this.anime3d.ambient.heightOf(b);
+    const key = `${b.kind}:${b.variant}`;
+    let h = this.roofCache.get(key);
+    if (h === undefined) {
+      const g = this.models.get(b.kind, b.variant).near;
+      g.computeBoundingBox();
+      h = g.boundingBox?.max.y ?? 1;
+      this.roofCache.set(key, h);
+    }
+    return h;
+  }
+
+  /** Keep the walking player in view: pull the camera in front of any building between it and the player. */
+  private unblockCamera(): void {
+    const t = this.controls.target;
+    const off = new THREE.Vector3().subVectors(this.camera.position, t);
+    const len = off.length();
+    if (Math.abs(len - this.walkSet) > 0.05) this.walkDist = len; // the player zoomed
+    off.normalize();
+    let allowed = this.walkDist;
+    for (let d = 0.6; d < this.walkDist; d += 0.2) {
+      const x = t.x + off.x * d, y = 0.35 + off.y * d, z = t.z + off.z * d;
+      if (this.roofAt(Math.floor(x), Math.floor(z)) > y) {
+        allowed = Math.max(1.2, d - 0.35);
+        break;
+      }
+    }
+    this.camera.position.copy(t).addScaledVector(off, allowed);
+    this.walkSet = allowed;
+  }
+
+  private followPlayer(dt: number): void {
+    const p = this.game.player;
+    const c = this.game.city;
+    const i = c.inBounds(Math.floor(p.x), Math.floor(p.z)) ? c.index(Math.floor(p.x), Math.floor(p.z)) : -1;
+    const ground = i < 0 ? 0 : c.roads[i] === BRIDGE ? 0.16 : c.roads[i] ? 0.03 : 0;
+    this.playerLayer.update(p, this.game.life.outfit, dt, ground);
+    this.activityLayer.reducedMotion = this.reducedMotion;
+    this.activityLayer.update(c, this.game.activities, p, dt);
+    if (!this.walkSaved) return;
+    const t = this.controls.target;
+    const k = 1 - Math.exp(-12 * dt);
+    const dx = (p.x - t.x) * k, dz = (p.z - t.z) * k;
+    t.x += dx;
+    t.z += dz;
+    this.camera.position.x += dx;
+    this.camera.position.z += dz;
+    this.unblockCamera();
+  }
+
   render(dt: number): void {
     if (this.adaptive.frame(dt)) {
       this.applyPixelRatio();
@@ -302,6 +409,7 @@ export class CityRenderer {
     }
     const t0 = performance.now();
     const game = this.game;
+    this.followPlayer(dt);
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();

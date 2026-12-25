@@ -14,6 +14,8 @@ import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 import { Transit } from "./transit";
+import { Player } from "./player";
+import { Activities } from "./activities";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -53,6 +55,8 @@ export class Game {
   readonly clock = new Clock();
   readonly traffic: Traffic;
   readonly transit: Transit;
+  readonly player: Player;
+  readonly activities: Activities;
   private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
@@ -80,7 +84,10 @@ export class Game {
     this.calendar = new Calendar(seed);
     this.life = new Life(this.city);
     this.land = new Land(this.city, this.sim);
-    this.systems.push(this.sim, this.calendar, this.life, this.land);
+    this.player = new Player(this.city);
+    this.activities = new Activities(this.city, this.life);
+    this.activities.walkedRef = () => this.player.walked;
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities);
   }
 
   update(dt: number): void {
@@ -110,6 +117,17 @@ export class Game {
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
+    this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
+    if (this.activities.lastMessage) {
+      this.message = this.activities.lastMessage;
+      this.activities.lastMessage = null;
+    }
+  }
+
+  /** Space in walk mode: do whatever is here (dig, pick up, photograph, deliver, start a shift, garden, watch an animal). */
+  interact(): Result {
+    if (!this.player.active) return this.say(false, "Start walking first (G).");
+    return this.report(this.activities.interact(this.player.x, this.player.z, this.clock.hour, this.clock.day));
   }
 
   /** A named resident's household, job or school and schedule, and where they are now. */
@@ -500,6 +518,7 @@ export class Game {
     if (Number.isFinite(d.hour)) this.clock.setHour(d.hour);
     this.clock.day = Math.floor(d.day);
     this.loadExtensions(d.ext);
+    this.activities.settle(this.clock.day);
     this.setClockSpeed(d.clockSpeed);
     return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.`), view: d.view };
   }

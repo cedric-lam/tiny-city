@@ -55,6 +55,12 @@ export const ITEMS: ItemSpec[] = [
   { id: "trilobite", kind: "fossil", name: "Trilobite", price: 1500, museum: true },
   { id: "print", kind: "art", name: "Woodblock print", price: 3000, museum: true },
   { id: "teabowl", kind: "art", name: "Old tea bowl", price: 2500, museum: true },
+  // Phase 3 activities: grown, cooked and crafted.
+  { id: "turnip", kind: "food", name: "Turnip", price: 80 },
+  { id: "bento", kind: "food", name: "Bento box", price: 450 },
+  { id: "grilledfish", kind: "food", name: "Grilled fish", price: 380 },
+  { id: "planter", kind: "furniture", name: "Wooden planter", price: 300, deco: 4 },
+  { id: "birdhouse", kind: "furniture", name: "Birdhouse", price: 500, deco: 5 },
 ];
 
 const SHOP_KINDS: ItemKind[] = ["furniture", "clothing", "food"];
@@ -333,6 +339,18 @@ export class Life {
     const price = it.kind === "fish" || it.kind === "insect" || it.kind === "fossil" ? it.price : Math.floor(it.price / 2);
     this.wallet += price;
     return { ok: true, message: `Sold ${it.name} for ${price}.`, item: id };
+  }
+
+  /** Add items to the bag (activities). */
+  give(id: string, n = 1): void {
+    this.inventory[id] = Math.min(999, (this.inventory[id] ?? 0) + n);
+  }
+
+  /** Remove one item if owned; false otherwise. */
+  use(id: string): boolean {
+    if (!this.inventory[id]) return false;
+    this.take(id);
+    return true;
   }
 
   private take(id: string): void {

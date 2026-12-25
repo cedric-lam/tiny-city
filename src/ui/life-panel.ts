@@ -3,7 +3,8 @@
 import type { Game } from "../game/game";
 import { itemSpec, type ItemKind } from "../game/life";
 import { el } from "./hud";
-import { itemName, kindName, onLangChange, t, type StringKey } from "./i18n";
+import { districtName, itemName, kindName, onLangChange, t, type StringKey } from "./i18n";
+import { ACHIEVEMENTS, RECIPES, SPECIES } from "../game/activities";
 
 export class LifePanel {
   readonly root: HTMLElement;
@@ -11,6 +12,8 @@ export class LifePanel {
   private status = "";
   /** Last thing a resident said (shown on their card). */
   private said: { id: number; text: string } | null = null;
+  /** Set by main: open the home interior. */
+  onOpenHome: () => void = () => {};
   private open = false;
   private attempts = 0;
   private timer = 0;
@@ -140,7 +143,11 @@ export class LifePanel {
     L.home.forEach((id, i) => {
       const r = row(home);
       r.append(el("span", { class: "grow" }, this.name(id)));
-      button(r, t("life.store"), () => this.act(L.storeFromHome(i)));
+      button(r, t("life.store"), () => {
+        const res = L.storeFromHome(i);
+        if (res.ok) g.activities.room.splice(i, 1);
+        this.act(res);
+      });
     });
 
     const mus = section("life.museum");
@@ -152,6 +159,41 @@ export class LifePanel {
       track.append(fill);
       r.append(el("span", { class: "lbl" }, t(`life.col.${k}` as StringKey)), track, el("span", { class: "val" }, `${Math.round(v * 100)}%`));
       mus.append(r);
+    }
+
+    const A = g.activities;
+    const foot = section("life.onFoot");
+    const homeBtn = el("button", { id: "open-home" }, t("home.open"));
+    homeBtn.addEventListener("click", () => this.onOpenHome());
+    foot.append(homeBtn);
+    foot.append(el("div", { class: "note" }, t("life.walkTip")));
+    foot.append(el("div", { class: "note" }, t("life.scrap", { n: A.scrap, litter: A.stats.litter, treasure: A.stats.treasure, deliveries: A.stats.deliveries, shifts: A.stats.shifts, harvests: A.stats.harvests })));
+    const mk = row(foot);
+    for (const id of Object.keys(RECIPES)) button(mk, t(`life.make.${id}` as StringKey), () => this.act(A.make(id), "life.ok"));
+    if (A.pet) foot.append(el("div", {}, t("life.pet", { species: t(`sp.${A.pet}` as StringKey) })));
+
+    const wild = section("life.wildlife", { n: Object.keys(A.seen).length, total: SPECIES.length });
+    for (const sp of SPECIES) {
+      const r = row(wild);
+      const n = A.seen[sp] ?? 0;
+      r.append(el("span", { class: "grow" }, `${t(`sp.${sp}` as StringKey)} · ${n ? t("life.seenTimes", { n }) : t("life.notSeen")}`));
+      if (sp === "cat" || sp === "dog") button(r, t("life.adopt"), () => this.act(A.adopt(sp)), !A.canAdopt(sp));
+    }
+
+    const done = ACHIEVEMENTS.filter((a) => A.unlocked[a.id] !== undefined).length;
+    const ach = section("life.achievements", { n: done, total: ACHIEVEMENTS.length });
+    const list = el("div", { class: "ach" });
+    for (const a of ACHIEVEMENTS) {
+      const on = A.unlocked[a.id] !== undefined;
+      list.append(el("span", { class: on ? "on" : "off", title: `${Math.min(A.stats[a.stat], a.target)} / ${a.target}` }, `${on ? "★" : "☆"} ${t(`ach.${a.id}` as StringKey)}`));
+    }
+    ach.append(list);
+
+    const album = section("life.album");
+    if (!A.photos.length) album.append(el("div", { class: "note" }, t("life.noPhotos")));
+    for (const ph of A.photos.slice(-10).reverse()) {
+      const hh = `${Math.floor(ph.hour)}:${String(Math.round((ph.hour % 1) * 60)).padStart(2, "0")}`;
+      album.append(el("div", { class: "dim" }, t("life.photo", { kind: kindName(ph.kind), district: districtName(ph.district), day: ph.day + 1, time: hh })));
     }
 
     const ppl = section("life.residents");
