@@ -266,3 +266,21 @@ New `game/story.ts`, saved in `ext.story`, `game/radio.ts`, and a 📮 **Town ha
 Screenshot: `docs/phase3/h-townhall.png`.
 
 Limits: the campaign is linear, and chapter goals reuse existing systems; there are no cut-scenes or voiced dialogue.
+
+## Checkpoint I — saves, onboarding, presentation, sound, controls (done / partial, see each line)
+
+- **Save slots** (done): Settings → Save slots: three manual slots next to the autosave. Each shows the day, the building count and when it was saved; another map is marked and cannot be loaded. Load, overwrite and delete all ask first.
+- **Damaged-save recovery** (done): every autosave keeps the one before it (`tiny-city.save.prev`). If the save is damaged at start-up, the game loads the previous save, or else the generator backup, keeps the damaged text in `tiny-city.save.damaged` (downloadable for a bug report) and says so. A save from another map or a newer version is never replaced. Tested in a unit test, and headless with a save cut to 200 characters.
+- **Tutorial** (done): seven steps on a fresh start (road, house, zone, speed up, walk, Report, Town hall). They tick off as you do them, can be skipped, and can be restarted in Settings.
+- **Minimap** (done): bottom right, N or 🗺. It shows land, water, trees, zones, paths, rail, roads and buildings (your house in gold), the view frame and your position while walking. Click or drag to move the view. It redraws at most once a second when the map changes.
+- **Photo mode** (done): Shift+P or 📷 hides the interface. Five looks (natural, warm, film, black and white, dreamy). Save photo downloads a PNG with the look applied and counts towards the album and quests.
+- **Tours and timelapse** (done): 🎥 glides past each district centre and landmark (3 s move, 6 s hold, slow turn). ⏩ runs the clock at 20× while the camera circles. Any key, click or wheel stops them.
+- **Procedural audio** (done, off by default): 🔊 Sound. Wind; rain on rainy days; a traffic hum by car count, congestion and zoom; birdsong by day; crickets at night; festival drums on stall evenings; a chime when something is built. All of it is made with Web Audio (no recordings), with a volume setting. It is untested by ear in this environment (headless, no audio device). Cedric needs to listen on the Surface.
+- **Captions** (done): Settings → Captions for sounds shows what is playing, for example "[wind] [birdsong] [chime: built]".
+- **Keyboard map operation** (done): Shift + arrows moves a tile cursor relative to the screen, and Enter clicks there with the current tool. Headless: a 7-tile road was laid by keys alone. Esc hides the cursor; moving the mouse takes over again. All keys are listed in Settings.
+- **Gamepad** (partial: written to the standard mapping, not tested with a real pad here): left stick pans the map or walks, right stick turns and tilts, triggers zoom, A clicks at the screen centre or interacts, B cancels, Y walks, Start pauses.
+- **Touch layout** (partial: CSS and a fold button, not tested on a touch screen): on coarse pointers, buttons are at least 40 px and the text is larger. A ☰ button folds the palette and side panel away (also shown on screens narrower than 900 px). The side panel now scrolls when it is taller than the window. Pinch zoom was already there (map controls).
+- Radio line moved to the top left so it no longer overlaps the message bar.
+- Tests: `tests/game/recovery.test.ts`; 107 unit tests pass; headless input check 10/10.
+
+Screenshots: `docs/phase3/i-tutorial-minimap.png`, `docs/phase3/i-photo-mode.png`.

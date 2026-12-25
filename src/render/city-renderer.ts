@@ -240,10 +240,12 @@ export class CityRenderer {
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const move = new THREE.Vector3();
     const k = this.keys;
-    if (k.has("w") || k.has("arrowup")) move.add(forward);
-    if (k.has("s") || k.has("arrowdown")) move.sub(forward);
-    if (k.has("d") || k.has("arrowright")) move.add(right);
-    if (k.has("a") || k.has("arrowleft")) move.sub(right);
+    // Shift + arrows moves the keyboard map cursor instead (board-input.ts).
+    const arrows = !k.has("shift");
+    if (k.has("w") || (arrows && k.has("arrowup"))) move.add(forward);
+    if (k.has("s") || (arrows && k.has("arrowdown"))) move.sub(forward);
+    if (k.has("d") || (arrows && k.has("arrowright"))) move.add(right);
+    if (k.has("a") || (arrows && k.has("arrowleft"))) move.sub(right);
     if (move.lengthSq() > 0 && !this.walkSaved) {
       move.normalize().multiplyScalar(CAMERA.keyPan * (dist / 100) * dt * 1.6 + dt * 4);
       this.camera.position.add(move);
@@ -535,6 +537,43 @@ export class CityRenderer {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
     const rect = this.renderer.domElement.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, visible: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 };
+  }
+
+  /** Move the view by a screen-relative amount (right, forward) in tiles (gamepad, tours). */
+  panBy(right: number, forward: number): void {
+    const c = this.controls;
+    const fw = new THREE.Vector3().subVectors(c.target, this.camera.position).setY(0).normalize();
+    const rt = new THREE.Vector3(-fw.z, 0, fw.x);
+    const move = fw.multiplyScalar(forward).add(rt.multiplyScalar(right));
+    c.target.add(move);
+    this.camera.position.add(move);
+    c.update();
+  }
+
+  /** Turn around the target (radians) and tilt (radians, clamped by the controls). */
+  rotateBy(yaw: number, pitch = 0): void {
+    const c = this.controls;
+    const off = new THREE.Vector3().subVectors(this.camera.position, c.target);
+    const sph = new THREE.Spherical().setFromVector3(off);
+    sph.theta += yaw;
+    sph.phi = THREE.MathUtils.clamp(sph.phi + pitch, c.minPolarAngle + 0.05, c.maxPolarAngle - 0.01);
+    off.setFromSpherical(sph);
+    this.camera.position.copy(c.target).add(off);
+    c.update();
+  }
+
+  /** Zoom by a factor (below 1 moves closer). */
+  zoomBy(f: number): void {
+    const c = this.controls;
+    const off = new THREE.Vector3().subVectors(this.camera.position, c.target);
+    off.setLength(THREE.MathUtils.clamp(off.length() * f, c.minDistance, c.maxDistance));
+    this.camera.position.copy(c.target).add(off);
+    c.update();
+  }
+
+  /** Distance from the camera to its target. */
+  get viewDistance(): number {
+    return this.camera.position.distanceTo(this.controls.target);
   }
 
   focus(x: number, z: number, distance = 28): void {

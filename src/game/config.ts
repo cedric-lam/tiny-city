@@ -48,5 +48,11 @@ export const AUTOGROW = {
 };
 
 export const SAVE_KEY = "tiny-city.save";
+/** The save before the last one, a generator backup, and a damaged save set aside (phase 3 I). */
+export const PREV_KEY = "tiny-city.save.prev";
+export const BACKUP_KEY = "tiny-city.save.backup";
+export const DAMAGED_KEY = "tiny-city.save.damaged";
+/** Manual save slots. */
+export const SLOT_KEYS = ["tiny-city.slot.1", "tiny-city.slot.2", "tiny-city.slot.3"] as const;
 /** 1: round 1 to 5. 2: phase 2 (day counter, extension blocks for simulation, life, calendar). */
 export const SAVE_VERSION = 2;

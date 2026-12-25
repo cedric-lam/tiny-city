@@ -35,6 +35,8 @@ export class BoardInput {
   private stamp: Blueprint | null = null;
   private stampCheck: { key: string; res: ReturnType<Game["checkPaste"]> } | null = null;
   private selBar: HTMLElement;
+  /** Keyboard map cursor (phase 3, I): Shift + arrows move it a tile, Enter clicks there, Esc hides it. */
+  keyCursor: { x: number; z: number } | null = null;
 
   constructor(private game: Game, private view: CityRenderer, canvas: HTMLCanvasElement) {
     this.hoverEl = document.createElement("div");
@@ -47,6 +49,7 @@ export class BoardInput {
       this.down = { x: e.clientX, y: e.clientY, button: e.button };
     });
     canvas.addEventListener("pointermove", (e) => {
+      this.keyCursor = null;
       this.pointer = { x: e.clientX, y: e.clientY };
     });
     canvas.addEventListener("pointerleave", () => {
@@ -147,6 +150,30 @@ export class BoardInput {
       return;
     }
     if (e.altKey) return;
+    if (e.shiftKey && k.startsWith("arrow")) {
+      e.preventDefault();
+      const t = this.view.controls.target;
+      const c = this.keyCursor ?? { x: Math.floor(t.x), z: Math.floor(t.z) };
+      // Arrows follow the screen: "up" is away from the camera, rounded to the nearest map direction.
+      const cam = this.view.camera.position;
+      const fx = t.x - cam.x, fz = t.z - cam.z;
+      const fwd: [number, number] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+      const right: [number, number] = [-fwd[1], fwd[0]];
+      const d = k === "arrowup" ? fwd : k === "arrowdown" ? [-fwd[0], -fwd[1]] : k === "arrowright" ? right : [-right[0], -right[1]];
+      const n = this.game.city.size - 1;
+      this.keyCursor = { x: Math.max(0, Math.min(n, c.x + d[0])), z: Math.max(0, Math.min(n, c.z + d[1])) };
+      return;
+    }
+    if (this.keyCursor && k === "enter") {
+      e.preventDefault();
+      const p = this.view.toScreen(this.keyCursor.x + 0.5, 0, this.keyCursor.z + 0.5);
+      void this.click(p.x, p.y);
+      return;
+    }
+    if (k === "escape" && this.keyCursor) {
+      this.keyCursor = null;
+      return;
+    }
     if (k === "escape") return this.cancel();
     if (this.tool.type === "select" && this.selection && (k === "delete" || k === "backspace")) {
       const s = this.selection;
@@ -173,6 +200,16 @@ export class BoardInput {
         }
       }
     }
+  }
+
+  /** A click at a screen point, as if with the mouse (gamepad A). */
+  clickAt(cx: number, cy: number): void {
+    void this.click(cx, cy);
+  }
+
+  /** Cancel the current step or tool (gamepad B). */
+  back(): void {
+    this.cancel();
   }
 
   private async click(cx: number, cy: number): Promise<void> {
@@ -274,6 +311,12 @@ export class BoardInput {
   update(): void {
     const preview = this.view.preview;
     preview.hide();
+    if (this.keyCursor) {
+      // Follow the keyboard cursor: keep it on screen and use it as the pointer.
+      const p = this.view.toScreen(this.keyCursor.x + 0.5, 0, this.keyCursor.z + 0.5);
+      if (!p.visible) this.view.focus(this.keyCursor.x + 0.5, this.keyCursor.z + 0.5, this.view.viewDistance);
+      this.pointer = { x: p.x, y: p.y };
+    }
     const t = this.pointer ? this.view.pick(this.pointer.x, this.pointer.y) : null;
     if (!t || !this.pointer) {
       this.hoverEl.style.display = "none";

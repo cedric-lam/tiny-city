@@ -3,7 +3,7 @@ import { AutoGrow, type GrowOptions } from "./autogrow";
 import { CATALOG, footprint, type BuildingKind } from "./catalog";
 import { City, type Result } from "./city";
 import { Clock } from "./clock";
-import { CLOCK, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
+import { BACKUP_KEY, CLOCK, DAMAGED_KEY, PREV_KEY, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
 import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
 import { BRIDGE, WAY_PATH, WAY_RAIL, WAY_RAIL_BRIDGE, ZONE_OFFICE } from "./city";
 import { Land } from "./land";
@@ -608,8 +608,18 @@ export class Game {
 
   saveTo(store: KeyValueStore, view?: unknown): Result {
     const data = makeSave(this.city, this.clock.hour, this.clock.speedIndex, view, this.clock.day, this.saveExtensions());
+    const json = JSON.stringify(data);
     try {
-      store.setItem(SAVE_KEY, JSON.stringify(data));
+      // Keep the previous good save one step behind (damaged-save recovery, phase 3 I).
+      const old = store.getItem(SAVE_KEY);
+      if (old && old !== json && old.startsWith("{")) {
+        try {
+          store.setItem(PREV_KEY, old);
+        } catch {
+          // Storage nearly full: skip the extra copy, the save itself matters more.
+        }
+      }
+      store.setItem(SAVE_KEY, json);
     } catch {
       return this.say(false, "Could not save: the browser refused (storage full or blocked).");
     }
@@ -625,6 +635,41 @@ export class Game {
   importText(json: string): Result & { view?: unknown } {
     const store: KeyValueStore = { getItem: () => json, setItem: () => {} };
     return this.loadFrom(store);
+  }
+
+  /**
+   * Load at start-up. If the save is damaged, fall back to the previous save, then to the generator backup.
+   * The damaged text is kept under DAMAGED_KEY so nothing is lost.
+   */
+  loadWithRecovery(store: KeyValueStore): Result & { view?: unknown; recovered?: string } {
+    const r = this.loadFrom(store);
+    if (r.ok) return r;
+    let main: string | null = null;
+    try {
+      main = store.getItem(SAVE_KEY);
+    } catch {
+      return r;
+    }
+    if (!main || /different map|newer Tiny City/.test(r.message)) return r;
+    for (const key of [PREV_KEY, BACKUP_KEY]) {
+      let text: string | null = null;
+      try {
+        text = store.getItem(key);
+      } catch {
+        continue;
+      }
+      if (!text) continue;
+      const res = this.importText(text);
+      if (!res.ok) continue;
+      try {
+        store.setItem(DAMAGED_KEY, main);
+        store.setItem(SAVE_KEY, text);
+      } catch {
+        // Keep playing the recovered city even if storage refuses.
+      }
+      return { ...this.say(true, `Your save was damaged, so the ${key === PREV_KEY ? "previous" : "backup"} save was loaded. The damaged copy is kept.`), view: res.view, recovered: key };
+    }
+    return r;
   }
 
   /** Load the saved city. Returns the saved view state too. Nothing changes if the save is bad. */

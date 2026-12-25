@@ -2,6 +2,13 @@
 import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
 import { HomeRoom } from "./ui/home-room";
+import { slotsSection } from "./ui/slots";
+import { Minimap } from "./ui/minimap";
+import { PhotoMode } from "./ui/photo-mode";
+import { Tours } from "./ui/tours";
+import { Soundscape, loadSound } from "./ui/audio";
+import { Tutorial } from "./ui/tutorial";
+import { GamepadInput } from "./ui/gamepad";
 import { ScenarioSheet } from "./ui/scenarios";
 import { TownHall } from "./ui/townhall";
 import { radioLines } from "./game/radio";
@@ -16,7 +23,7 @@ import type { Quality } from "./game/config";
 import { Game } from "./game/game";
 import { CityRenderer } from "./render/city-renderer";
 import { BoardInput } from "./ui/board-input";
-import { Hud } from "./ui/hud";
+import { Hud, el } from "./ui/hud";
 import { Labels } from "./ui/labels";
 import { confirmBox } from "./ui/modal";
 
@@ -157,7 +164,10 @@ dashboard.onGo = (x, z) => {
   dashboard.toggle(false);
   view.focus(x, z, 25);
 };
-hud.addSideButton("dash.open", () => dashboard.toggle(), "open-dashboard");
+hud.addSideButton("dash.open", () => {
+  dashboard.toggle();
+  tutorial.opened.add("report");
+}, "open-dashboard");
 const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
@@ -170,6 +180,10 @@ settingsSheet.onImported = (v) => {
 };
 hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
 settingsSheet.extra.push(
+  slotsSection(game, () => view.getView(), (v) => {
+    view.setView(v);
+    saveNow();
+  }),
   generatorSection(game, () => {
     saveNow();
     const t0 = game.city.myHouse ?? [...game.city.buildings.values()][0];
@@ -246,7 +260,10 @@ const scenarios = new ScenarioSheet(game);
 hud.addSideButton("sc.open", () => scenarios.toggle(), "open-scenarios");
 scenarios.onStarted = () => saveNow();
 const townHall = new TownHall(game);
-const hallButton = hud.addSideButton("hall.open", () => townHall.toggle(), "open-townhall");
+const hallButton = hud.addSideButton("hall.open", () => {
+  townHall.toggle();
+  tutorial.opened.add("hall");
+}, "open-townhall");
 // Town radio: one line at a time along the bottom left, every 9 seconds; off with the 📻 button (remembered).
 const radio = document.createElement("div");
 radio.id = "radio";
@@ -289,12 +306,78 @@ function updateTownLife(dt: number): void {
   }
   for (const item of game.story.takeNews()) game.message = { ok: true, message: t(item.key as StringKey, item.vars) };
 }
+// ---- phase 3 I: minimap, photo mode, tours, sound, captions, tutorial, gamepad, touch layout ----
+const minimap = new Minimap(game, view);
+hud.addSideButton("map.toggle", () => minimap.toggle(), "minimap-toggle");
+const photo = new PhotoMode(view.renderer.domElement);
+photo.onShot = () => {
+  game.activities.stats.photos++;
+  game.message = { ok: true, message: t("photo.saved") };
+};
+hud.addSideButton("photo.open", () => photo.toggle(), "photo-open");
+const tours = new Tours(game, view);
+hud.addSideButton("tour.start", () => tours.start("tour"), "tour-start");
+hud.addSideButton("tour.timelapse", () => tours.start("timelapse"), "timelapse-start");
+const sound = new Soundscape(game, loadSound(), (k) => t(k as StringKey));
+const soundButton = hud.addSideButton("sound.toggle", () => {
+  sound.setOn(!sound.state.on);
+  soundButton.classList.toggle("on", sound.state.on);
+}, "sound-toggle");
+soundButton.classList.toggle("on", sound.state.on);
+settingsSheet.extra.push(() => {
+  const sec = el("section", { id: "sound-settings" });
+  sec.append(el("h2", {}, t("sound.title")));
+  const vol = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(Math.round(sound.state.volume * 100)), "aria-label": t("sound.volume") }) as HTMLInputElement;
+  vol.addEventListener("input", () => {
+    sound.state.volume = Number(vol.value) / 100;
+    sound.setOn(sound.state.on);
+  });
+  const lab = el("label", { class: "kv" });
+  lab.append(el("span", {}, t("sound.volume")), vol);
+  const cc = el("label", { class: "check" });
+  const box = el("input", { type: "checkbox", id: "captions-box" }) as HTMLInputElement;
+  box.checked = sound.state.captions;
+  box.addEventListener("change", () => {
+    sound.state.captions = box.checked;
+    sound.save();
+  });
+  cc.append(box, el("span", {}, t("sound.captions")));
+  const tut = el("button", { id: "tutorial-restart" }, t("tut.restart"));
+  tut.addEventListener("click", () => {
+    settingsSheet.toggle(false);
+    tutorial.start(true);
+  });
+  sec.append(lab, cc, el("div", { class: "note" }, t("sound.note")), tut, el("div", { class: "note" }, t("keys.help")));
+  return sec;
+});
+const tutorial = new Tutorial(game);
+const pad = new GamepadInput(game, view, {
+  clickCentre: () => {
+    const r = view.renderer.domElement.getBoundingClientRect();
+    input.clickAt(r.left + r.width / 2, r.top + r.height / 2);
+  },
+  cancel: () => (game.player.active ? setWalk(false) : input.back()),
+  toggleWalk: () => setWalk(!game.player.active),
+  interact: () => game.interact(),
+});
+// Touch and small screens: one button folds the side panels away.
+const fold = el("button", { id: "panels-toggle", "aria-label": t("ui.panels") }, "☰");
+fold.addEventListener("click", () => document.body.classList.toggle("panels-hidden"));
+document.body.append(fold);
+if (matchMedia?.("(pointer: coarse)").matches) document.body.classList.add("touch");
 const places = new PlacesSheet(game, view);
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
   if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
     if (places.jump(Number(e.code.slice(5)) - 1)) e.preventDefault();
+  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "n" && !view.previewOn) {
+    minimap.toggle();
+  } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "p" && !view.previewOn) {
+    e.preventDefault();
+    photo.toggle();
+  } else if (e.key === "Escape" && photo.active) {
+    photo.toggle(false);
   } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "g" && !view.previewOn) {
     setWalk(!game.player.active);
   } else if (e.key === "Escape" && game.player.active) {
@@ -336,10 +419,11 @@ try {
     game.generateCity(pendingGen.seed, pendingGen.opts);
     saveNow();
   } else if (localStorage.getItem("tiny-city.save")) {
-    const r = game.loadFrom(localStorage);
+    const r = game.loadWithRecovery(localStorage);
     if (r.ok) view.setView(r.view);
   } else {
     game.message = { ok: true, message: "Welcome! Pick a tool on the left, or press Auto-grow to see a whole city." };
+    tutorial.start();
   }
 } catch {
   game.message = { ok: false, message: "This browser blocks storage, so the city cannot be saved." };
@@ -363,6 +447,7 @@ function frame(now: number): void {
   input.update();
   updateWalkPrompt();
   view.render(dt);
+  photo.afterRender();
   labels.update();
   hud.update(game, view.perf, { trees: view.treeCount, roadChunks: view.roadChunks });
   dashboard.update(dt);
@@ -372,6 +457,11 @@ function frame(now: number): void {
   scenarios.update(dt);
   townHall.update(dt);
   updateTownLife(dt);
+  minimap.update(dt);
+  tours.update(dt);
+  pad.update(dt);
+  tutorial.update();
+  sound.update(dt, view.viewDistance, game.player.active);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;
 
