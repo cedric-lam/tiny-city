@@ -5,12 +5,13 @@
 import { BUILDING_KINDS, CATALOG, type BuildingKind, type ServiceType } from "./catalog";
 import type { City } from "./city";
 import { LINE_UPKEEP, type Networks } from "./networks";
+import { DIFFICULTIES, isDifficulty, type Difficulty, type DifficultyId } from "./difficulty";
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
 
 /** Simulation grid cell size in tiles. */
 export const CELL = 8;
-/** Money the budget never stays below: the community grant tops up to this each day. */
+/** Money the budget never stays below on normal: the community grant tops up to this each day (see difficulty.ts). */
 export const GRANT_FLOOR = 5000;
 export const START_MONEY = 100000;
 /** Recompute the grid at most this often (in-game hours), or when the city changes. */
@@ -55,7 +56,10 @@ export type IncidentId = "roadworks" | "festival" | "rain" | "powerSaving" | "lo
 const INCIDENTS: IncidentId[] = ["roadworks", "festival", "rain", "powerSaving", "lostPet", "cleanup"];
 
 export const MILESTONES = [100, 500, 1000, 2500, 5000, 10000, 20000, 30000] as const;
-const MILESTONE_REWARD = 5000;
+/** Milestone reward: a little more for bigger milestones (phase 4, M; was a flat 5,000). */
+export function milestoneReward(m: number): number {
+  return Math.round(3000 + m * 0.6);
+}
 
 export class Simulation {
   readonly id = "sim";
@@ -79,6 +83,17 @@ export class Simulation {
   networks: Networks | null = null;
   /** Called after every recompute (the civics system reads the fresh numbers). */
   onRecompute: () => void = () => {};
+  /** Difficulty preset (phase 4, M); saves from before phase 4 load as normal. */
+  difficulty: DifficultyId = "normal";
+
+  get diff(): Difficulty {
+    return DIFFICULTIES[this.difficulty];
+  }
+
+  /** Building costs nothing (the free-building policy, or sandbox). */
+  get free(): boolean {
+    return this.policies.freeBuilding || this.diff.sandbox;
+  }
 
   // Results (recomputed, not saved).
   readonly w: number;
@@ -146,12 +161,13 @@ export class Simulation {
   }
 
   isUnlocked(kind: BuildingKind): boolean {
+    if (this.diff.sandbox) return true;
     return this.population >= this.unlockedAt(kind) || this.milestonesReached.some((m) => m >= this.unlockedAt(kind));
   }
 
   /** Price of a kind right now (0 with the free-building policy). */
   costOf(kind: BuildingKind): number {
-    return this.policies.freeBuilding ? 0 : CATALOG[kind].cost;
+    return this.free ? 0 : CATALOG[kind].cost;
   }
 
   /** Can the player afford it? Never true-forever false: the daily grant refills to GRANT_FLOOR. */
@@ -380,10 +396,15 @@ export class Simulation {
     this.workers = Math.round(this.population * 0.55);
     // Demand -1..1: homes are wanted when there are spare jobs; shops and offices when there are spare people.
     const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+    // Phase 4, M: shops and offices now aim at about one job per worker between them (0.14 + 0.36 of the
+    // population, plus service jobs, against 0.55 workers), so homes are wanted when jobs are free; a young town
+    // draws newcomers on its own; and the happiness line moved from 0.5 to 0.42, the level of a plain town with
+    // a park, so services lift growth instead of being needed before anything grows.
+    const fresh = 0.25 * Math.max(0, 1 - this.population / 1500);
     this.demand = {
-      r: clamp((jobs - this.workers) / Math.max(50, jobs)) * 0.5 + (this.happiness - 0.5),
-      c: clamp((this.population * 0.12 - shopJobs * (shopLocal ? 0.8 : 1)) / Math.max(50, this.population * 0.12)),
-      o: clamp((this.population * 0.3 - officeJobs) / Math.max(50, this.population * 0.3)),
+      r: clamp((jobs - this.workers) / Math.max(50, jobs)) * 0.5 + (this.happiness - 0.42) + fresh,
+      c: clamp((this.population * 0.14 - shopJobs * (shopLocal ? 0.8 : 1)) / Math.max(50, this.population * 0.14)),
+      o: clamp((this.population * 0.36 - officeJobs) / Math.max(50, this.population * 0.36)),
     };
     this.demand.r = clamp(this.demand.r);
     this.computeBudget(shopJobs, officeJobs);
@@ -395,15 +416,17 @@ export class Simulation {
   private computeBudget(shopJobs: number, officeJobs: number): void {
     const shopK = this.policies.shopLocal ? 1.25 : 1, officeK = this.policies.shopLocal ? 0.9 : 1;
     const festival = this.incident === "festival" ? 1.2 : 1;
-    const base = this.population * 2 + shopJobs * 6 * shopK * festival * this.eventBoost + officeJobs * 5 * officeK;
-    // Tuned so a grown city at the default 9 % earns about 1.3x its upkeep: relaxed, but taxes matter.
-    this.income = Math.max(0, Math.round(base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4)) + this.extraIncome);
+    // Residents pay most of the tax; shops and offices add theirs (phase 4, M: residents 2 -> 1.75, shop jobs
+    // 6 -> 1.8, office jobs 5 -> 0.8, as private buildings no longer cost the city upkeep). Tuned with the
+    // balance harness so a zoned town with services runs a small surplus from about 1,500 residents.
+    const base = this.population * 1.75 + shopJobs * 1.8 * shopK * festival * this.eventBoost + officeJobs * 0.8 * officeK;
+    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome) * this.diff.income));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
     if (this.policies.greenRoofs) upkeep *= 1.05;
-    this.upkeep = Math.round(upkeep * this.funding);
+    this.upkeep = Math.round(upkeep * this.funding * this.diff.upkeep);
   }
 
   private computeDistricts(homes: Float32Array): void {
@@ -434,17 +457,21 @@ export class Simulation {
     for (const m of MILESTONES) {
       if (this.population < m || this.milestonesReached.includes(m)) continue;
       this.milestonesReached.push(m);
-      this.money += MILESTONE_REWARD;
+      const reward = milestoneReward(m);
+      this.money += reward;
       const unlocks = BUILDING_KINDS.filter((k) => (CATALOG[k].unlock ?? 0) === m);
-      this.say("news.milestone", { pop: m, reward: MILESTONE_REWARD, unlocks: unlocks.join(",") });
+      this.say("news.milestone", { pop: m, reward, unlocks: unlocks.join(",") });
     }
   }
 
   private newDay(day: number, hour: number): void {
     this.money += this.income - this.upkeep;
-    if (this.money < GRANT_FLOOR) {
-      const grant = GRANT_FLOOR - this.money;
-      this.money = GRANT_FLOOR;
+    // The community grant (phase 4, M): tops the budget back up towards the floor, but by at most `grantCap` a
+    // day, so running the budget to zero no longer pays more than a good city earns.
+    const floor = this.diff.grantFloor;
+    if (this.money < floor) {
+      const grant = Math.min(floor - this.money, this.diff.grantCap);
+      this.money += grant;
       this.say("news.grant", { amount: Math.round(grant) }, day, hour);
     }
     this.history.push({ day, population: this.population, money: Math.round(this.money), happiness: Math.round(this.happiness * 100) / 100, jobs: this.jobs });
@@ -486,6 +513,7 @@ export class Simulation {
       incident: this.incident,
       occupancy: this.occupancy,
       lastDay: this.lastDay,
+      difficulty: this.difficulty,
     };
   }
 
@@ -504,6 +532,7 @@ export class Simulation {
     if (Array.isArray(d.news)) this.news = d.news.filter((x): x is NewsItem => !!x && typeof x === "object" && typeof (x as NewsItem).key === "string" && /^news\.[\w.]+$/.test((x as NewsItem).key)).slice(-40);
     if (Array.isArray(d.history)) this.history = d.history.filter((x): x is DaySnapshot => !!x && typeof x === "object" && Number.isFinite((x as DaySnapshot).population)).slice(-30);
     this.incident = INCIDENTS.includes(d.incident as IncidentId) ? (d.incident as IncidentId) : null;
+    this.difficulty = isDifficulty(d.difficulty) ? d.difficulty : "normal";
     this.hoursSince = Infinity;
     this.seenRevision = -1;
   }
@@ -518,6 +547,7 @@ export class Simulation {
     this.history = [];
     this.incident = null;
     this.occupancy = 0.7;
+    this.difficulty = "normal";
     this.lastDay = -1;
     this.hoursSince = Infinity;
     this.seenRevision = -1;

@@ -55,9 +55,9 @@ export class Land {
     this.refreshCandidates();
     if (!this.candidates.length) return 0;
     const want: Record<number, number> = {
-      [ZONE_HOME]: Math.max(0, Math.ceil(this.sim.demand.r * 6)),
-      [ZONE_SHOP]: Math.max(0, Math.ceil(this.sim.demand.c * 4)),
-      [ZONE_OFFICE]: Math.max(0, Math.ceil(this.sim.demand.o * 3)),
+      [ZONE_HOME]: Math.max(0, Math.ceil(this.sim.demand.r * 6 * this.sim.diff.growth)),
+      [ZONE_SHOP]: Math.max(0, Math.ceil(this.sim.demand.c * 4 * this.sim.diff.growth)),
+      [ZONE_OFFICE]: Math.max(0, Math.ceil(this.sim.demand.o * 3 * this.sim.diff.growth)),
     };
     // A new town has no demand figures yet: let homes start it off.
     if (this.sim.population < 50) want[ZONE_HOME] = Math.max(want[ZONE_HOME], 3);

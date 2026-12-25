@@ -3,6 +3,7 @@ import { CATALOG } from "../../src/game/catalog";
 import { Game } from "../../src/game/game";
 import { GRANT_FLOOR, MILESTONES, SERVICES, START_MONEY } from "../../src/game/sim";
 import { MemoryStore, findGrass } from "./helpers";
+import { DIFFICULTIES } from "../../src/game/difficulty";
 
 function town(g: Game, n = 6) {
   const s = findGrass(g.city, 12, 12);
@@ -57,7 +58,7 @@ describe("simulation", () => {
     expect(g.sim.money).toBe(m);
   });
 
-  it("never soft-locks: when broke, the daily grant refills to the floor and building works again", () => {
+  it("never soft-locks: when broke, the daily grant tops the budget up and building works again", () => {
     const g = new Game();
     const s = town(g, 3);
     g.sim.money = 10;
@@ -65,7 +66,9 @@ describe("simulation", () => {
     expect(r.ok).toBe(false);
     expect(r.message).toMatch(/Not enough money/);
     day(g);
-    expect(g.sim.money).toBeGreaterThanOrEqual(GRANT_FLOOR);
+    // Phase 4, M: the grant tops up towards the floor by at most grantCap a day.
+    expect(g.sim.money).toBeGreaterThanOrEqual(10 + DIFFICULTIES.normal.grantCap - 50);
+    expect(g.sim.money).toBeLessThanOrEqual(GRANT_FLOOR);
     expect(g.sim.news.some((n) => n.key === "news.grant")).toBe(true);
     expect(g.placeBuilding("house", s.x, s.z + 3, 0).ok).toBe(true);
   });

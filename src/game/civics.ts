@@ -81,7 +81,8 @@ export class Civics implements GameSystem {
     // Education raises office productivity (part of the extra income); sickness costs a little.
     const officeJobs = [...this.city.buildings.values()].reduce((n, b) => n + (b.kind === "office" ? CATALOG.office.jobs : 0), 0);
     const eduIncome = Math.round(officeJobs * 5 * s.taxRate * 1.6 * 0.25 * Math.max(0, this.educated - 0.3));
-    const sickCost = Math.round(this.sick * 1.5 * s.taxRate * 10);
+    // Phase 4, M: 1.5 -> 0.5 (in a town without a clinic sickness cost more than its homes paid in tax).
+    const sickCost = Math.round(this.sick * 0.5 * s.taxRate * 10);
     s.extraIncome = this.tourismIncome + this.goodsIncome + eduIncome - sickCost;
     // Culture and a good reputation make people a little happier; troubles a little less.
     s.happinessBonus = this.culture * 0.04 + (this.reputation - 50) / 2000 - Math.min(0.05, this.troubles.length * 0.01);

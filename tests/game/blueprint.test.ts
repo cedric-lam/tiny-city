@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BLUEPRINT_FORMAT, parseBlueprint, rotateBlueprint } from "../../src/game/blueprint";
-import { Game } from "../../src/game/game";
+import { CATALOG } from "../../src/game/catalog";
+import { Game, ROAD_COST } from "../../src/game/game";
 import { findGrass } from "./helpers";
 
 /** A small block: a road along the south edge, two houses and an apartment facing it, a tree and a homes zone. */
@@ -31,7 +32,7 @@ describe("area copy and blueprints", () => {
     const t = findGrass(g.city, 10, 10, s.x + 20, s.z);
     const check = g.checkPaste(bp, t.x, t.z);
     expect(check.ok, check.message).toBe(true);
-    expect(check.cost).toBe(8 * 40 + 2 * 800 + 6000);
+    expect(check.cost).toBe(8 * ROAD_COST.road + 2 * CATALOG.house.cost + CATALOG.apartment.cost);
     const before = g.city.buildings.size;
     const money = g.sim.money;
     const r = g.pasteBlueprint(bp, t.x, t.z);

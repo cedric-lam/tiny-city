@@ -220,4 +220,104 @@ Screenshots: `docs/phase4/l3-lines.png`, `l3-overlay-power.png` (one row on the 
 | L3 utility networks, simple and detailed modes | done | `93fabc0`, `33c6b2e` |
 | L4 tours through towers, ferry routes, icon fonts | done (17–21 street-canyon frames left on tours) | `e8b3323` |
 | L5 sound mix | done, **unheard** | `f91dd91` |
-| L6 gamepad and touch | done with simulated input, **untested on hardware** | this commit |
+| L6 gamepad and touch | done with simulated input, **untested on hardware** | `cf6ad6b` |
+
+## Checkpoint M — balance
+
+### M1 Balance harness, difficulty presets and economy tuning (done)
+- **Harness** (`src/game/balance.ts`). Scripted players run a city through the same Game actions a player uses
+  (roads, zones, buildings), at the fastest clock, one update per in-game hour. Every day it records
+  population, money, income, upkeep, happiness, the three demand bars, service coverage, utility supply,
+  congestion, pollution, unemployment, unfilled jobs, a rent index (from land value), buildings and grants.
+  The play styles are:
+  - **zoner**: a road grid that grows ring by ring, zones painted from the demand bars, services added as the
+    town grows;
+  - **builder**: every building placed by hand and paid for;
+  - **idle**: one street and four zoned blocks on day 0, then nothing;
+  - **spender**: big civic buildings first, whatever they cost;
+  - **autogrow**: the demo city, then left running.
+- **Matrix**: 3 map seeds (20261220, 7, 424242) × 5 styles × 60 days on Normal; Relaxed, Challenging and Sandbox ×
+  zoner / builder / spender; and village (90 days) and city (90 days) scales. Each run takes 2.5–11 s in Node.
+  Full daily data: `docs/phase4/balance-before.json` (phase-3 economy, same scripted players) and
+  `balance-after.json`. Run it again with `BALANCE_REPORT=after npx vitest run tests/balance/report.test.ts`.
+- **Two kinds of stuck** are told apart:
+  - **soft-lock**: 20 days in a row at the grant floor with upkeep above income, a real economic dead end;
+  - **stalled**: 20 days in a row wanting to build, unable to afford it and not growing, a limit of the play
+    style.
+
+**What the phase-3 economy did** (before, Normal, all three seeds):
+- A zoned town never got past about 200 residents. Shops and offices aimed at 0.42 jobs per resident against
+  0.55 workers, so homes were never wanted for jobs. The happiness line for home demand was 0.5, above what a
+  plain town reaches (about 0.38), so home demand was negative until services were built.
+- Building by hand was an economic dead end on every seed (soft-lock). Every house, shop and office cost the
+  city more upkeep than it paid in tax (a house: 0.7 a day in tax, 2 a day in upkeep). The town lived on the
+  daily grant, 54–57 days of 60 at the floor, with net income −241 to −258 a day.
+- The grant refilled any shortfall up to 5,000 every morning. Running the budget to zero paid more than a full
+  22,000-resident city earned (+1,462, +631 and −61 a day on the three seeds).
+- Sickness in a town without a clinic cost more than its homes paid in tax.
+
+**Changes** (all in code comments marked "phase 4, M"):
+- Private buildings (homes, shops, offices, banks) cost the city only street cleaning: upkeep house 2 → 0.2,
+  apartments 10 → 2, office 20 → 4, shops 4–8 → 1–2, bank 15 → 4. Their hand-placed prices fell: house 800 →
+  400, apartments 6,000 → 3,500, office 12,000 → 6,000, shops 2,000–5,000 → 1,200–3,000. Zoned growth stays
+  free.
+- Tax base: residents 2 → 1.75, shop jobs 6 → 1.8, office jobs 5 → 0.8 per day before the tax rate.
+- Demand: shops aim at 0.14 jobs per resident (was 0.12) and offices at 0.36 (was 0.30). The happiness line
+  for home demand moved from 0.5 to 0.42. A young town draws newcomers (+0.25 home demand, fading out by 1,500
+  residents).
+- Grant: tops up towards the floor by at most a cap a day (Normal: 1,500 towards 5,000).
+- Sickness cost 1.5 → 0.5 per sick resident (before tax). Roads 40 → 25 a tile.
+- Milestone rewards scale with the milestone (3,000 + 0.6 × population: 3,060 at 100, 21,000 at 30,000; was a
+  flat 5,000).
+- **Difficulty presets** (`src/game/difficulty.ts`, saved; saves from before phase 4 load as Normal):
+
+  | Preset | Start money | Grant floor / cap a day | Income | Upkeep | Zone growth | Notes |
+  |---|---|---|---|---|---|---|
+  | Relaxed | 150,000 | 10,000 / 4,000 | ×1.15 | ×0.85 | ×1.25 | |
+  | Normal | 100,000 | 5,000 / 1,500 | ×1 | ×1 | ×1 | |
+  | Challenging | 60,000 | 2,000 / 600 | ×0.9 | ×1.15 | ×0.8 | no fail state |
+  | Sandbox | 1,000,000 | kept at 1,000,000 | ×1 | none | ×1.5 | everything free and unlocked |
+
+**Before → after** (Normal, town scale, day 10 / 30 / 60, mean of the three seeds; per-seed numbers in the JSON):
+
+| Play style | Population | Money at day 60 | Net a day at 60 | Happiness | Unemployed / unfilled jobs | Days at grant floor | Soft-lock |
+|---|---|---|---|---|---|---|---|
+| zoner, before | 172 / 199 / 206 | 82,264 (unspent) | −119 | 0.35 | 0 % / 26 % | 0 | no (stalled at 200) |
+| zoner, after | 389 / 1,445 / 3,328 | 3,829 (spent on growth) | +523 | 0.63 | 1 % / 1 % | 6 | no |
+| builder, before | 98 / 247 / 477 | 1,000 | −250 | 0.35 | 0 % / 37 % | 57 | **yes, every seed** |
+| builder, after | 134 / 309 / 543 | 1,200 | +75 | 0.35 | 0 % / 44 % | 47 | no |
+| idle, before | 50 / 51 / 51 | 89,284 | −37 | 0.34 | 54 % / 0 % | 0 | no |
+| idle, after | 59 / 61 / 62 | 89,058 | +7 | 0.35 | 62 % / 0 % | 0 | no |
+| spender, before | 539 / 680 / 677 | 6,837 | −59 | 0.66 | 0 % / 26 % | 26 | no (stalled) |
+| spender, after | 504 / 1,425 / 2,688 | 4,027 | +609 | 0.60 | 1 % / 3 % | 15 | no |
+| autogrow, before | 22,265 / 22,520 / 22,351 | 195,160 | +677 | 0.49 | 0 % / 53 % | 0 | no |
+| autogrow, after | 22,265 / 22,520 / 22,351 | 423,223 | +4,555 | 0.49 | 0 % / 53 % | 0 | no |
+
+Other runs (after, seed 20261220):
+- **Relaxed**: zoner 2,979 at day 60, with 33,631 left; builder 921; spender 4,710.
+- **Challenging**: zoner 2,661, with 2,502 left and +236 a day. The builder (191) and the spender (476, −19 a
+  day) stall. The spender is not a soft-lock, because it is never 20 days in a row at the floor; raising
+  taxes or removing a museum gets it out. Challenging has no fail state.
+- **Sandbox**: zoner 3,213, spender 4,829.
+- **Village** (2 rings): zoner levels off at 1,426 with 64,029 left, which is the land limit.
+- **City** (7 rings, 90 days): zoner 4,582, with no stall.
+
+Congestion stays at 0 in every run: no road tile reached the busy threshold at these sizes (measured, not
+assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
+
+**What is still off, and stays as the player's job**:
+- The idle town (homes and shops only) stalls at about 60 residents with 60 % unemployed, because nobody zoned
+  offices. The new hints say so (M2).
+- Building by hand is slow (about 540 residents in 60 days) because every building is paid for. The hints
+  point to zoning.
+- The demo city earns +4,500 a day at 22,000 residents. A rich late game is intended: landmarks and expansions
+  are the money sinks.
+- **Tests**: `tests/balance/balance.test.ts` (7 regression tests, about 30 s):
+  - a zoned town passes 1,000 residents in 30 days with a positive budget, happiness over 0.5, and
+    unemployment and unfilled jobs under 25 %;
+  - hand building is never a dead end, and overspending ends with a positive budget;
+  - difficulties are ordered by money;
+  - the grant is capped;
+  - Sandbox makes everything free and unlocked; difficulty is saved, and old saves load as Normal;
+  - new-game money follows the difficulty.
+  - Two phase-3 tests now read the new rules (grant cap, prices from the catalogue).

@@ -23,6 +23,7 @@ import { LINE_POWER, LINE_WATER, Networks, type NetworkMode } from "./networks";
 import { Story, type Metric } from "./story";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
+import { DIFFICULTIES, isDifficulty, type DifficultyId } from "./difficulty";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -53,7 +54,8 @@ interface Snapshot {
 }
 
 /** Price per road and bridge tile, path tile, rail tile and rail over water. */
-export const ROAD_COST = { road: 40, bridge: 250, path: 15, rail: 120, railBridge: 400 };
+/** Price per tile (phase 4, M: roads 40 -> 25, so laying out new streets is not the mid-game wall). */
+export const ROAD_COST = { road: 25, bridge: 250, path: 15, rail: 120, railBridge: 400 };
 
 /** Seconds between auto-grow steps, and buildings per step. */
 const GROW_INTERVAL = 0.05;
@@ -366,7 +368,7 @@ export class Game {
 
   /** Price of a road or bridge path (per tile). */
   pathCost(tiles: number, bridge: boolean): number {
-    return this.sim.policies.freeBuilding ? 0 : tiles * (bridge ? ROAD_COST.bridge : ROAD_COST.road);
+    return this.sim.free ? 0 : tiles * (bridge ? ROAD_COST.bridge : ROAD_COST.road);
   }
 
   placeRoad(ax: number, az: number, bx: number, bz: number): Result {
@@ -408,7 +410,7 @@ export class Game {
 
   /** Price of a path or rail line before building it. */
   wayCost(kind: number, ax: number, az: number, bx: number, bz: number): number {
-    if (this.sim.policies.freeBuilding) return 0;
+    if (this.sim.free) return 0;
     let cost = 0;
     for (const [x, z] of this.city.planRoad(ax, az, bx, bz)) {
       if (!this.city.inBounds(x, z)) continue;
@@ -449,7 +451,7 @@ export class Game {
       cells.push([x, z, false]);
       if (!problem) problem = msg;
     };
-    const free = this.sim.policies.freeBuilding;
+    const free = this.sim.free;
     for (const [dx, dz] of bp.roads) {
       const x = ox + dx, z = oz + dz;
       if (!c.inBounds(x, z)) { fail(x, z, "That spot runs off the edge of the map."); continue; }
@@ -528,7 +530,7 @@ export class Game {
       return this.undoable(() => {
         const p = this.terraform.planShape(mode, ax, az, bx, bz);
         if (!p.tiles.length) return this.say(false, p.message);
-        const cost = this.sim.policies.freeBuilding ? 0 : p.cost;
+        const cost = this.sim.free ? 0 : p.cost;
         if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
         this.sim.spend(cost);
         return this.report(this.terraform.applyShape(mode, p.tiles, p.values));
@@ -537,7 +539,7 @@ export class Game {
     return this.undoable(() => {
       const p = this.terraform.plan(mode, ax, az, bx, bz);
       if (!p.tiles.length) return this.say(false, p.message);
-      const cost = this.sim.policies.freeBuilding ? 0 : p.cost;
+      const cost = this.sim.free ? 0 : p.cost;
       if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
       this.sim.spend(cost);
       const r = this.terraform.apply(mode, p.tiles);
@@ -549,7 +551,7 @@ export class Game {
   /** Price of a terrain edit before doing it. */
   terraformCost(mode: TerraMode, ax: number, az: number, bx: number, bz: number): { tiles: number[]; cost: number; message: string } {
     const p = mode === "dig" || mode === "fill" ? this.terraform.plan(mode, ax, az, bx, bz) : this.terraform.planShape(mode, ax, az, bx, bz);
-    return this.sim.policies.freeBuilding ? { ...p, cost: 0 } : p;
+    return this.sim.free ? { ...p, cost: 0 } : p;
   }
 
   /** Lay a power line or a water pipe (two clicks, like a road). Detailed utility mode uses them. */
@@ -557,7 +559,7 @@ export class Game {
     return this.undoable(() => {
       const bit = kind === "power" ? LINE_POWER : LINE_WATER;
       const path = this.city.planRoad(ax, az, bx, bz);
-      const cost = this.sim.policies.freeBuilding ? 0 : this.networks.costOf(bit, path);
+      const cost = this.sim.free ? 0 : this.networks.costOf(bit, path);
       if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
       const r = this.networks.lay(bit, path);
       if (r.ok) {
@@ -569,7 +571,7 @@ export class Game {
   }
 
   lineCost(kind: "power" | "water", ax: number, az: number, bx: number, bz: number): number {
-    if (this.sim.policies.freeBuilding) return 0;
+    if (this.sim.free) return 0;
     return this.networks.costOf(kind === "power" ? LINE_POWER : LINE_WATER, this.city.planRoad(ax, az, bx, bz));
   }
 
@@ -651,6 +653,18 @@ export class Game {
     this.autoGrowing = !this.autoGrowing;
     this.growTimer = 0;
     return this.say(true, this.autoGrowing ? "Auto-grow is building the city. Press again to stop." : `Auto-grow stopped at ${this.city.buildings.size} buildings.`);
+  }
+
+  /**
+   * Choose the difficulty. On a city with nothing built yet (a new game) the starting money follows it; later
+   * it only changes the rules from now on.
+   */
+  setDifficulty(id: DifficultyId): void {
+    if (!isDifficulty(id)) return;
+    const fresh = this.city.buildings.size === 0 && this.sim.history.length === 0;
+    this.sim.difficulty = id;
+    if (fresh || DIFFICULTIES[id].sandbox) this.sim.money = Math.max(fresh ? 0 : this.sim.money, DIFFICULTIES[id].startMoney);
+    this.sim.refresh();
   }
 
   setClockSpeed(index: number): void {

@@ -52,9 +52,12 @@ export interface BuildingSpec {
   residents: number;
   /** People visiting or working here (also adds walkers). */
   visitors: number;
-  /** Price to build (phase 2 budget). */
+  /** Price to build by hand (phase 2 budget; private kinds lowered in phase 4, M; zoned growth is free). */
   cost: number;
-  /** Running cost per day at 100 % funding. */
+  /**
+   * Running cost to the city per day at 100 % funding. Homes, shops, offices and banks are private: the city
+   * only pays for their street cleaning and collection (phase 4, M; they used to cost as much as services).
+   */
   upkeep: number;
   /** Jobs offered. */
   jobs: number;
@@ -65,18 +68,18 @@ export interface BuildingSpec {
 }
 
 export const CATALOG: Record<BuildingKind, BuildingSpec> = {
-  house: { kind: "house", label: "House", category: "homes", w: 1, d: 1, variants: 4, residents: 3, visitors: 0, cost: 800, upkeep: 2, jobs: 0 },
-  apartment: { kind: "apartment", label: "Apartments", category: "homes", w: 2, d: 2, variants: 3, residents: 40, visitors: 0, cost: 6000, upkeep: 10, jobs: 0 },
+  house: { kind: "house", label: "House", category: "homes", w: 1, d: 1, variants: 4, residents: 3, visitors: 0, cost: 400, upkeep: 0.2, jobs: 0 },
+  apartment: { kind: "apartment", label: "Apartments", category: "homes", w: 2, d: 2, variants: 3, residents: 40, visitors: 0, cost: 3500, upkeep: 2, jobs: 0 },
   myhouse: { kind: "myhouse", label: "My house", category: "homes", w: 2, d: 2, variants: 1, residents: 1, visitors: 0, cost: 0, upkeep: 0, jobs: 0 },
-  office: { kind: "office", label: "Office tower", category: "work", w: 2, d: 2, variants: 4, residents: 0, visitors: 30, cost: 12000, upkeep: 20, jobs: 60 },
-  shop_clothing: { kind: "shop_clothing", label: "Clothing shop", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 6, cost: 2500, upkeep: 5, jobs: 8 },
-  shop_furniture: { kind: "shop_furniture", label: "Furniture shop", category: "shops", w: 2, d: 1, variants: 1, residents: 0, visitors: 6, cost: 4000, upkeep: 8, jobs: 10 },
-  shop_appliance: { kind: "shop_appliance", label: "Appliance shop", category: "shops", w: 2, d: 1, variants: 1, residents: 0, visitors: 6, cost: 4000, upkeep: 8, jobs: 10 },
-  cafe: { kind: "cafe", label: "Cafe", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 8, cost: 2000, upkeep: 4, jobs: 6 },
-  bakery: { kind: "bakery", label: "Bakery", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 6, cost: 2000, upkeep: 4, jobs: 6 },
-  grocery: { kind: "grocery", label: "Grocery", category: "shops", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 5000, upkeep: 8, jobs: 14 },
-  bookshop: { kind: "bookshop", label: "Bookshop", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 5, cost: 2200, upkeep: 4, jobs: 5 },
-  bank: { kind: "bank", label: "Bank", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 9000, upkeep: 15, jobs: 30 },
+  office: { kind: "office", label: "Office tower", category: "work", w: 2, d: 2, variants: 4, residents: 0, visitors: 30, cost: 6000, upkeep: 4, jobs: 60 },
+  shop_clothing: { kind: "shop_clothing", label: "Clothing shop", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 6, cost: 1500, upkeep: 1, jobs: 8 },
+  shop_furniture: { kind: "shop_furniture", label: "Furniture shop", category: "shops", w: 2, d: 1, variants: 1, residents: 0, visitors: 6, cost: 2500, upkeep: 1.5, jobs: 10 },
+  shop_appliance: { kind: "shop_appliance", label: "Appliance shop", category: "shops", w: 2, d: 1, variants: 1, residents: 0, visitors: 6, cost: 2500, upkeep: 1.5, jobs: 10 },
+  cafe: { kind: "cafe", label: "Cafe", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 8, cost: 1200, upkeep: 1, jobs: 6 },
+  bakery: { kind: "bakery", label: "Bakery", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 6, cost: 1200, upkeep: 1, jobs: 6 },
+  grocery: { kind: "grocery", label: "Grocery", category: "shops", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 3000, upkeep: 2, jobs: 14 },
+  bookshop: { kind: "bookshop", label: "Bookshop", category: "shops", w: 1, d: 1, variants: 1, residents: 0, visitors: 5, cost: 1300, upkeep: 1, jobs: 5 },
+  bank: { kind: "bank", label: "Bank", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 9000, upkeep: 4, jobs: 30 },
   museum: { kind: "museum", label: "Museum", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 25, cost: 20000, upkeep: 40, jobs: 25, service: { type: "library", radius: 30 } },
   park: { kind: "park", label: "Park", category: "civic", w: 2, d: 2, variants: 2, residents: 0, visitors: 10, cost: 1500, upkeep: 6, jobs: 2, service: { type: "parks", radius: 10 } },
   school: { kind: "school", label: "School", category: "services", w: 3, d: 2, variants: 1, residents: 0, visitors: 30, cost: 15000, upkeep: 40, jobs: 30, service: { type: "education", radius: 28 } },
