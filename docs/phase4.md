@@ -495,7 +495,7 @@ measured in a separate checkout on the same machine and run straight after "afte
 - **Startup**: set-up finished 534 ms after the page started, first frame at 541 ms.
 - **Generation**: auto-grow of the 4,200-building demo city takes 600 ms.
 - **Save and load**:
-  - A full city save is 174 KB of JSON before O1 and 105 KB after.
+  - A full city save is 174 KB of JSON before O1 and 87 KB after (measured, the 4,201-building city).
   - Making it takes 2.7 ms, writing it to localStorage 0.3 ms, parsing it 0.7 ms, and loading it into the game
     8 ms.
 - **Simulation**: 0.3–0.5 ms per update. Over a second of play it costs 0.8–1.7 ms at 1× and at 4×, depending
@@ -510,8 +510,10 @@ measured in a separate checkout on the same machine and run straight after "afte
   stay at 7; news is capped at 40 and mail at 60. **No growth in the second half: no leak found.**
 
 **Changes**:
-- **Save format 3**: buildings are packed into one base64 string, 6 bytes each, instead of a JSON list. The
-  building data is under 40 % of its old size (test), and a whole save goes from 174 KB to 105 KB.
+- **Save format 3**: buildings are packed into one base64 string, 6 bytes each, instead of a JSON list, and the
+  road and tree layers into base64 run lengths (value byte plus a varint count) instead of number lists.
+  Buildings go from about 92 KB to 34 KB; the whole demo-city save goes from 174 KB to 87 KB (a test keeps it
+  under 100 KB).
   - Version 1 and 2 saves (phase 2 and 3) migrate on load and give back the same city (test). A version 3 save
     in an older game is refused with "from a newer Tiny City", as before.
   - Save slots read the building count without unpacking.
@@ -560,6 +562,6 @@ draw calls / triangles). Draw calls and triangles are identical before and after
 - At 1× and 4× the simulation costs are as listed above, and shadow passes are 0–2 per real minute in every
   configuration.
 - **Honest summary**: the render path's JavaScript was already small (1.5–3 ms). O1 shortens the panning
-  spikes, makes saves 40 % smaller and safer, removes idle full saves, and explains the automatic resolution.
+  spikes, makes saves half the size and safer, removes idle full saves, and explains the automatic resolution.
   It does not change draw calls or triangles, so **GPU cost on the Surface should be the same as at the end of
   N**. That is untested on hardware.

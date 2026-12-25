@@ -124,4 +124,22 @@ describe("save versioning", () => {
     const g2 = new Game();
     expect(g2.saveTo(new TinyStore(100)).ok).toBe(false);
   });
+
+  it("map layers pack as base64 varints and read back; old number lists still read", async () => {
+    const { packRle, decodeRle, encodeRle } = await import("../../src/game/save");
+    const a = new Uint8Array(70000);
+    a.fill(3, 100, 40000);
+    a.fill(1, 50000, 50001);
+    const p = packRle(a);
+    expect(decodeRle(p, a.length, 8)).toEqual(a);
+    expect(decodeRle(encodeRle(a), a.length, 8)).toEqual(a);
+    expect(decodeRle("####", a.length, 8)).toBeNull();
+    expect(decodeRle(btoa("\x01\xff"), a.length, 8)).toBeNull();
+    const g = new Game();
+    g.toggleAutoGrow();
+    for (let i = 0; i < 6000 && g.autoGrowing; i++) g.update(0.05);
+    const text = g.exportText();
+    console.log(`full demo city save: ${(text.length / 1024).toFixed(0)} KB`);
+    expect(text.length).toBeLessThan(100 * 1024);
+  });
 });

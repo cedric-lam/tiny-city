@@ -7,9 +7,9 @@ export interface SaveData {
   v: number;
   seed: number;
   size: number;
-  /** Run-length pairs [value, count, value, count, ...]. */
-  roads: number[];
-  trees: number[];
+  /** Run-length pairs [value, count, value, count, ...]; in v3 also as a base64 string (packRle). */
+  roads: number[] | string;
+  trees: number[] | string;
   /** [kind, x, z, rot, variant] per building (v1, v2; filled from `packed` when a v3 save is read). */
   buildings: [string, number, number, number, number][];
   /** v3: kinds used, and per building 6 bytes (kind index, x and z as 16-bit, rot * 16 + variant), base64. */
@@ -48,7 +48,61 @@ export function encodeRle(data: Uint8Array): number[] {
   return out;
 }
 
+/** Run-length pairs as bytes: the value, then the count as a base-128 varint; base64 (v3, phase 4 O). */
+export function packRle(data: Uint8Array): string {
+  const out: number[] = [];
+  let i = 0;
+  while (i < data.length) {
+    const v = data[i];
+    let n = 1;
+    while (i + n < data.length && data[i + n] === v) n++;
+    out.push(v);
+    for (let c = n; ; ) {
+      const b = c & 127;
+      c >>>= 7;
+      if (c) out.push(b | 128);
+      else {
+        out.push(b);
+        break;
+      }
+    }
+    i += n;
+  }
+  let bin = "";
+  for (let k = 0; k < out.length; k += 8192) bin += String.fromCharCode(...out.slice(k, k + 8192));
+  return btoa(bin);
+}
+
+/** The pairs of a packed layer, or null when damaged. */
+function unpackRle(text: string): number[] | null {
+  let bin: string;
+  try {
+    bin = atob(text);
+  } catch {
+    return null;
+  }
+  const pairs: number[] = [];
+  let i = 0;
+  while (i < bin.length) {
+    const v = bin.charCodeAt(i++);
+    let n = 0, shift = 0, b = 128;
+    while (b & 128) {
+      if (i >= bin.length || shift > 28) return null;
+      b = bin.charCodeAt(i++);
+      n |= (b & 127) << shift;
+      shift += 7;
+    }
+    pairs.push(v, n);
+  }
+  return pairs;
+}
+
 export function decodeRle(pairs: unknown, length: number, maxValue: number): Uint8Array | null {
+  if (typeof pairs === "string") {
+    const p = unpackRle(pairs);
+    if (!p) return null;
+    pairs = p;
+  }
   if (!Array.isArray(pairs) || pairs.length % 2 !== 0) return null;
   const out = new Uint8Array(length);
   let i = 0;
@@ -114,8 +168,8 @@ export function makeSave(city: City, hour: number, clockSpeed: number, view?: un
     v: SAVE_VERSION,
     seed: city.seed,
     size: city.size,
-    roads: encodeRle(city.roads),
-    trees: encodeRle(city.trees),
+    roads: packRle(city.roads),
+    trees: packRle(city.trees),
     buildings: [],
     packed: packBuildings(list),
     count: list.length,
