@@ -1,0 +1,134 @@
+// City generator section of the Settings sheet (phase 3, E2): seed, map, size, mix, block size and services.
+// Generating replaces the current city; the old save is kept as a backup first. A different map seed needs a
+// fresh start of the page (the map is made when the game starts), so the choice is stored and the page reloads.
+import type { GrowOptions } from "../game/autogrow";
+import { SAVE_KEY } from "../game/config";
+import type { Game } from "../game/game";
+import { el } from "./hud";
+import { t, translateMessage } from "./i18n";
+import { confirmBox } from "./modal";
+
+export const PENDING_KEY = "tiny-city.pending-gen";
+export const BACKUP_KEY = "tiny-city.save.backup";
+
+export interface PendingGen {
+  map: number;
+  seed: number;
+  opts: GrowOptions;
+}
+
+const SIZES = { small: 600, town: 1500, city: 4200 } as const;
+const BLOCKS = { small: 6, normal: 7, large: 9 } as const;
+
+/** Read (and clear) a generator run waiting for the page to restart on a new map. Validated: it is storage. */
+export function takePending(): PendingGen | null {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    localStorage.removeItem(PENDING_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    const int = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 31 ? (v as number) : null);
+    const map = int(d?.map), seed = int(d?.seed);
+    if (map === null || seed === null) return null;
+    const o = d.opts ?? {};
+    const opts: GrowOptions = {
+      maxBuildings: Object.values(SIZES).includes(o.maxBuildings) ? o.maxBuildings : 1500,
+      spacing: Object.values(BLOCKS).includes(o.spacing) ? o.spacing : 7,
+      mix: ["balanced", "homes", "commerce", "green"].includes(o.mix) ? o.mix : "balanced",
+      services: o.services === true,
+    };
+    return { map, seed, opts };
+  } catch {
+    return null;
+  }
+}
+
+/** The map seed of the saved city, so the game starts on the right map. */
+export function savedMapSeed(fallback: number): number {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    const s = raw ? JSON.parse(raw)?.seed : undefined;
+    return Number.isInteger(s) && s >= 0 && s < 2 ** 31 ? s : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function generatorSection(game: Game, done: () => void): () => HTMLElement {
+  const state = { seed: Math.floor(Math.random() * 1e6), map: game.city.seed, newMap: false, size: "town" as keyof typeof SIZES, block: "normal" as keyof typeof BLOCKS, mix: "balanced" as NonNullable<GrowOptions["mix"]>, services: true };
+  return () => {
+    const sec = el("section", { id: "generator" });
+    sec.append(el("h2", {}, t("gen.title")));
+    const row = (label: string, input: HTMLElement) => {
+      const l = el("label", { class: "kv" });
+      l.append(el("span", {}, label), input);
+      sec.append(l);
+    };
+    const num = (v: number, on: (n: number) => void) => {
+      const i = el("input", { type: "number", min: "0", max: "2147483646", step: "1", value: String(v) }) as HTMLInputElement;
+      i.addEventListener("change", () => on(Math.max(0, Math.min(2147483646, Math.floor(Number(i.value) || 0)))));
+      return i;
+    };
+    const select = <T extends string>(value: T, options: [T, string][], on: (v: T) => void) => {
+      const s = el("select") as HTMLSelectElement;
+      for (const [v, label] of options) s.append(el("option", { value: v }, label));
+      s.value = value;
+      s.addEventListener("change", () => on(s.value as T));
+      return s;
+    };
+    const seedIn = num(state.seed, (n) => (state.seed = n));
+    seedIn.id = "gen-seed";
+    const dice = el("button", { id: "gen-random" }, "🎲");
+    dice.setAttribute("aria-label", t("gen.random"));
+    dice.addEventListener("click", () => {
+      state.seed = Math.floor(Math.random() * 1e6);
+      seedIn.value = String(state.seed);
+    });
+    const seedRow = el("span", { class: "row" });
+    seedRow.append(seedIn, dice);
+    row(t("gen.seed"), seedRow);
+    const mapSel = select(state.newMap ? "new" : "same", [["same", t("gen.sameMap")], ["new", t("gen.newMap")]], (v) => {
+      state.newMap = v === "new";
+      mapIn.disabled = !state.newMap;
+    });
+    row(t("gen.map"), mapSel);
+    const mapIn = num(state.map, (n) => (state.map = n));
+    mapIn.disabled = !state.newMap;
+    row(t("gen.mapSeed"), mapIn);
+    row(t("gen.size"), select(state.size, [["small", t("gen.small")], ["town", t("gen.town")], ["city", t("gen.city")]], (v) => (state.size = v)));
+    row(t("gen.mix"), select(state.mix, [["balanced", t("gen.balanced")], ["homes", t("gen.homes")], ["commerce", t("gen.commerce")], ["green", t("gen.green")]], (v) => (state.mix = v)));
+    row(t("gen.blocks"), select(state.block, [["small", t("gen.blockSmall")], ["normal", t("gen.blockNormal")], ["large", t("gen.blockLarge")]], (v) => (state.block = v)));
+    const svc = el("input", { type: "checkbox" }) as HTMLInputElement;
+    svc.checked = state.services;
+    svc.addEventListener("change", () => (state.services = svc.checked));
+    row(t("gen.services"), svc);
+    const go = el("button", { id: "gen-go", class: "danger" }, t("gen.go"));
+    const status = el("div", { class: "note", role: "status" });
+    go.addEventListener("click", async () => {
+      if (!(await confirmBox(t("gen.confirm"), t("gen.go")))) return;
+      try {
+        const old = localStorage.getItem(SAVE_KEY);
+        if (old) localStorage.setItem(BACKUP_KEY, old);
+      } catch {
+        // Storage blocked: nothing to back up.
+      }
+      const opts: GrowOptions = { maxBuildings: SIZES[state.size], spacing: BLOCKS[state.block], mix: state.mix, services: state.services };
+      if (state.newMap && state.map !== game.city.seed) {
+        try {
+          localStorage.setItem(PENDING_KEY, JSON.stringify({ map: state.map, seed: state.seed, opts }));
+          localStorage.removeItem(SAVE_KEY);
+        } catch {
+          status.textContent = translateMessage("Could not save: the browser refused (storage full or blocked).");
+          return;
+        }
+        location.reload();
+        return;
+      }
+      const r = game.generateCity(state.seed, opts);
+      status.textContent = translateMessage(r.message);
+      done();
+    });
+    sec.append(go, status, el("div", { class: "note" }, t("gen.note")));
+    return sec;
+  };
+}

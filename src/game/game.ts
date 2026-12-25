@@ -1,5 +1,5 @@
 // The whole simulation: city, clock, traffic and auto-grow. main.ts calls update(dt) once per frame.
-import { AutoGrow } from "./autogrow";
+import { AutoGrow, type GrowOptions } from "./autogrow";
 import { CATALOG, footprint, type BuildingKind } from "./catalog";
 import { City, type Result } from "./city";
 import { Clock } from "./clock";
@@ -447,6 +447,22 @@ export class Game {
 
   private do_expandMyHouse(): Result {
     return this.report(this.city.expandMyHouse());
+  }
+
+  /**
+   * Seeded city generator (phase 3, E2): a fresh city on this map, grown with the options. The same seed and
+   * options always give the same city. Replaces the current city (the UI backs the save up first).
+   */
+  generateCity(seed: number, opts: GrowOptions = {}): Result {
+    this.newCity();
+    const s = (Math.floor(Math.abs(seed)) % 2147483647) >>> 0;
+    this.city.rng.state = (s * 2654435761 + 12345) >>> 0 || 1;
+    const grower = new AutoGrow(this.city, { ...opts, salt: s % 100000 });
+    for (let i = 0; i < 2000; i++) if (grower.step(60).finished) break;
+    this.sim.refresh();
+    this.undoStack = [];
+    this.redoStack = [];
+    return this.say(true, `Generated a city from seed ${s}: ${this.city.buildings.size} buildings.`);
   }
 
   toggleAutoGrow(): Result {

@@ -7,9 +7,26 @@ import { DISTRICTS } from "./districts";
 import { hash2, weightedPick } from "./rng";
 import { NEIGHBOURS, Tile, isWater } from "./terrain";
 
-const B = AUTOGROW.blockSpacing;
 /** Lattice lines sit at x = OFFSET + k * B (and the same for z). */
 const OFFSET = 3;
+
+/** City generator options (phase 3, E2). The defaults reproduce the original auto-grow exactly. */
+export interface GrowOptions {
+  /** Distance between road lattice lines (block size + 1). */
+  spacing?: number;
+  /** Stop at this many buildings. */
+  maxBuildings?: number;
+  /** Shift the district themes: more homes, more shops and offices, or more parks and trees. */
+  mix?: "balanced" | "homes" | "commerce" | "green";
+  /** Varies the road layout and block order for the same map. */
+  salt?: number;
+  /** Also build schools, clinics, fire and police stations, libraries and bus stops. */
+  services?: boolean;
+}
+
+const HOMES = new Set<BuildingKind>(["house", "apartment"]);
+const COMMERCE = new Set<BuildingKind>(["office", "bank", "cafe", "bakery", "grocery", "bookshop", "shop_clothing", "shop_furniture", "shop_appliance"]);
+const SERVICES: [BuildingKind, number][] = [["busstop", 0.5], ["school", 0.12], ["clinic", 0.12], ["fire", 0.07], ["police", 0.07], ["library", 0.08]];
 
 export interface GrowResult {
   placed: number;
@@ -22,9 +39,15 @@ export class AutoGrow {
   private deadEdges = new Set<number>();
   private doneBlocks = new Set<number>();
   private readonly lines: number;
+  private readonly B: number;
+  private readonly max: number;
+  private readonly salt: number;
 
-  constructor(private city: City) {
-    this.lines = Math.floor((city.size - 1 - OFFSET) / B) + 1;
+  constructor(private city: City, private opts: GrowOptions = {}) {
+    this.B = Math.max(5, Math.min(12, Math.round(opts.spacing ?? AUTOGROW.blockSpacing)));
+    this.max = Math.max(10, Math.min(AUTOGROW.maxBuildings, Math.round(opts.maxBuildings ?? AUTOGROW.maxBuildings)));
+    this.salt = Math.round(opts.salt ?? 0);
+    this.lines = Math.floor((city.size - 1 - OFFSET) / this.B) + 1;
   }
 
   /** Forget what was tried, after a load or a clear. */
@@ -40,13 +63,13 @@ export class AutoGrow {
   }
 
   private lineCoord(k: number): number {
-    return OFFSET + k * B;
+    return OFFSET + k * this.B;
   }
 
   /** Grow by about `budget` buildings. */
   step(budget: number): GrowResult {
     const result: GrowResult = { placed: 0, roads: 0, finished: false };
-    if (this.city.buildings.size >= AUTOGROW.maxBuildings) return { ...result, finished: true };
+    if (this.city.buildings.size >= this.max) return { ...result, finished: true };
     if (!this.hasLatticeRoad() && !this.seed()) return { ...result, finished: true };
     let guard = 0;
     while (result.placed < budget && guard++ < 50) {
@@ -54,7 +77,7 @@ export class AutoGrow {
       if (block >= 0) {
         result.placed += this.fillBlock(block);
         this.doneBlocks.add(block);
-        if (this.city.buildings.size >= AUTOGROW.maxBuildings) return { ...result, finished: true };
+        if (this.city.buildings.size >= this.max) return { ...result, finished: true };
         continue;
       }
       const roads = this.extendRoads(4);
@@ -101,7 +124,7 @@ export class AutoGrow {
     const [dx, dz] = NEIGHBOURS[dir];
     const x = this.lineCoord(i);
     const z = this.lineCoord(j);
-    return this.city.isRoad(x + dx, z + dz) && this.city.isRoad(x + dx * B, z + dz * B);
+    return this.city.isRoad(x + dx, z + dz) && this.city.isRoad(x + dx * this.B, z + dz * this.B);
   }
 
   /** Extend up to `count` edges from road junctions nearest the centre. Returns edges built. */
@@ -116,9 +139,9 @@ export class AutoGrow {
         for (let dir = 0; dir < 4; dir++) {
           if (this.deadEdges.has(this.edgeKey(i, j, dir)) || this.edgeBuilt(i, j, dir)) continue;
           const [dx, dz] = NEIGHBOURS[dir];
-          const mx = x + dx * (B / 2);
-          const mz = z + dz * (B / 2);
-          const jitter = hash2(i * 4 + dir, j, this.city.seed) * 14;
+          const mx = x + dx * (this.B / 2);
+          const mz = z + dz * (this.B / 2);
+          const jitter = hash2(i * 4 + dir, j, this.city.seed + this.salt) * 14;
           candidates.push({ i, j, dir, rank: Math.hypot(mx - c.x, mz - c.z) + jitter });
         }
       }
@@ -140,7 +163,7 @@ export class AutoGrow {
     const z0 = this.lineCoord(j);
     const path: [number, number][] = [];
     let water = 0;
-    for (let k = 1; k <= B * 3; k++) {
+    for (let k = 1; k <= this.B * 3; k++) {
       const x = x0 + dx * k;
       const z = z0 + dz * k;
       if (!this.city.inBounds(x, z)) return false;
@@ -152,8 +175,8 @@ export class AutoGrow {
         if (water > AUTOGROW.maxBridge) return false;
       }
       path.push([x, z]);
-      if (k % B === 0 && t === Tile.Grass) break;
-      if (k === B * 3) return false;
+      if (k % this.B === 0 && t === Tile.Grass) break;
+      if (k === this.B * 3) return false;
     }
     const hasWater = path.some(([x, z]) => isWater(this.city.tile(x, z)));
     const hasBeach = path.some(([x, z]) => this.city.tile(x, z) === Tile.Beach);
@@ -168,12 +191,12 @@ export class AutoGrow {
   private blockSides(bi: number, bj: number): number {
     const x0 = this.lineCoord(bi);
     const z0 = this.lineCoord(bj);
-    const mid = Math.floor(B / 2);
+    const mid = Math.floor(this.B / 2);
     let n = 0;
     if (this.city.isRoad(x0 + mid, z0)) n++;
-    if (this.city.isRoad(x0 + mid, z0 + B)) n++;
+    if (this.city.isRoad(x0 + mid, z0 + this.B)) n++;
     if (this.city.isRoad(x0, z0 + mid)) n++;
-    if (this.city.isRoad(x0 + B, z0 + mid)) n++;
+    if (this.city.isRoad(x0 + this.B, z0 + mid)) n++;
     return n;
   }
 
@@ -186,9 +209,9 @@ export class AutoGrow {
         const key = bj * this.lines + bi;
         if (this.doneBlocks.has(key)) continue;
         if (this.blockSides(bi, bj) < 2) continue;
-        const cx = this.lineCoord(bi) + B / 2;
-        const cz = this.lineCoord(bj) + B / 2;
-        const rank = Math.hypot(cx - c.x, cz - c.z) + hash2(bi, bj, this.city.seed + 5) * 10;
+        const cx = this.lineCoord(bi) + this.B / 2;
+        const cz = this.lineCoord(bj) + this.B / 2;
+        const rank = Math.hypot(cx - c.x, cz - c.z) + hash2(bi, bj, this.city.seed + 5 + this.salt) * 10;
         if (rank < bestRank) {
           bestRank = rank;
           best = key;
@@ -203,8 +226,8 @@ export class AutoGrow {
     const bj = (key - bi) / this.lines;
     const x0 = this.lineCoord(bi) + 1;
     const z0 = this.lineCoord(bj) + 1;
-    const x1 = x0 + B - 2;
-    const z1 = z0 + B - 2;
+    const x1 = x0 + this.B - 2;
+    const z1 = z0 + this.B - 2;
     let placed = 0;
     const city = this.city;
     const inBlock = (x: number, z: number, w: number, d: number) => x >= x0 && z >= z0 && x + w - 1 <= x1 && z + d - 1 <= z1;
@@ -220,7 +243,8 @@ export class AutoGrow {
         else if (city.isRoad(x - 1, z)) rot = 3;
         if (rot < 0) continue;
         const district = DISTRICTS[city.terrain.district[city.index(x, z)]];
-        const options = Object.entries(district.theme).map(([k, w]) => ({ item: k as BuildingKind, weight: w as number }));
+        const options = Object.entries(district.theme).map(([k, w]) => ({ item: k as BuildingKind, weight: this.weight(k as BuildingKind, w as number) }));
+        if (this.opts.services) for (const [k, w] of SERVICES) options.push({ item: k, weight: w });
         const kind = weightedPick(options, city.rng.next());
         if (this.tryPlace(kind, x, z, rot, inBlock) || this.tryPlace("house", x, z, rot, inBlock)) placed++;
       }
@@ -230,10 +254,18 @@ export class AutoGrow {
       for (let x = x0; x <= x1; x++) {
         if (city.tile(x, z) !== Tile.Grass || city.buildingAt(x, z) || city.isRoad(x, z)) continue;
         if (city.trees[city.index(x, z)]) continue;
-        if (city.rng.next() < 0.6) city.placeTree(x, z);
+        if (city.rng.next() < (this.opts.mix === "green" ? 0.85 : 0.6)) city.placeTree(x, z);
       }
     }
     return placed;
+  }
+
+  private weight(kind: BuildingKind, w: number): number {
+    const mix = this.opts.mix ?? "balanced";
+    if (mix === "homes" && HOMES.has(kind)) return w * 3;
+    if (mix === "commerce" && COMMERCE.has(kind)) return w * 3;
+    if (mix === "green" && (kind === "park" || kind === "plaza")) return w * 6 + 1;
+    return w;
   }
 
   private tryPlace(kind: BuildingKind, x: number, z: number, rot: number, inBlock: (x: number, z: number, w: number, d: number) => boolean): boolean {

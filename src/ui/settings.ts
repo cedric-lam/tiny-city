@@ -295,5 +295,14 @@ export class SettingsSheet {
       packs.append(ul);
     }
     b.append(packs);
+    for (const f of this.extra) b.append(f());
+  }
+
+  /** More sections added by main (city generator, scenarios). */
+  extra: (() => HTMLElement)[] = [];
+
+  /** Redraw if open (after a generator run or a scenario change). */
+  refresh(): void {
+    if (this.open) this.render();
   }
 }

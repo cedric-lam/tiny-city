@@ -2,6 +2,8 @@
 import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
 import { HomeRoom } from "./ui/home-room";
+import { generatorSection, savedMapSeed, takePending } from "./ui/generator";
+import { WORLD_SEED } from "./game/config";
 import type { OverlayMode } from "./render/overlay";
 import { LANGS, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
@@ -34,7 +36,9 @@ setLang(readLang());
 const AUTOSAVE_DELAY = 1.2;
 
 const app = document.getElementById("app")!;
-const game = new Game();
+// A generator run on a new map waits for this start; otherwise start on the map of the saved city.
+const pendingGen = takePending();
+const game = new Game(pendingGen ? pendingGen.map : savedMapSeed(WORLD_SEED));
 const view = new CityRenderer(app, game);
 const input = new BoardInput(game, view, view.renderer.domElement);
 const labels = new Labels(document.body, game, view);
@@ -158,6 +162,14 @@ settingsSheet.onImported = (v) => {
   saveNow();
 };
 hud.addSideButton("set.open", () => settingsSheet.toggle(), "open-settings");
+settingsSheet.extra.push(
+  generatorSection(game, () => {
+    saveNow();
+    const t0 = game.city.myHouse ?? [...game.city.buildings.values()][0];
+    if (t0) view.focus(t0.x, t0.z, 80);
+    settingsSheet.refresh();
+  }),
+);
 const lifePanel = new LifePanel(game);
 const homeRoom = new HomeRoom(game);
 lifePanel.onOpenHome = () => {
@@ -264,7 +276,10 @@ hud.setQuality(quality);
 
 // Load the saved city if there is one.
 try {
-  if (localStorage.getItem("tiny-city.save")) {
+  if (pendingGen) {
+    game.generateCity(pendingGen.seed, pendingGen.opts);
+    saveNow();
+  } else if (localStorage.getItem("tiny-city.save")) {
     const r = game.loadFrom(localStorage);
     if (r.ok) view.setView(r.view);
   } else {
