@@ -11,7 +11,7 @@ function summary(text: string | null): { day: number; buildings: number; map: nu
   if (!text) return null;
   try {
     const d = JSON.parse(text);
-    return { day: Math.floor(Number(d.day) || 0) + 1, buildings: Array.isArray(d.buildings) ? d.buildings.length : 0, map: Number(d.seed) || 0 };
+    return { day: Math.floor(Number(d.day) || 0) + 1, buildings: Number.isInteger(d.count) ? d.count : Array.isArray(d.buildings) ? d.buildings.length : 0, map: Number(d.seed) || 0 };
   } catch {
     return null;
   }

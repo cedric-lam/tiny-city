@@ -478,8 +478,88 @@ assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
 |---|---|---|
 | N1 building looks | done (anime look; classic reuses its models) | `b2230b6` |
 | N2 district kits, shrine, night market | done | `914c02e`, `db2562f` |
-| N3 story, festivals, items, recipes, wildlife, radio, paper, mail | done; resident looks, interiors and new pets not attempted | this commit |
-| N4 scenarios, generator presets, sample packs | done | this commit |
+| N3 story, festivals, items, recipes, wildlife, radio, paper, mail | done; resident looks, interiors and new pets not attempted | `d4c3da9` |
+| N4 scenarios, generator presets, sample packs | done | `d4c3da9` |
 
 Performance: measured after N1 and unchanged since (N2–N4 add no rendering unless the new buildings are
 placed, and those are merged into the chunk meshes like the rest). Balanced is no slower than phase 3 K.
+
+## Checkpoint O — performance
+
+All numbers are headless Chromium with SwiftShader (software GPU) on the build machine. They show **JavaScript
+cost, draw calls, triangles and counts**; frame rates here mean nothing. "Before" is `d4c3da9` (end of N),
+measured in a separate checkout on the same machine and run straight after "after".
+
+### O1 Profile, saves, adaptive quality and hot paths (done)
+**Profile** (`oprof.mjs`, `cpuprof.mjs`, `frameloop.mjs`, `omatrix.mjs`; the grown 4,201-building demo city):
+- **Startup**: set-up finished 534 ms after the page started, first frame at 541 ms.
+- **Generation**: auto-grow of the 4,200-building demo city takes 600 ms.
+- **Save and load**:
+  - A full city save is 174 KB of JSON before O1 and 105 KB after.
+  - Making it takes 2.7 ms, writing it to localStorage 0.3 ms, parsing it 0.7 ms, and loading it into the game
+    8 ms.
+- **Simulation**: 0.3–0.5 ms per update. Over a second of play it costs 0.8–1.7 ms at 1× and at 4×, depending
+  on the preset (traffic agents).
+- **Main loop**: 5.2 ms of JavaScript per frame before and 5.2 ms after (median 5.0 → 4.6 ms), Balanced,
+  default view, 4×. A CPU profile of 12 s of play finds no single hot spot: traffic instancing 0.7 ms a frame,
+  the HUD 0.3 ms, reading `performance.memory` 0.26 ms (now twice a second), and saving.
+- **Shadow redraws**: 1 pass per real minute at 1× and 2 at 4× (Balanced and High); 0 on Low and in the
+  classic look.
+- **Memory and long sessions**: after warm-up the JS heap is 178 MB. It is 190 MB after 15 in-game days at 20×
+  with panning (new chunks built) and 191 MB after 15 more days. GPU geometries go 126 → 131 → 131 and textures
+  stay at 7; news is capped at 40 and mail at 60. **No growth in the second half: no leak found.**
+
+**Changes**:
+- **Save format 3**: buildings are packed into one base64 string, 6 bytes each, instead of a JSON list. The
+  building data is under 40 % of its old size (test), and a whole save goes from 174 KB to 105 KB.
+  - Version 1 and 2 saves (phase 2 and 3) migrate on load and give back the same city (test). A version 3 save
+    in an older game is refused with "from a newer Tiny City", as before.
+  - Save slots read the building count without unpacking.
+- **Full storage**: when the browser refuses a save, the game removes the spare copies one at a time (the
+  damaged copy, the generator backup, the previous save) and tries again. It then says "Saved. Storage was full,
+  so spare backup copies were removed." (translated). If the save still does not fit, it shows the existing
+  clear refusal. Tested with a size-limited store.
+- **Idle saves**: the camera was saved every 15 s by rewriting the whole save, even with nothing changed. It
+  now saves only when the view moved (city changes still autosave as before).
+- **Chunk merges**: building the merged chunk meshes made two small arrays per vertex. It now writes straight
+  into the buffers, and the picture is unchanged: before/after screenshots differ only in moving cars, walkers
+  and petals. Worst frames while panning, before → after: Balanced default 12.8 → 10.2 ms, closer 11.0 →
+  5.5 ms; Low 13.4 → 10.4 ms; High 14.6 → 13.3 ms.
+- **HUD**: text is written to the page only when it changed, and the heap size is read twice a second.
+- **Automatic quality, explained and overridable**:
+  - The profiler line now says why the resolution is what it is: "full", "auto: lowered at 38 fps", "auto:
+    raised at 60 fps", "auto: held for 120 s (frame rate on the edge)" or "set by you (80%)".
+  - With automatic quality off, **Settings → Resolution** sets 100 / 90 / 80 / 70 / 60 %.
+  - The phase-3 anti-oscillation rules are unchanged; they are already tested and step one 10 % step at a time.
+
+**Render matrix** (`omatrix.mjs`; JS ms of one `render()` call, mean of 12 frames, with the worst in brackets;
+draw calls / triangles). Draw calls and triangles are identical before and after, so one value is shown:
+
+| Config | View | Day still | Day pan | Dusk still | Dusk pan | Night still | Night pan | Calls / tris (day still) |
+|---|---|---|---|---|---|---|---|---|
+| Low before | default | 1.87 | 4.27 (13.4) | 1.73 | 2.57 | 1.60 | 2.57 | 81 / 684k |
+| Low after | default | 1.65 | 3.88 (10.4) | 1.70 | 2.48 | 1.65 | 2.33 | 81 / 684k |
+| Low before | closer | 2.22 | 2.30 | 1.77 | 2.54 | 1.72 | 2.37 | 100 / 731k |
+| Low after | closer | 1.72 | 2.24 | 1.66 | 2.45 | 1.65 | 2.52 | 100 / 731k |
+| Balanced before | default | 2.11 | 4.54 (12.8) | 2.28 | 3.01 | 2.05 | 2.76 | 112 / 880k |
+| Balanced after | default | 2.32 | 4.63 (10.2) | 2.03 | 3.04 | 1.95 | 2.97 | 112 / 880k |
+| Balanced before | closer | 2.12 | 3.58 (11.0) | 2.23 | 2.72 | 2.34 | 2.70 | 119 / 891k |
+| Balanced after | closer | 2.11 | 2.93 (5.5) | 2.30 | 2.88 | 2.49 | 2.68 | 119 / 891k |
+| High before | default | 11.63* | 5.23 (14.6) | 3.17 | 3.98 | 3.07 | 3.77 | 178 / 1,236k |
+| High after | default | 9.30* | 5.43 (13.3) | 3.24 | 4.01 | 3.01 | 3.92 | 183 / 1,262k |
+| High before | closer | 2.97 | 3.89 | 3.21 | 3.70 | 3.17 | 3.73 | 165 / 1,153k |
+| High after | closer | 3.03 | 3.65 | 3.19 | 3.65 | 3.07 | 3.99 | 165 / 1,154k |
+| classic before | default | 1.55 | 2.63 | 1.52 | 2.78 | 1.47 | 2.58 | 75 / 478k |
+| classic after | default | 1.59 | 2.64 | 1.67 | 2.76 | 1.62 | 2.65 | 75 / 478k |
+| classic before | closer | 1.53 | 1.95 | 1.52 | 2.12 | 1.48 | 2.10 | 90 / 411k |
+| classic after | closer | 1.55 | 2.08 | 1.64 | 2.38 | 1.53 | 2.18 | 90 / 410k |
+
+\* High's first cell still includes building its wide detailed area.
+
+- Dusk and night add 5–25 draw calls: lit windows, signs and halos.
+- At 1× and 4× the simulation costs are as listed above, and shadow passes are 0–2 per real minute in every
+  configuration.
+- **Honest summary**: the render path's JavaScript was already small (1.5–3 ms). O1 shortens the panning
+  spikes, makes saves 40 % smaller and safer, removes idle full saves, and explains the automatic resolution.
+  It does not change draw calls or triangles, so **GPU cost on the Surface should be the same as at the end of
+  N**. That is untested on hardware.

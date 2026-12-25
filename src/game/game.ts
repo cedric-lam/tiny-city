@@ -716,6 +716,18 @@ export class Game {
       }
       store.setItem(SAVE_KEY, json);
     } catch {
+      // Storage full (phase 4, O): remove the spare copies one at a time (damaged copy, generator backup, previous
+      // save) and try again; the city itself matters most.
+      for (const k of [DAMAGED_KEY, BACKUP_KEY, PREV_KEY]) {
+        try {
+          if (store.getItem(k) === null) continue;
+          store.removeItem?.(k);
+          store.setItem(SAVE_KEY, json);
+          return this.say(true, "Saved. Storage was full, so spare backup copies were removed.");
+        } catch {
+          // Still full: try the next copy.
+        }
+      }
       return this.say(false, "Could not save: the browser refused (storage full or blocked).");
     }
     return { ok: true, message: "Saved." };

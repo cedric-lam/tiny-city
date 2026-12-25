@@ -20,7 +20,7 @@ class Counter implements GameSystem {
 }
 
 describe("save versioning", () => {
-  it("current version is 2", () => expect(SAVE_VERSION).toBe(2));
+  it("current version is 3", () => expect(SAVE_VERSION).toBe(3));
 
   it("a version-1 save from rounds 1-5 loads and gets day 0 and empty extensions", () => {
     const g = new Game();
@@ -35,10 +35,10 @@ describe("save versioning", () => {
   });
 
   it("migration does not change its input", () => {
-    const raw = { v: 1, x: 1 };
+    const raw = { v: 1, x: 1, buildings: [["house", 3, 4, 0, 1]] };
     const m = migrateSave(raw);
     expect(m.ok).toBe(true);
-    expect(raw).toEqual({ v: 1, x: 1 });
+    expect(raw).toEqual({ v: 1, x: 1, buildings: [["house", 3, 4, 0, 1]] });
   });
 
   it("a save from a newer game is refused with a clear message and changes nothing", () => {
@@ -82,5 +82,46 @@ describe("save versioning", () => {
     expect(g.clock.day).toBe(1);
     g.clock.setDayOfYear(10);
     expect(g.clock.dayOfYear).toBe(10);
+  });
+
+  it("v3 packs buildings: same city back, a quarter of the size, and v2 saves still load (phase 4, O)", async () => {
+    const { packBuildings, unpackBuildings } = await import("../../src/game/save");
+    const list: [string, number, number, number, number][] = [["house", 0, 0, 0, 7], ["office", 255, 300, 3, 5], ["nightmarket", 1000, 2, 1, 0]];
+    expect(unpackBuildings(packBuildings(list))).toEqual(list);
+    expect(unpackBuildings({ kinds: ["house"], data: "!!" })).toBeNull();
+    expect(unpackBuildings({ kinds: [], data: btoa("\x00\x00\x00\x00\x00\x00") })).toBeNull();
+    const g = new Game();
+    g.toggleAutoGrow();
+    for (let i = 0; i < 400 && g.autoGrowing; i++) g.update(0.05);
+    const v3 = g.exportText();
+    const d3 = JSON.parse(v3);
+    expect(d3.v).toBe(3);
+    expect(d3.count).toBe(g.city.buildings.size);
+    // The same city as a v2 save (plain building list).
+    const v2 = JSON.stringify({ ...d3, v: 2, packed: undefined, count: undefined, buildings: [...g.city.buildings.values()].map((b) => [b.kind, b.x, b.z, b.rot, b.variant]) });
+    const listBytes = JSON.stringify(JSON.parse(v2).buildings).length, packedBytes = JSON.stringify(d3.packed).length;
+    expect(packedBytes).toBeLessThan(listBytes * 0.4);
+    for (const text of [v3, v2]) {
+      const h = new Game();
+      expect(h.importText(text).ok).toBe(true);
+      expect(h.city.buildings.size).toBe(g.city.buildings.size);
+      expect([...h.city.buildings.values()].map((b) => `${b.kind}${b.x},${b.z},${b.rot},${b.variant}`).sort()).toEqual([...g.city.buildings.values()].map((b) => `${b.kind}${b.x},${b.z},${b.rot},${b.variant}`).sort());
+    }
+  });
+
+  it("a full store: spare copies are removed so the city still saves; otherwise a clear refusal", async () => {
+    const { TinyStore } = await import("./helpers");
+    const g = new Game();
+    g.toggleAutoGrow();
+    for (let i = 0; i < 200 && g.autoGrowing; i++) g.update(0.05);
+    const size = g.exportText().length;
+    const store = new TinyStore(size * 2.2);
+    store.data.set("tiny-city.save.backup", "x".repeat(size));
+    store.data.set("tiny-city.save.prev", "y".repeat(Math.floor(size * 0.9)));
+    const r = g.saveTo(store);
+    expect(r.ok, r.message).toBe(true);
+    expect(store.getItem("tiny-city.save")).toBe(g.exportText());
+    const g2 = new Game();
+    expect(g2.saveTo(new TinyStore(100)).ok).toBe(false);
   });
 });

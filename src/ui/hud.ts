@@ -3,6 +3,7 @@
 import { CATALOG, MY_HOUSE_MAX_LEVEL, type BuildingKind } from "../game/catalog";
 import { CLOCK, type Quality } from "../game/config";
 import type { Game } from "../game/game";
+import type { AdaptiveReason } from "../render/adaptive";
 import type { PerfNumbers } from "../render/city-renderer";
 import { LANGS, getLang, onLangChange, t, translateMessage, type Lang, type StringKey } from "./i18n";
 import { PALETTE, PAN_HINT, type Tool, type ToolButton } from "./tools";
@@ -36,9 +37,34 @@ const LEVEL_NAMES: Record<Lang, string[]> = {
 };
 
 /** JS heap in use (Chromium only; elsewhere "n/a"). */
+/** The profiler's line on why the resolution is what it is (phase 4, O). */
+function reasonText(r: AdaptiveReason | undefined): string {
+  if (!r) return "";
+  switch (r.key) {
+    case "full": return t("adapt.full");
+    case "down": return t("adapt.down", { fps: r.fps });
+    case "up": return t("adapt.up", { fps: r.fps });
+    case "frozen": return t("adapt.frozen", { s: r.seconds });
+    case "manual": return t("adapt.manual", { pct: r.pct });
+  }
+}
+
+let memAt = -Infinity;
+let memText = "n/a";
+/** JS heap in MB, read twice a second (reading performance.memory every frame cost about 0.3 ms; phase 4, O). */
 function memoryText(): string {
-  const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
-  return m ? `${Math.round(m.usedJSHeapSize / 1048576)} MB` : "n/a";
+  const now = performance.now();
+  if (now - memAt > 500) {
+    memAt = now;
+    const m = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    memText = m ? `${Math.round(m.usedJSHeapSize / 1048576)} MB` : "n/a";
+  }
+  return memText;
+}
+
+/** Set text only when it changed (no DOM work on most frames). */
+function setText(e: HTMLElement, text: string): void {
+  if (e.textContent !== text) e.textContent = text;
 }
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] {
@@ -339,8 +365,7 @@ export class Hud {
 
   update(game: Game, perf: PerfNumbers, extra: { trees: number; roadChunks: number }): void {
     const s = game.city.stats();
-    this.stats.textContent = t("hud.stats", { buildings: s.buildings.toLocaleString(), residents: s.residents.toLocaleString() }) + "\n";
-    this.stats.textContent += t("hud.stats2", { roads: (s.roads + s.bridges).toLocaleString(), bridges: s.bridges, trees: extra.trees.toLocaleString() });
+    setText(this.stats, t("hud.stats", { buildings: s.buildings.toLocaleString(), residents: s.residents.toLocaleString() }) + "\n" + t("hud.stats2", { roads: (s.roads + s.bridges).toLocaleString(), bridges: s.bridges, trees: extra.trees.toLocaleString() }));
     this.stats.style.whiteSpace = "pre-line";
 
     const clock = game.clock;
@@ -358,7 +383,7 @@ export class Hud {
     this.myHouseLevel.textContent = house ? t("hud.level", { level: `${lvl}/${MY_HOUSE_MAX_LEVEL}`, name: LEVEL_NAMES[getLang()][lvl - 1] }) : t("hud.notPlaced");
     this.expandButton.disabled = lvl >= MY_HOUSE_MAX_LEVEL;
 
-    this.perf.textContent = t("hud.perf", {
+    setText(this.perf, t("hud.perf", {
       fps: perf.fps.toFixed(0).padStart(3),
       cpu: perf.frameMs.toFixed(1),
       calls: perf.drawCalls,
@@ -371,8 +396,8 @@ export class Hud {
       sim: game.simMs.toFixed(2),
       mem: memoryText(),
       preset: this.preset,
-      res: `${Math.round(perf.resolution * 100)}%${perf.adaptive ? " (auto)" : ""}`,
-    });
+      res: `${Math.round(perf.resolution * 100)}% · ${reasonText(perf.reason)}`,
+    }));
 
     // Locked kinds (milestone unlocks) look disabled; the hint of a building tool shows its price.
     for (const [id, b] of this.toolButtons) {

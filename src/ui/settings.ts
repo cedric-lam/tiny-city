@@ -69,11 +69,14 @@ export interface Settings {
   reduceFlashing: boolean;
   /** Automatic quality (render resolution). */
   adaptive: boolean;
+  /** Resolution when automatic quality is off (phase 4, O). */
+  resolution: number;
   /** Emoji icons, letter badges, or automatic (letters where this machine cannot draw an emoji). */
   icons: IconStyle;
 }
 
-const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true, icons: "auto" };
+const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true, icons: "auto", resolution: 1 };
+const RESOLUTIONS = [1, 0.9, 0.8, 0.7, 0.6];
 const ICON_STYLES: IconStyle[] = ["auto", "emoji", "letters"];
 const SCALES = [0.9, 1, 1.15, 1.3, 1.5];
 const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -88,6 +91,7 @@ export function loadSettings(): Settings {
       // Off by default under automated browsers (scripted measurements need a fixed resolution).
       adaptive: typeof raw.adaptive === "boolean" ? raw.adaptive : !navigator.webdriver,
       icons: ICON_STYLES.includes(raw.icons) ? raw.icons : "auto",
+      resolution: RESOLUTIONS.includes(raw.resolution) ? raw.resolution : 1,
     };
   } catch {
     return { ...DEFAULTS, adaptive: !navigator.webdriver };
@@ -225,6 +229,19 @@ export class SettingsSheet {
     check("set.reducedMotion", "reducedMotion", "set-motion");
     check("set.reduceFlashing", "reduceFlashing", "set-flash");
     check("set.adaptive", "adaptive", "set-adaptive");
+    // With automatic quality off, the player picks the resolution (phase 4, O).
+    const resRow = el("label", { class: "slider" });
+    const res = el("select", { id: "set-resolution" }) as HTMLSelectElement;
+    for (const v of RESOLUTIONS) res.append(el("option", { value: String(v) }, `${Math.round(v * 100)}%`));
+    res.value = String(s.resolution);
+    res.disabled = s.adaptive;
+    res.addEventListener("change", () => {
+      s.resolution = Number(res.value);
+      this.save();
+    });
+    resRow.append(el("span", {}, t("set.resolution")), res);
+    disp.append(resRow, el("div", { class: "note" }, t("set.resolutionNote")));
+    (disp.querySelector("#set-adaptive") as HTMLInputElement | null)?.addEventListener("change", (e) => (res.disabled = (e.target as HTMLInputElement).checked));
     b.append(disp);
 
     const world = el("section");

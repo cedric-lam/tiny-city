@@ -76,9 +76,16 @@ function readQuality(): Quality {
 
 let savedStamp = -1;
 let saveTimer = -1;
+let lastSavedView = "";
 function saveNow(): void {
-  const r = game.saveTo(localStorage, view.getView());
-  if (r.ok) savedStamp = game.changeStamp;
+  const v = view.getView();
+  const r = game.saveTo(localStorage, v);
+  if (r.ok) {
+    savedStamp = game.changeStamp;
+    lastSavedView = JSON.stringify(v);
+  }
+  // A full-storage note (spare copies removed) or a refusal is shown like any game message.
+  if (r.message !== "Saved.") game.message = { ok: r.ok, message: r.message };
 }
 
 let chosenOverlay: OverlayMode = "none";
@@ -183,6 +190,7 @@ hud.addSideButton("dash.open", () => {
 const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
+  view.setManualScale(st.resolution);
   view.setAdaptive(st.adaptive);
   setIconStyle(st.icons);
 });
@@ -569,7 +577,13 @@ window.addEventListener("pagehide", () => saveNow());
 
 let last = performance.now();
 let viewSaveTimer = 0;
+let firstFrame = true;
 function frame(now: number): void {
+  if (firstFrame) {
+    firstFrame = false;
+    // Startup profile (phase 4, O): page start -> set-up done -> first frame drawn.
+    performance.mark("tc-first-frame");
+  }
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   const simStart = performance.now();
@@ -615,14 +629,18 @@ function frame(now: number): void {
       saveTimer = -1;
     }
   }
+  // The camera every 15 s, only when it moved since the last save (phase 4, O: an idle city no longer rewrites
+  // its whole save every 15 s).
   viewSaveTimer += dt;
   if (viewSaveTimer > 15) {
     viewSaveTimer = 0;
-    saveNow();
+    const v = JSON.stringify(view.getView());
+    if (v !== lastSavedView) saveNow();
   }
   requestAnimationFrame(frame);
 }
 let tipAt = -Infinity;
+performance.mark("tc-ready");
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {

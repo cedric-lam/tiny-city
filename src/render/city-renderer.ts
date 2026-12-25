@@ -7,7 +7,7 @@ import type { Game } from "../game/game";
 import { AnimeCity } from "./anime/anime-city";
 import { AnimePreview } from "./anime/anime-preview";
 import { CITY_SHADOWS, PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
-import { AdaptiveQuality } from "./adaptive";
+import { AdaptiveQuality, type AdaptiveReason } from "./adaptive";
 import { MapOverlay } from "./overlay";
 import { BuildingLayer, ModelCache } from "./building-layer";
 import { CAMERA, QUALITY } from "./config";
@@ -46,6 +46,8 @@ export interface PerfNumbers {
   /** Render resolution multiplier from automatic quality (1 = the preset's own). */
   resolution: number;
   adaptive: boolean;
+  /** Why the resolution is what it is (phase 4, O). */
+  reason?: AdaptiveReason;
 }
 
 /** "anime" = the full city in the anime style (phase 2); "classic" = the original look, kept as a fallback. */
@@ -221,6 +223,13 @@ export class CityRenderer {
   private applyPixelRatio(): void {
     const cfg = QUALITY[this.quality];
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatio) * this.adaptive.scale);
+  }
+
+  /** Resolution used when automatic quality is off (0.5..1). */
+  setManualScale(s: number): void {
+    this.adaptive.manual = Math.min(1, Math.max(0.5, Number.isFinite(s) ? s : 1));
+    this.applyPixelRatio();
+    this.resize();
   }
 
   setAdaptive(on: boolean): void {
@@ -535,6 +544,7 @@ export class CityRenderer {
       this.perf.worstMs = this.worstAccum;
       this.perf.resolution = this.adaptive.scale;
       this.perf.adaptive = this.adaptive.enabled;
+      this.perf.reason = this.adaptive.explain();
       this.worstAccum = 0;
       this.frames = 0;
       this.fpsTime = 0;

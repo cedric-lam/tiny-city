@@ -54,5 +54,8 @@ export const BACKUP_KEY = "tiny-city.save.backup";
 export const DAMAGED_KEY = "tiny-city.save.damaged";
 /** Manual save slots. */
 export const SLOT_KEYS = ["tiny-city.slot.1", "tiny-city.slot.2", "tiny-city.slot.3"] as const;
-/** 1: round 1 to 5. 2: phase 2 (day counter, extension blocks for simulation, life, calendar). */
-export const SAVE_VERSION = 2;
+/**
+ * 1: round 1 to 5. 2: phase 2 (day counter, extension blocks for simulation, life, calendar). 3: phase 4, O
+ * (buildings packed into one base64 string, about a quarter of the size; v1 and v2 saves still load).
+ */
+export const SAVE_VERSION = 3;

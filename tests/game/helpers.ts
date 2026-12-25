@@ -27,4 +27,20 @@ export class MemoryStore {
   setItem(k: string, v: string): void {
     this.data.set(k, v);
   }
+  removeItem(k: string): void {
+    this.data.delete(k);
+  }
+}
+
+/** A store with a size limit (characters), throwing like a full localStorage. */
+export class TinyStore extends MemoryStore {
+  constructor(private limit: number) {
+    super();
+  }
+  setItem(k: string, v: string): void {
+    let total = v.length;
+    for (const [key, val] of this.data) if (key !== k) total += val.length;
+    if (total > this.limit) throw new DOMException("full", "QuotaExceededError");
+    super.setItem(k, v);
+  }
 }

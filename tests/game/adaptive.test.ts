@@ -46,4 +46,19 @@ describe("adaptive quality", () => {
     expect(a.scale).toBe(1);
     expect(a.level).toBe(0);
   });
+
+  it("explains itself: lowered at a measured fps, raised again, manual when off (phase 4, O)", () => {
+    const a = new AdaptiveQuality();
+    expect(a.explain().key).toBe("full");
+    for (let i = 0; i < 6 * 30; i++) a.frame(1 / 30);
+    const r = a.explain();
+    expect(r.key).toBe("down");
+    expect(r.key === "down" && r.fps).toBeGreaterThan(25);
+    for (let i = 0; i < 40 * 60; i++) a.frame(1 / 60);
+    expect(["up", "full"]).toContain(a.explain().key);
+    a.enabled = false;
+    a.manual = 0.8;
+    expect(a.scale).toBe(0.8);
+    expect(a.explain()).toEqual({ key: "manual", pct: 80 });
+  });
 });

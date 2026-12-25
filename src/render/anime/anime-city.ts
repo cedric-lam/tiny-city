@@ -81,6 +81,30 @@ function turn(x: number, z: number, rot: number): [number, number] {
 
 interface Placed { model: Packed; x: number; y: number; z: number; rot: number; hours: [number, number, number] }
 
+/** Quarter-turn rotation as (c, s): x' = c x + s z, z' = c z - s x (the same turns as `turn`, without arrays). */
+const ROT_C = [1, 0, -1, 0], ROT_S = [0, 1, 0, -1];
+
+/** Copy positions (and optionally normals) of one model into chunk arrays, turned and moved; phase 4, O: no
+ *  allocation per vertex (the old code made two small arrays per vertex). */
+function place(src: Float32Array, dst: Float32Array, at: number, it: Placed, offset: boolean): void {
+  const c = ROT_C[it.rot & 3], s = ROT_S[it.rot & 3];
+  const ox = offset ? it.x : 0, oy = offset ? it.y : 0, oz = offset ? it.z : 0;
+  for (let k = 0, o = at * 3; k < src.length; k += 3, o += 3) {
+    const x = src[k], z = src[k + 2];
+    dst[o] = c * x + s * z + ox;
+    dst[o + 1] = src[k + 1] + oy;
+    dst[o + 2] = c * z - s * x + oz;
+  }
+}
+
+function fillHours(dst: Float32Array, at: number, n: number, h: [number, number, number]): void {
+  for (let k = 0, o = at * 3; k < n; k++, o += 3) {
+    dst[o] = h[0];
+    dst[o + 1] = h[1];
+    dst[o + 2] = h[2];
+  }
+}
+
 
 
 function mergeBodies(items: Placed[]): THREE.BufferGeometry {
@@ -91,14 +115,9 @@ function mergeBodies(items: Placed[]): THREE.BufferGeometry {
   let v = 0, i = 0;
   for (const it of items) {
     const m = it.model, n = m.pos.length / 3;
-    for (let k = 0; k < n; k++) hrs.set(it.hours, (v + k) * 3);
-    for (let k = 0; k < n; k++) {
-      const [x, z] = turn(m.pos[k * 3], m.pos[k * 3 + 2], it.rot);
-      const [nx, nz] = turn(m.nor[k * 3], m.nor[k * 3 + 2], it.rot);
-      const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.pos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
-      nor[o] = nx; nor[o + 1] = m.nor[k * 3 + 1]; nor[o + 2] = nz;
-    }
+    fillHours(hrs, v, n, it.hours);
+    place(m.pos, pos, v, it, true);
+    place(m.nor, nor, v, it, false);
     col.set(m.col, v * 3);
     glow.set(m.glow, v);
     for (let k = 0; k < m.idx.length; k++) idx[i + k] = m.idx[k] + v;
@@ -126,13 +145,8 @@ function mergeOutlines(items: Placed[]): THREE.BufferGeometry | null {
     const m = it.model;
     if (!m.oPos) continue;
     const n = m.oPos.length / 3;
-    for (let k = 0; k < n; k++) {
-      const [x, z] = turn(m.oPos[k * 3], m.oPos[k * 3 + 2], it.rot);
-      const [nx, nz] = turn(m.oNor![k * 3], m.oNor![k * 3 + 2], it.rot);
-      const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.oPos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
-      nor[o] = nx; nor[o + 1] = m.oNor![k * 3 + 1]; nor[o + 2] = nz;
-    }
+    place(m.oPos, pos, v, it, true);
+    place(m.oNor!, nor, v, it, false);
     const oi = m.oIdx!;
     for (let k = 0; k < oi.length; k++) idx[i + k] = oi[k] + v;
     v += n; i += oi.length;
@@ -156,12 +170,8 @@ function mergeSigns(items: Placed[]): THREE.BufferGeometry | null {
     const m = it.model;
     if (!m.sPos) continue;
     const n = m.sPos.length / 3;
-    for (let k = 0; k < n; k++) hrs.set(it.hours, (v + k) * 3);
-    for (let k = 0; k < n; k++) {
-      const [x, z] = turn(m.sPos[k * 3], m.sPos[k * 3 + 2], it.rot);
-      const o = (v + k) * 3;
-      pos[o] = x + it.x; pos[o + 1] = m.sPos[k * 3 + 1] + it.y; pos[o + 2] = z + it.z;
-    }
+    fillHours(hrs, v, n, it.hours);
+    place(m.sPos, pos, v, it, true);
     uv.set(m.sUv!, v * 2);
     const si = m.sIdx!;
     for (let k = 0; k < si.length; k++) idx[i + k] = si[k] + v;

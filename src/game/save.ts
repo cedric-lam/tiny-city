@@ -10,8 +10,12 @@ export interface SaveData {
   /** Run-length pairs [value, count, value, count, ...]. */
   roads: number[];
   trees: number[];
-  /** [kind, x, z, rot, variant] per building. */
+  /** [kind, x, z, rot, variant] per building (v1, v2; filled from `packed` when a v3 save is read). */
   buildings: [string, number, number, number, number][];
+  /** v3: kinds used, and per building 6 bytes (kind index, x and z as 16-bit, rot * 16 + variant), base64. */
+  packed?: { kinds: string[]; data: string };
+  /** v3: number of buildings (shown by save slots without unpacking). */
+  count?: number;
   myHouseLevel: number;
   rng: number;
   hour: number;
@@ -28,6 +32,7 @@ export interface SaveData {
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 export function encodeRle(data: Uint8Array): number[] {
@@ -57,16 +62,63 @@ export function decodeRle(pairs: unknown, length: number, maxValue: number): Uin
   return i === length ? out : null;
 }
 
+/** Pack buildings into 6 bytes each (v3). */
+export function packBuildings(list: [string, number, number, number, number][]): { kinds: string[]; data: string } {
+  const kinds: string[] = [];
+  const index = new Map<string, number>();
+  const bytes = new Uint8Array(list.length * 6);
+  list.forEach(([kind, x, z, rot, variant], i) => {
+    let k = index.get(kind);
+    if (k === undefined) index.set(kind, (k = kinds.push(kind) - 1));
+    const o = i * 6;
+    bytes[o] = k;
+    bytes[o + 1] = x & 255;
+    bytes[o + 2] = (x >> 8) & 255;
+    bytes[o + 3] = z & 255;
+    bytes[o + 4] = (z >> 8) & 255;
+    bytes[o + 5] = ((rot & 3) << 4) | (variant & 15);
+  });
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return { kinds, data: btoa(bin) };
+}
+
+/** Unpack v3 buildings; null when damaged. */
+export function unpackBuildings(p: unknown): [string, number, number, number, number][] | null {
+  if (!p || typeof p !== "object") return null;
+  const { kinds, data } = p as { kinds?: unknown; data?: unknown };
+  if (!Array.isArray(kinds) || kinds.length > 255 || typeof data !== "string" || data.length > 4_000_000) return null;
+  let bin: string;
+  try {
+    bin = atob(data);
+  } catch {
+    return null;
+  }
+  if (bin.length % 6 !== 0) return null;
+  const out: [string, number, number, number, number][] = [];
+  for (let o = 0; o < bin.length; o += 6) {
+    const k = bin.charCodeAt(o);
+    if (k >= kinds.length || typeof kinds[k] !== "string") return null;
+    const x = bin.charCodeAt(o + 1) | (bin.charCodeAt(o + 2) << 8);
+    const z = bin.charCodeAt(o + 3) | (bin.charCodeAt(o + 4) << 8);
+    const rv = bin.charCodeAt(o + 5);
+    out.push([kinds[k] as string, x, z, rv >> 4, rv & 15]);
+  }
+  return out;
+}
+
 export function makeSave(city: City, hour: number, clockSpeed: number, view?: unknown, day = 0, ext: Record<string, unknown> = {}): SaveData {
-  const buildings: SaveData["buildings"] = [];
-  for (const b of city.buildings.values()) buildings.push([b.kind, b.x, b.z, b.rot, b.variant]);
+  const list: SaveData["buildings"] = [];
+  for (const b of city.buildings.values()) list.push([b.kind, b.x, b.z, b.rot, b.variant]);
   return {
     v: SAVE_VERSION,
     seed: city.seed,
     size: city.size,
     roads: encodeRle(city.roads),
     trees: encodeRle(city.trees),
-    buildings,
+    buildings: [],
+    packed: packBuildings(list),
+    count: list.length,
     myHouseLevel: city.myHouseLevel,
     rng: city.rng.state,
     hour,
@@ -96,6 +148,11 @@ export function parseSave(json: string, city: City): ParsedSave {
   const roads = decodeRle(data.roads, n, BRIDGE);
   const trees = decodeRle(data.trees, n, 8);
   if (!roads || !trees) return { ok: false, message: "The save is damaged (map layers)." };
+  if (data.v >= 3) {
+    const list = unpackBuildings(data.packed);
+    if (!list) return { ok: false, message: "The save is damaged (buildings)." };
+    data = { ...data, buildings: list };
+  }
   if (!Array.isArray(data.buildings)) return { ok: false, message: "The save is damaged (buildings)." };
   for (const b of data.buildings) {
     if (!Array.isArray(b) || b.length !== 5 || !BUILDING_KINDS.includes(b[0] as BuildingKind)) return { ok: false, message: "The save is damaged (a building)." };
@@ -118,6 +175,13 @@ export function migrateSave(raw: Record<string, unknown>): { ok: true; data: Sav
   if (d.v === 1) {
     // v1 -> v2: day counter and extension blocks did not exist.
     d = { ...d, v: 2, day: 0, ext: {} };
+  }
+  if (d.v === 2) {
+    // v2 -> v3: buildings were a plain list; pack them as v3 stores them, so v3 reading is the only path.
+    if (!Array.isArray(d.buildings)) return { ok: false, message: "The save is damaged (buildings)." };
+    const bad = (d.buildings as unknown[]).some((b) => !Array.isArray(b) || b.length !== 5 || typeof b[0] !== "string" || !b.slice(1).every((v) => Number.isInteger(v) && v >= 0 && v < 65536) || b[3] > 3 || b[4] > 15);
+    if (bad) return { ok: false, message: "The save is damaged (a building)." };
+    d = { ...d, v: 3, packed: packBuildings(d.buildings as SaveData["buildings"]), count: (d.buildings as unknown[]).length, buildings: [] };
   }
   return { ok: true, data: d as unknown as SaveData };
 }

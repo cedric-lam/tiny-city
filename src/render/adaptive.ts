@@ -11,8 +11,15 @@ export interface AdaptiveOptions {
   high: number;
 }
 
+/** Why the resolution is what it is (phase 4, O): shown in the profiler. */
+export type AdaptiveReason = { key: "full" } | { key: "down" | "up"; fps: number } | { key: "frozen"; seconds: number } | { key: "manual"; pct: number };
+
 export class AdaptiveQuality {
   enabled = true;
+  /** Resolution when automatic quality is off (Settings → Resolution; 1 = the preset's full resolution). */
+  manual = 1;
+  /** The last change and its cause. */
+  reason: AdaptiveReason = { key: "full" };
   /** Index into ADAPTIVE_SCALES (0 = full resolution of the quality preset). */
   level = 0;
   private window: number[] = [];
@@ -28,7 +35,14 @@ export class AdaptiveQuality {
   constructor(private opts: AdaptiveOptions = { low: 46, high: 57 }) {}
 
   get scale(): number {
-    return this.enabled ? ADAPTIVE_SCALES[this.level] : 1;
+    return this.enabled ? ADAPTIVE_SCALES[this.level] : this.manual;
+  }
+
+  /** The reason to show now (a freeze counts down). */
+  explain(): AdaptiveReason {
+    if (!this.enabled) return { key: "manual", pct: Math.round(this.manual * 100) };
+    if (this.freeze > 0 && this.level > 0) return { key: "frozen", seconds: Math.ceil(this.freeze) };
+    return this.level === 0 && this.reason.key !== "up" ? { key: "full" } : this.reason;
   }
 
   /** Feed one frame (seconds). Returns true when the scale changed. */
@@ -51,9 +65,15 @@ export class AdaptiveQuality {
     };
     if (this.sinceChange < 2) return false;
     const short = avgFps(4);
-    if (short < this.opts.low && this.level < ADAPTIVE_SCALES.length - 1) return this.step(1);
+    if (short < this.opts.low && this.level < ADAPTIVE_SCALES.length - 1) {
+      this.reason = { key: "down", fps: Math.round(short) };
+      return this.step(1);
+    }
     const long = avgFps(12);
-    if (long > this.opts.high && this.level > 0 && this.sinceDown > 20 && this.freeze === 0) return this.step(-1);
+    if (long > this.opts.high && this.level > 0 && this.sinceDown > 20 && this.freeze === 0) {
+      this.reason = { key: "up", fps: Math.round(long) };
+      return this.step(-1);
+    }
     return false;
   }
 
@@ -76,6 +96,7 @@ export class AdaptiveQuality {
 
   reset(): void {
     this.level = 0;
+    this.reason = { key: "full" };
     this.window = [];
     this.windowTime = 0;
     this.sinceChange = 0;
