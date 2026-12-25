@@ -22,6 +22,7 @@ import { buildSurroundings, buildTerrainMesh } from "../terrain-mesh";
 import { TrafficLayer } from "../traffic-layer";
 import { TreeLayer } from "../tree-layer";
 import { AmbientLife } from "../ambient";
+import { TerrainView } from "../terrain-view";
 import { AnimeAtmosphere, haloGeometry, type ShadowBudget } from "./atmosphere";
 import { buildAnimeModel, modelKey, type AnimeModel } from "./city-models";
 import { CITY_SHADOWS } from "./config";
@@ -253,6 +254,7 @@ export class AnimeCity {
   private toonTrees = createToonMaterial({ lift: 0.28, sway: true });
   /** Birds, flags and laundry (phase 3). */
   readonly ambient: AmbientLife;
+  private terrainView: TerrainView;
   private outlineMat = createOutlineMaterial();
   private signMat = signMaterial();
   private models = new Map<string, Packed>();
@@ -300,6 +302,8 @@ export class AnimeCity {
     water.position.set(size / 2, WATER_LEVEL, size / 2);
     water.renderOrder = 1;
     this.scene.add(water);
+    this.terrainView = new TerrainView(city, terrain, this.toonLift, this.waterMat);
+    this.scene.add(this.terrainView.ponds);
     this.roads = new RoadLayer(city, this.toonLift);
     this.trees = new TreeLayer(city, this.toonTrees);
     this.ambient = new AmbientLife(city, this.toonLift);
@@ -666,12 +670,13 @@ export class AnimeCity {
     const night = game.clock.night();
     const cfg = QUALITY[this.quality];
     this.roads.setNight(Math.max(night, L.glow * 0.8));
+    this.terrainView.update(dt, game.terraform.edits);
     this.roads.sync(dt);
     this.roads.refresh(camera.position, this.frustum);
     this.roads.refreshProps(camera.position, this.frustum);
     this.trees.sync(dt);
     this.trees.refresh(camera.position, cfg.nearTrees, this.frustum, target);
-    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position, game.transit.cars);
+    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position, game.transit.cars, game.ferries.boats);
     const still = this.atmosphere.timeScale === 0;
     windUniforms.uWindTime.value = this.atmosphere.time;
     windUniforms.uSway.value = still ? 0 : 0.016;

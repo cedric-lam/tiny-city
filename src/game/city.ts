@@ -1,5 +1,5 @@
 // City state and the placement rules: buildings, roads, bridges, trees, Cedric's house.
-import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, TREE_VARIANTS, footprint, type BuildingKind } from "./catalog";
+import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, TREE_VARIANTS, UNIQUE, WATERFRONT, footprint, type BuildingKind } from "./catalog";
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
 import { NEIGHBOURS, Tile, generateTerrain, isWater, type Terrain } from "./terrain";
@@ -233,7 +233,19 @@ export class City {
       return { ok: false, message: "You already have a house. Use Expand to make it bigger, or remove it to move it." };
     }
     const { w, d } = footprint(kind, rot, this.myHouseLevel);
-    return this.checkArea(x, z, w, d);
+    const area = this.checkArea(x, z, w, d);
+    if (!area.ok) return area;
+    if (UNIQUE.has(kind) && [...this.buildings.values()].some((b) => b.kind === kind)) return { ok: false, message: `The city already has a ${CATALOG[kind].label}.` };
+    if (WATERFRONT.has(kind)) {
+      let shore = false;
+      for (let dz = -1; dz <= d && !shore; dz++)
+        for (let dx = -1; dx <= w && !shore; dx++) {
+          const edge = dx < 0 || dx >= w || dz < 0 || dz >= d;
+          if (edge && this.inBounds(x + dx, z + dz) && isWater(this.tile(x + dx, z + dz))) shore = true;
+        }
+      if (!shore) return { ok: false, message: `A ${CATALOG[kind].label} has to stand by the water.` };
+    }
+    return area;
   }
 
   place(kind: BuildingKind, x: number, z: number, rot: number, variant?: number): Result & { id?: number } {
@@ -400,6 +412,18 @@ export class City {
       if (!this.inBounds(tx, tz)) continue;
       this.roadChunkRevision[Math.floor(tz / CHUNK) * this.chunksPerSide + Math.floor(tx / CHUNK)]++;
     }
+  }
+
+  /** Terrain tiles changed (phase 3 terrain tools): views rebuild the ground; trees there are gone. */
+  terrainRevision = 0;
+  touchTerrain(tiles: number[]): void {
+    this.terrainRevision++;
+    for (const i of tiles) {
+      const x = i % this.size, z = (i - x) / this.size;
+      this.touchTrees(x, z);
+      this.touchRoads(x, z);
+    }
+    this.zonesRevision++;
   }
 
   private touchTrees(x: number, z: number): void {

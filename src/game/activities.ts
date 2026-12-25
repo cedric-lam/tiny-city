@@ -8,6 +8,7 @@ import type { GameSystem } from "./game";
 import type { Life } from "./life";
 import { EVENT_FOOD, FOOD_PRICE, GAME_PRICE, PRIZES, festivalStalls, type Stall } from "./festival";
 import type { EventId } from "./calendar";
+import { isOpen } from "./hours";
 import { hash2 } from "./rng";
 import { NEIGHBOURS, Tile, isWater } from "./terrain";
 
@@ -294,14 +295,13 @@ export class Activities implements GameSystem {
       const to = this.delivery.to;
       if (this.distToBuilding(to, px, pz) < BUILDING_REACH) return { type: "deliveryEnd", building: to };
     } else {
-      const shop = this.nearBuilding(px, pz, (k) => DELIVERY_FROM.has(k));
+      const shop = this.nearBuilding(px, pz, (k) => DELIVERY_FROM.has(k) && isOpen(k, hour, day));
       if (shop >= 0 && this.life.residents.length) return { type: "deliveryStart", building: shop };
     }
     const sight = this.nearBuilding(px, pz, (k, id) => PHOTO_KINDS.has(k) && !this.photographed.has(id));
     if (sight >= 0) return { type: "photo", building: sight };
-    const weekday = day % 7 < 5;
-    if (!this.shift && weekday && hour >= 8 && hour < 18) {
-      const work = this.nearBuilding(px, pz, (k) => k !== "myhouse" && CATALOG[k].jobs > 0 && !DELIVERY_FROM.has(k));
+    if (!this.shift) {
+      const work = this.nearBuilding(px, pz, (k) => k !== "myhouse" && CATALOG[k].jobs > 0 && !DELIVERY_FROM.has(k) && k !== "park" && k !== "plaza" && isOpen(k, hour, day) && hour >= 8 && hour < 18);
       if (work >= 0) return { type: "shift", building: work };
     }
     return null;

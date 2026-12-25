@@ -13,7 +13,7 @@ const OUTFITS: Record<string, { body: number; legs?: number; hat?: number; scarf
   cap: { body: 0xf0f0f0, legs: 0x3a5a8a, hat: 0x2a5ad0 },
 };
 
-const toon = (c: number) => new THREE.MeshToonMaterial({ color: c });
+const toon = (c: number) => new THREE.MeshLambertMaterial({ color: c });
 
 export class PlayerLayer {
   readonly group = new THREE.Group();
@@ -54,14 +54,14 @@ export class PlayerLayer {
     if (key !== this.outfit) {
       this.outfit = key;
       const o = OUTFITS[key] ?? OUTFITS.default;
-      (this.body.material as THREE.MeshToonMaterial).color.set(o.body);
-      (this.legs.material as THREE.MeshToonMaterial).color.set(o.legs ?? o.body);
+      (this.body.material as THREE.MeshLambertMaterial).color.set(o.body);
+      (this.legs.material as THREE.MeshLambertMaterial).color.set(o.legs ?? o.body);
       this.body.scale.set(1, o.long ? 1.73 : 1, 1);
       this.body.position.y = o.long ? -0.18 : 0;
       this.hat.visible = o.hat !== undefined;
-      if (o.hat !== undefined) (this.hat.material as THREE.MeshToonMaterial).color.set(o.hat);
+      if (o.hat !== undefined) (this.hat.material as THREE.MeshLambertMaterial).color.set(o.hat);
       this.scarf.visible = o.scarf !== undefined;
-      if (o.scarf !== undefined) (this.scarf.material as THREE.MeshToonMaterial).color.set(o.scarf);
+      if (o.scarf !== undefined) (this.scarf.material as THREE.MeshLambertMaterial).color.set(o.scarf);
     }
     if (p.moving > 0) this.time += dt;
     const bob = p.moving > 0 ? Math.abs(Math.sin(this.time * 11)) * 0.02 : 0;

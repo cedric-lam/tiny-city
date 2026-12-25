@@ -1,4 +1,6 @@
 // Festival stalls in the city (phase 3, E1): striped-awning stalls with glowing lanterns, a lantern arch at
+// Materials are smooth Lambert, not toon: the plain toon gradient has hard bands that would step as the
+// dusk light changes (the city's own toon shader eases its bands; these small layers do not need it).
 // each photo spot, a vendor behind every stall and a few visitors in front. Shown near the view target on
 // event days, in both looks (it lives in the preview group). No shadows.
 import * as THREE from "three";
@@ -8,7 +10,6 @@ import { NEIGHBOURS } from "../game/terrain";
 
 const AWNINGS = [0xe04050, 0x3a7ad8, 0xf0a030, 0x40a060, 0xe070b0];
 const CLOTHES = [0xe05a5a, 0x4a8ae0, 0xf0d060, 0x6ac07a, 0xb07ae0, 0xf09a50, 0x50c0c0, 0x2c3e78];
-const RANGE = 120;
 const MAX = 64;
 
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -46,7 +47,7 @@ export class FestivalLayer {
   private lastKey = "";
 
   constructor() {
-    const wood = new THREE.MeshToonMaterial({ color: 0xffffff });
+    const wood = new THREE.MeshLambertMaterial({ color: 0xffffff });
     // Counter and four posts, model faces +z (the street).
     const counter = merge([
       new THREE.BoxGeometry(0.62, 0.16, 0.26).translate(0, 0.08, 0.04),
@@ -54,7 +55,7 @@ export class FestivalLayer {
     ]);
     const awning = new THREE.BoxGeometry(0.7, 0.03, 0.4).rotateX(-0.25).translate(0, 0.44, 0.06);
     this.counters = inst(counter, wood, MAX);
-    this.awnings = inst(awning, new THREE.MeshToonMaterial({ color: 0xffffff }), MAX);
+    this.awnings = inst(awning, new THREE.MeshLambertMaterial({ color: 0xffffff }), MAX);
     this.lanternMat = new THREE.MeshBasicMaterial({ color: 0xffb050 });
     this.lanterns = inst(merge([-0.22, 0, 0.22].map((x) => new THREE.SphereGeometry(0.035, 8, 6).translate(x, 0.4, 0.27))), this.lanternMat, MAX);
     // Lantern arch: two red posts and a beam.
@@ -64,16 +65,19 @@ export class FestivalLayer {
       new THREE.BoxGeometry(0.86, 0.05, 0.05).translate(0, 0.8, 0),
       new THREE.BoxGeometry(0.78, 0.03, 0.03).translate(0, 0.7, 0),
     ]);
-    this.arches = inst(arch, new THREE.MeshToonMaterial({ color: 0xd8402c }), MAX);
-    this.people = inst(new THREE.CylinderGeometry(0.035, 0.04, 0.13, 6).translate(0, 0.065, 0), new THREE.MeshToonMaterial({ color: 0xffffff }), MAX * 4);
-    this.heads = inst(new THREE.SphereGeometry(0.032, 8, 6).translate(0, 0.165, 0), new THREE.MeshToonMaterial({ color: 0xf1c8a0 }), MAX * 4);
+    this.arches = inst(arch, new THREE.MeshLambertMaterial({ color: 0xd8402c }), MAX);
+    this.people = inst(new THREE.CylinderGeometry(0.035, 0.04, 0.13, 6).translate(0, 0.065, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), MAX * 4);
+    this.heads = inst(new THREE.SphereGeometry(0.032, 8, 6).translate(0, 0.165, 0), new THREE.MeshLambertMaterial({ color: 0xf1c8a0 }), MAX * 4);
     this.group.add(this.counters, this.awnings, this.lanterns, this.arches, this.people, this.heads);
   }
 
-  update(stalls: Stall[], target: THREE.Vector3, night: number): void {
-    // Lanterns brighten after dark.
-    this.lanternMat.color.setRGB(1, 0.62 + 0.25 * night, 0.25 + 0.2 * night);
-    const key = `${stalls.length}:${stalls[0]?.x ?? 0}:${stalls[stalls.length - 1]?.z ?? 0}:${Math.round(target.x / 8)}:${Math.round(target.z / 8)}`;
+  update(stalls: Stall[], _target: THREE.Vector3, hour: number): void {
+    const night = hour >= 12 ? THREE.MathUtils.clamp((hour - 17) / 2.5, 0, 1) : THREE.MathUtils.clamp((7 - hour) / 2, 0, 1);
+    // Lanterns brighten slowly through the evening (over 2.5 hours, so no frame shows a visible step).
+    const k = THREE.MathUtils.smoothstep(night, 0, 1);
+    this.lanternMat.color.setRGB(1, 0.62 + 0.25 * k, 0.25 + 0.2 * k);
+    // At most 30 stalls in a city: draw them all, so panning never makes stalls or people pop in or out.
+    const key = `${stalls.length}:${stalls[0]?.x ?? 0}:${stalls[stalls.length - 1]?.z ?? 0}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     const m = new THREE.Matrix4();
@@ -92,7 +96,6 @@ export class FestivalLayer {
       np++;
     };
     for (const s of stalls) {
-      if (Math.hypot(s.x - target.x, s.z - target.z) > RANGE) continue;
       const [fx, fz] = NEIGHBOURS[s.face];
       const yaw = Math.atan2(fx, fz);
       if (s.kind === "photo") {

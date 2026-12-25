@@ -135,7 +135,7 @@ Screenshot: `docs/phase3/c2-residents.png`.
 
 The extra calls are the street-prop kinds (B3) and the ambient meshes (C3).
 
-Motion check (09:00, 14:00, 18:18, 19:00, default and closer, 1× and 4×): still frames are unchanged from A at both speeds (1×: 0 ticks; 4× at 14:00: worst 410 ppm, 6/255, the same as A). At 1× the pan measure stays 0 ppm. At 4× it shows 5–7 ppm per frame: that is the birds, flags and swaying trees themselves. With the ambient layer switched off for the test, pan returns to 0 ppm. It is intended motion, not shadow flicker; Reduced motion removes it.
+Motion check (09:00, 14:00, 18:18, 19:00, default and closer, 1× and 4×): still frames are unchanged from A at both speeds (1×: 0 ticks; 4× at 14:00: worst 410 ppm, 6/255, the same as A). Correction (found while checking F): from C3 on, the 1× pan measure in the default view is 2–3 ppm per frame, not 0 (A–C2 were 0; the closer view stays 0). At 4× it shows 5–7 ppm per frame. Both are that is the birds, flags and swaying trees themselves. With the ambient layer switched off for the test, pan returns to 0 ppm. It is intended motion, not shadow flicker; Reduced motion removes it.
 
 ### What C does not do yet
 - Named residents are not individual walkers on the street, and buses and trains carry no counted passengers.
@@ -198,3 +198,35 @@ Screenshots: `docs/phase3/d1-walk.png`, `docs/phase3/d2-animal.png`, `docs/phase
 - Won and lost are announced once; progress is saved in `ext.scenario` (without the embedded city).
 - Tests: `tests/game/scenario.test.ts`, `tests/game/generator.test.ts`; 92 unit tests pass. Headless: start an example, import a scenario file (won at once on a grown city), a damaged file is refused.
 - Screenshot: `docs/phase3/e3-scenarios.png`.
+
+## Checkpoint F — terrain, water, waterfront, landmarks, hours, seasons (done, with limits)
+
+### F1 Terrain tools and water bodies
+- New **Terrain** palette group: **Dig water** turns grass and beach into water (60 a tile), **Fill land** turns water and beach into flat grass (120 a tile). Two clicks for a rectangle of up to 24 × 24, with a tile preview and the price. Roads, bridges, rail and buildings are skipped. Undo restores the land.
+- Corner heights follow the generator's rule (any corner touching grass is at 0), so land next to a pond stays flat and buildable. Dug water also gets a flat water surface, so a one-tile pond shows water too. Rail can bridge dug water; roads need the Bridge tool, as on the river.
+- Saved as a list of changed tiles in `ext.terrain`. Old saves have none. Edits are applied before buildings load, so a house on filled land comes back. New city restores the generated map.
+- No raising hills or lowering mountains: only water ⇄ land. Labelled partial for "terrain tools".
+
+### F2 Harbour and ferries
+- **Ferry pier** (2 × 1, from 300 residents, transport coverage 18) and **Harbour** (3 × 2 warehouse, containers and gantry crane, 60 jobs, from 800 residents). Both must touch water.
+- With two or more piers on the same water, each pier sends a ferry to the next pier it can reach. The route is a breadth-first search over water tiles (under bridges too), smoothed. Ferries wait 6 s at each end. They are not saved.
+
+### F3 Landmarks
+- **TV tower** (3 × 3, one per city, from 2,000 residents; the red and white tower from the prototype district) and **Temple** (3 × 3, red hall, torii, stone lanterns, pines; parks coverage). Classic and anime models for all four new kinds.
+
+### F4 Business hours and lit signs
+- Opening hours per kind (`game/hours.ts`): offices and banks on weekdays only, the bakery closed on Tuesdays, the museum and library on Mondays, and so on. The hover box shows the hours and "open now" or "closed now". Deliveries start only at open shops, and shifts only at open workplaces.
+- After dusk a lit sign board hangs at the front of every open shop, café, bank and office within 70 tiles of the view. It fades in with the evening and goes dark when the place closes (all 290 in view at 20:00 were gone at 23:30 in the headless check).
+- Not done: the windows and sign atlas inside the merged building meshes still follow the city-wide night glow, not each building's hours.
+
+### F5 Seasonal decorations
+- Kadomatsu pairs by doors at New Year, pumpkins at Halloween, wreaths over doors during the Christmas market, Tanabata bamboo with paper strips at shops on 1–7 July, and snowmen in parks all winter. They are instanced, shown within 120 tiles of the view, and cast no shadows.
+
+### Motion check after F, and a fix to E1
+The 18:18 check found a one-frame change (28–64 ppm, 7–8/255) that started at E1. The festival stalls used Three's plain toon material, whose hard light bands step as the dusk light moves. The stall, decoration, walk-mode and player layers now use smooth Lambert shading. After the fix, at 14:00 and 18:18, default and closer, 1×: 0 ticks, 0 ppm still. Pan is 2 ppm default (ambient animation, see the C3 correction) and 0 closer.
+
+Cost (Balanced 14:00, grown city): default 112 calls / 907k (E3 not measured separately; C3 106 / 898k), closer 119 / 888k, anime update 0.8 ms.
+
+Tests: `tests/game/terraform.test.ts`, `tests/game/waterfront.test.ts`; 98 unit tests pass. Headless: dig a 48-tile pond by clicks, two piers and 2 ferries, fill 7 river tiles, New Year decor and signs at 20:00, signs gone at 23:30, bakery hover shows hours.
+
+Screenshots: `docs/phase3/f1-pond.png`, `f2-ferry.png`, `f4-signs-newyear.png`, `f5-halloween.png`.

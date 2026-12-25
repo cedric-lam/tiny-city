@@ -17,6 +17,7 @@ export type Tool =
   | { type: "select" }
   | { type: "stamp" }
   | { type: "library" }
+  | { type: "terrain"; mode: "dig" | "fill" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -56,18 +57,25 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
       { id: "zone0", label: "tool.dezone", icon: "⌫", tool: { type: "zone", zone: 0 }, hint: "hint.dezone" },
     ],
   },
+  {
+    title: "pal.terrain",
+    buttons: [
+      { id: "terrain-dig", label: "tool.dig", icon: "💧", tool: { type: "terrain", mode: "dig" }, hint: "hint.dig" },
+      { id: "terrain-fill", label: "tool.fill", icon: "⛰", tool: { type: "terrain", mode: "fill" }, hint: "hint.fill" },
+    ],
+  },
   { title: "pal.homes", buttons: [build("house", "🏠", "3"), build("apartment", "🏢", "4"), build("myhouse", "⭐", "H")] },
   { title: "pal.work", buttons: [build("office", "🏙", "5")] },
   {
     title: "pal.shops",
     buttons: [build("shop_clothing", "👗"), build("shop_furniture", "🛋"), build("shop_appliance", "📺"), build("cafe", "☕"), build("bakery", "🥐"), build("grocery", "🥬"), build("bookshop", "📚")],
   },
-  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲")] },
+  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲"), build("temple", "⛩"), build("tvtower", "🗼")] },
   {
     title: "pal.services",
     buttons: [
       build("school", "🏫"), build("clinic", "🏥"), build("fire", "🚒"), build("police", "👮"), build("library", "📖"),
-      build("power", "☀"), build("water", "💧"), build("recycling", "♻"), build("busstop", "🚏"), build("station", "🚉"),
+      build("power", "☀"), build("water", "💧"), build("recycling", "♻"), build("busstop", "🚏"), build("station", "🚉"), build("pier", "⛴"), build("harbour", "⚓"),
     ],
   },
   {

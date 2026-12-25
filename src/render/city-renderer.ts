@@ -16,6 +16,8 @@ import { Preview } from "./preview";
 import { PlayerLayer } from "./player-layer";
 import { ActivityLayer } from "./activity-layer";
 import { FestivalLayer } from "./festival-layer";
+import { TerrainView } from "./terrain-view";
+import { DecorLayer } from "./decor-layer";
 import { BRIDGE } from "../game/city";
 import { RoadLayer } from "./road-layer";
 import { Sky } from "./sky";
@@ -57,7 +59,9 @@ export class CityRenderer {
   /** The walking player (phase 3, D1). */
   readonly playerLayer = new PlayerLayer();
   readonly activityLayer = new ActivityLayer();
+  private terrainView: TerrainView;
   readonly festivalLayer = new FestivalLayer();
+  readonly decorLayer = new DecorLayer();
   private walkSaved: { left: number; min: number; max: number; view: ViewState } | null = null;
   private sky: Sky;
   private buildings: BuildingLayer;
@@ -122,9 +126,12 @@ export class CityRenderer {
     this.controls.update();
 
     const city = game.city;
-    this.scene.add(buildTerrainMesh(city.terrain, this.material));
+    const ground = buildTerrainMesh(city.terrain, this.material);
+    this.scene.add(ground);
     this.scene.add(buildSurroundings(city.terrain, this.material));
     this.sky = new Sky(this.scene);
+    this.terrainView = new TerrainView(city, ground, this.material, this.sky.water.material as THREE.Material);
+    this.scene.add(this.terrainView.ponds);
     this.roads = new RoadLayer(city, this.material);
     this.buildings = new BuildingLayer(city, this.models, this.material);
     this.trees = new TreeLayer(city, this.material);
@@ -132,7 +139,7 @@ export class CityRenderer {
     this.preview = new Preview(this.models);
     this.overlay = new MapOverlay(game);
     // The overlay travels with the placement ghost between the classic and anime scenes.
-    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group);
+    this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group, this.decorLayer.group);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -412,7 +419,8 @@ export class CityRenderer {
     const t0 = performance.now();
     const game = this.game;
     this.followPlayer(dt);
-    this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.night());
+    this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
+    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();
@@ -454,6 +462,7 @@ export class CityRenderer {
     this.roads.setNight(night);
 
     const cfg = QUALITY[this.quality];
+    this.terrainView.update(dt, game.terraform.edits);
     this.roads.sync(dt);
     this.buildings.sync(dt);
     this.trees.sync(dt);
@@ -464,7 +473,7 @@ export class CityRenderer {
     this.roads.refresh(this.camera.position, this.frustum);
     this.roads.refreshProps(this.camera.position, this.frustum);
     this.trees.refresh(this.camera.position, cfg.nearTrees, this.frustum, this.controls.target);
-    this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position, game.transit.cars);
+    this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position, game.transit.cars, game.ferries.boats);
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);

@@ -8,6 +8,7 @@ import { confirmBox } from "./modal";
 import { PALETTE, type Tool } from "./tools";
 import { blueprintOrigin, rotateBlueprint, type Blueprint } from "../game/blueprint";
 import { el } from "./hud";
+import { hasHours, hoursOf, isOpen } from "../game/hours";
 
 const CLICK_SLOP = 6;
 
@@ -191,6 +192,7 @@ export class BoardInput {
       case "path":
       case "rail":
       case "zone":
+      case "terrain":
       case "bulldoze":
         if (!this.start) {
           this.start = t;
@@ -201,6 +203,7 @@ export class BoardInput {
         else if (tool.type === "path") game.placePath(this.start.x, this.start.z, t.x, t.z);
         else if (tool.type === "rail") game.placeRail(this.start.x, this.start.z, t.x, t.z);
         else if (tool.type === "zone") game.zone(tool.zone, this.start.x, this.start.z, t.x, t.z);
+        else if (tool.type === "terrain") game.terraformArea(tool.mode, this.start.x, this.start.z, t.x, t.z);
         else game.bulldoze(this.start.x, this.start.z, t.x, t.z);
         // Roads, paths and rail continue from where the last one ended, so a line can be drawn click by click.
         this.start = (tool.type === "road" || tool.type === "path" || tool.type === "rail") && game.message.ok ? t : null;
@@ -317,6 +320,16 @@ export class BoardInput {
         reason = tr("hint.start");
       }
       this.onRotationText("");
+    } else if (tool.type === "terrain") {
+      const s = this.start ?? t;
+      const plan = this.game.terraformCost(tool.mode, s.x, s.z, t.x, t.z);
+      const cells: [number, number][] = plan.tiles.map((i) => [i % city.size, Math.floor(i / city.size)]);
+      if (this.start) preview.box(s.x, s.z, t.x, t.z, 0.08, true);
+      preview.setTiles(cells.length ? cells : [[t.x, t.z]], cells.length ? "ok" : "bad");
+      reason = plan.tiles.length ? `${tr("cost", { cost: plan.cost.toLocaleString() })} · ${plan.tiles.length}${this.start ? "" : " · " + tr("hint.start")}` : translateMessage(plan.message);
+      bad = !plan.tiles.length;
+      if (plan.tiles.length && plan.message) reason += ` · ${translateMessage(plan.message)}`;
+      this.onRotationText("");
     } else if (tool.type === "select") {
       if (this.start) {
         const s = this.clampSelection(this.start.x, this.start.z, t.x, t.z);
@@ -374,6 +387,15 @@ export class BoardInput {
     dim.textContent = `${city.districtName(t.x, t.z)} (${t.x}, ${t.z})`;
     line.append(dim);
     this.hoverEl.append(line);
+    if (b && hasHours(b.kind)) {
+      const h = hoursOf(b.kind);
+      const open = isOpen(b.kind, this.game.clock.hour, this.game.clock.day);
+      const hl = document.createElement("div");
+      hl.className = open ? "dim" : "bad";
+      const days = h.weekdays ? tr("hours.weekdays") : h.closedDay !== undefined ? tr("hours.closedOn", { day: tr(`dow.${h.closedDay}` as StringKey) }) : "";
+      hl.textContent = `${tr("hours.span", { open: `${h.open}:00`, close: `${h.close}:00` })}${days ? " · " + days : ""} · ${tr(open ? "hours.openNow" : "hours.closedNow")}`;
+      this.hoverEl.append(hl);
+    }
     if (reason) {
       const r = document.createElement("div");
       r.className = bad ? "bad" : "dim";

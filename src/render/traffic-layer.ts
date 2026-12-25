@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { AGENT_CAPS } from "../game/config";
 import { BUS, CAR, CYCLIST, type Traffic } from "../game/traffic";
 import type { TrainCar } from "../game/transit";
+import type { Boat } from "../game/ferries";
 import { hash2 } from "../game/rng";
 import { ROAD_Y } from "./road-layer";
 import { GLOW_LIGHT, Shape } from "./shape";
@@ -60,6 +61,17 @@ function trainShape(): Shape {
   return s;
 }
 
+function ferryShape(): Shape {
+  const s = new Shape();
+  s.box(0, -0.06, 0, 0.42, 0.14, 1.1, 0xffffff, { top: 0xd8d0c4 });
+  s.box(0, -0.06, 0.6, 0.3, 0.14, 0.12, 0xffffff);
+  s.box(0, 0.08, -0.08, 0.34, 0.2, 0.62, 0xf4f0e6, { top: 0x3a6a9a });
+  for (const x of [-0.171, 0.171]) s.box(x, 0.15, -0.08, 0.004, 0.06, 0.5, 0xbfe0ff, { glow: GLOW_LIGHT });
+  s.box(0, 0.28, -0.25, 0.08, 0.12, 0.08, 0xd84a3a);
+  s.box(0, -0.02, 0, 0.43, 0.03, 1.11, 0x3a6ad8);
+  return s;
+}
+
 function bikeShape(): Shape {
   const s = new Shape();
   for (const z of [-0.055, 0.055]) s.cylinder(0, 0.0, z, 0.032, 0.032, 0.006, 6, 0x202228);
@@ -106,6 +118,7 @@ export class TrafficLayer {
   private buses: THREE.InstancedMesh;
   private trains: THREE.InstancedMesh;
   private bikes: THREE.InstancedMesh;
+  private ferryMesh: THREE.InstancedMesh;
   private beamMaterial: THREE.MeshBasicMaterial;
   private time = 0;
   carRange = 140;
@@ -124,6 +137,7 @@ export class TrafficLayer {
     this.buses = this.mesh(busShape().toGeometry(), material, 64);
     this.trains = this.mesh(trainShape().toGeometry(), material, 192);
     this.bikes = this.mesh(bikeShape().toGeometry(), material, maxWalkers);
+    this.ferryMesh = this.mesh(ferryShape().toGeometry(), material, 16);
     const beamGeo = new THREE.PlaneGeometry(0.42, 1.1).rotateX(-Math.PI / 2).translate(0, 0, 0.18 + 0.55);
     // Flip v so the bright end of the texture sits at the car.
     const uv = beamGeo.attributes.uv as THREE.BufferAttribute;
@@ -133,7 +147,7 @@ export class TrafficLayer {
     this.beams.frustumCulled = false;
     this.beams.count = 0;
     this.beams.renderOrder = 3;
-    this.group.add(this.cars, this.carsFar, this.bodies, this.heads, this.walkersFar, this.beams, this.buses, this.trains, this.bikes);
+    this.group.add(this.cars, this.carsFar, this.bodies, this.heads, this.walkersFar, this.beams, this.buses, this.trains, this.bikes, this.ferryMesh);
   }
 
   private mesh(geo: THREE.BufferGeometry, material: THREE.Material, n: number): THREE.InstancedMesh {
@@ -145,7 +159,7 @@ export class TrafficLayer {
   }
 
   /** `eye` (camera position) picks near or far models; `target` decides which agents are shown at all. */
-  update(traffic: Traffic, target: THREE.Vector3, night: number, dt: number, eye: THREE.Vector3 = target, trainCars: readonly TrainCar[] = []): void {
+  update(traffic: Traffic, target: THREE.Vector3, night: number, dt: number, eye: THREE.Vector3 = target, trainCars: readonly TrainCar[] = [], boats: readonly Boat[] = []): void {
     this.time += dt;
     const carM = this.cars.instanceMatrix.array as Float32Array;
     const carC = this.cars.instanceColor!.array as Float32Array;
@@ -255,6 +269,14 @@ export class TrafficLayer {
       c.toArray(trC, nt * 3);
       nt++;
     });
+    const fm = this.ferryMesh.instanceMatrix.array as Float32Array;
+    let nfe = 0;
+    for (const b of boats) {
+      if (nfe >= 16) break;
+      writeMatrix(fm, nfe * 16, Math.cos(b.heading), Math.sin(b.heading), b.x, -0.3, b.z, 1.4);
+      nfe++;
+    }
+    this.ferryMesh.count = nfe;
     this.buses.count = nb;
     this.bikes.count = nbk;
     this.trains.count = nt;
@@ -266,8 +288,8 @@ export class TrafficLayer {
     this.beams.count = night > 0.05 ? nc + nf : 0;
     this.bodies.count = nw;
     this.heads.count = nw;
-    for (const m of [this.buses, this.bikes, this.trains]) m.visible = m.count > 0;
-    for (const m of [this.cars, this.carsFar, this.beams, this.bodies, this.heads, this.walkersFar, this.buses, this.bikes, this.trains]) {
+    for (const m of [this.buses, this.bikes, this.trains, this.ferryMesh]) m.visible = m.count > 0;
+    for (const m of [this.cars, this.carsFar, this.beams, this.bodies, this.heads, this.walkersFar, this.buses, this.bikes, this.trains, this.ferryMesh]) {
       m.instanceMatrix.clearUpdateRanges();
       m.instanceMatrix.addUpdateRange(0, m.count * 16);
       m.instanceMatrix.needsUpdate = true;

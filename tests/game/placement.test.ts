@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILDING_KINDS, footprint } from "../../src/game/catalog";
+import { BUILDING_KINDS, WATERFRONT, footprint } from "../../src/game/catalog";
 import { Tile } from "../../src/game/terrain";
 import { findGrass, newCity } from "./helpers";
 
@@ -7,7 +7,8 @@ describe("placement", () => {
   it("places every kind on empty grass and fills its footprint", () => {
     const city = newCity();
     let z = 60;
-    for (const kind of BUILDING_KINDS) {
+    const inland = BUILDING_KINDS.filter((k) => !WATERFRONT.has(k)); // waterfront kinds: waterfront.test.ts
+    for (const kind of inland) {
       const spot = findGrass(city, 5, 5, 100, z);
       const r = city.place(kind, spot.x, spot.z, 0);
       expect(r.ok, `${kind}: ${r.message}`).toBe(true);
@@ -15,7 +16,7 @@ describe("placement", () => {
       expect(city.buildingAt(spot.x + w - 1, spot.z + d - 1)?.kind).toBe(kind);
       z = spot.z + 6;
     }
-    expect(city.buildings.size).toBe(BUILDING_KINDS.length);
+    expect(city.buildings.size).toBe(inland.length);
   });
 
   it("refuses overlap, water, roads and a second own house", () => {

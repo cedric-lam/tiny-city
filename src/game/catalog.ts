@@ -26,7 +26,12 @@ export type BuildingKind =
   | "recycling"
   | "station"
   | "busstop"
-  | "plaza";
+  | "plaza"
+  // Phase 3: waterfront and landmarks.
+  | "pier"
+  | "harbour"
+  | "tvtower"
+  | "temple";
 
 export type Category = "homes" | "work" | "shops" | "civic" | "services";
 
@@ -83,10 +88,19 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   recycling: { kind: "recycling", label: "Recycling centre", category: "services", w: 2, d: 2, variants: 1, residents: 0, visitors: 2, cost: 8000, upkeep: 22, jobs: 12, service: { type: "waste", radius: 0, capacity: 8000 } },
   station: { kind: "station", label: "Train station", category: "services", w: 4, d: 2, variants: 1, residents: 0, visitors: 40, cost: 25000, upkeep: 50, jobs: 20, service: { type: "transport", radius: 34 }, unlock: 1000 },
   busstop: { kind: "busstop", label: "Bus stop", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 3, cost: 600, upkeep: 2, jobs: 0, service: { type: "transport", radius: 12 } },
+  pier: { kind: "pier", label: "Ferry pier", category: "services", w: 2, d: 1, variants: 1, residents: 0, visitors: 10, cost: 4000, upkeep: 12, jobs: 4, service: { type: "transport", radius: 18 }, unlock: 300 },
+  harbour: { kind: "harbour", label: "Harbour", category: "work", w: 3, d: 2, variants: 1, residents: 0, visitors: 10, cost: 15000, upkeep: 30, jobs: 60, unlock: 800 },
+  tvtower: { kind: "tvtower", label: "TV tower", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 80, cost: 40000, upkeep: 60, jobs: 12, unlock: 2000 },
+  temple: { kind: "temple", label: "Temple", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 40, cost: 12000, upkeep: 15, jobs: 3, service: { type: "parks", radius: 10 }, unlock: 500 },
   plaza: { kind: "plaza", label: "Plaza", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 14, cost: 3000, upkeep: 6, jobs: 2, service: { type: "parks", radius: 12 }, unlock: 500 },
 };
 
 export const BUILDING_KINDS = Object.keys(CATALOG) as BuildingKind[];
+
+/** Kinds that must stand on the shore: at least one tile beside the footprint is water. */
+export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour"]);
+/** Landmarks: one of each per city. */
+export const UNIQUE = new Set<BuildingKind>(["tvtower"]);
 
 /** Cedric's own house: footprint side length and name per level. */
 export const MY_HOUSE_LEVELS = [

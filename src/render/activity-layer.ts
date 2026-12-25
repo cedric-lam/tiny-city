@@ -68,15 +68,15 @@ export class ActivityLayer {
   reducedMotion = false;
 
   constructor() {
-    const mat = new THREE.MeshToonMaterial({ color: 0xffffff });
-    this.litter = inst(new THREE.IcosahedronGeometry(0.035, 0).translate(0, 0.035, 0), new THREE.MeshToonMaterial({ color: 0xe8e4dc }), 32);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    this.litter = inst(new THREE.IcosahedronGeometry(0.035, 0).translate(0, 0.035, 0), new THREE.MeshLambertMaterial({ color: 0xe8e4dc }), 32);
     this.beasts = inst(four(), mat, 32);
     this.birds = inst(bird(), mat, 32);
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffc040 }));
     this.sparkle = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.85 }));
-    this.soil = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.03, 0.8).translate(0.5, 0.015, 0.5), new THREE.MeshToonMaterial({ color: 0x6a4a30 }));
-    this.sprouts = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 5).translate(0.5, 0.09, 0.5), new THREE.MeshToonMaterial({ color: 0x5ab04a }));
-    this.pet = new THREE.Mesh(four(), new THREE.MeshToonMaterial({ color: 0xe8a050 }));
+    this.soil = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.03, 0.8).translate(0.5, 0.015, 0.5), new THREE.MeshLambertMaterial({ color: 0x6a4a30 }));
+    this.sprouts = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 5).translate(0.5, 0.09, 0.5), new THREE.MeshLambertMaterial({ color: 0x5ab04a }));
+    this.pet = new THREE.Mesh(four(), new THREE.MeshLambertMaterial({ color: 0xe8a050 }));
     this.pet.scale.setScalar(1.3);
     for (const m of [this.litter, this.beasts, this.birds, this.arrow, this.sparkle, this.soil, this.sprouts, this.pet]) {
       m.castShadow = false;
@@ -150,7 +150,7 @@ export class ActivityLayer {
     // Pet: follows a little behind the player.
     this.pet.visible = !!a.pet;
     if (a.pet) {
-      (this.pet.material as THREE.MeshToonMaterial).color.set(COLOURS[a.pet]);
+      (this.pet.material as THREE.MeshLambertMaterial).color.set(COLOURS[a.pet]);
       const behind = v.set(p.x - Math.sin(p.heading) * 0.55, 0, p.z - Math.cos(p.heading) * 0.55);
       if (this.petPos.lengthSq() === 0 || this.petPos.distanceTo(behind) > 6) this.petPos.copy(behind);
       const k = 1 - Math.exp(-4 * dt);

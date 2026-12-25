@@ -7,7 +7,7 @@ import { CATALOG, MY_HOUSE_LEVELS, type BuildingKind } from "../../game/catalog"
 import type { DistrictStyle } from "../../game/districts";
 import { Rng } from "../../game/rng";
 import { Shape } from "../shape";
-import { mansion } from "./landmarks";
+import { mansion, tvTower } from "./landmarks";
 import {
   COL, LANE_SHOPS, MAIN_STREET_SHOPS, antenna, apartment, blockDetail, bodyWindows, cherryTree, faceQuad, flat, garden,
   glow, house, konbini, pick, roundTree, shop, vending, waterTank, type Ctx, type ShopKind,
@@ -282,6 +282,58 @@ function serviceModel(c: Ctx, kind: BuildingKind): void {
       s.cylinder(0.38, 0.02, 0.3, 0.015, 0.015, 0.36, 5, 0x5a6068, { cap: false });
       c.signs.wall("bus", 0.38, 0.33, 0.315, 0.14, 0.1);
       break;
+    case "pier": {
+      // Ferry pier: wooden deck out over the water, a small ticket hut with a lit sign.
+      flat(f, -0.99, -0.49, 0.99, 0.49, 0.02, COL.concrete);
+      s.box(0, -0.06, -0.85, 1.4, 0.08, 0.9, 0xb08a62, { top: 0xc49a6c });
+      for (const x of [-0.6, 0, 0.6]) s.cylinder(x, -0.7, -1.25, 0.04, 0.04, 0.68, 6, 0x6a5a48, { cap: false });
+      for (const x of [-0.65, 0.65]) s.cylinder(x, 0.02, -1.22, 0.035, 0.03, 0.08, 6, 0x50545c);
+      s.box(-0.5, 0.02, 0.08, 0.62, 0.32, 0.42, 0xf4f0e6, { top: 0x3a6a9a });
+      s.box(-0.5, 0.34, 0.08, 0.7, 0.03, 0.5, 0x3a6a9a);
+      faceQuad(f, 0, -0.5, 0.3, -0.22, 0.22, 0.06, 0.24, 0xbfe6ff, A_GLOW_LIGHT, 0.006);
+      s.box(0.5, 0.02, 0.3, 0.02, 0.4, 0.02, 0x5a6068);
+      s.box(0.5, 0.36, 0.3, 0.16, 0.12, 0.02, 0x3a7ad8, { glow: A_GLOW_LIGHT });
+      glow(c, -0.5, 0.2, 0.35, 0.6, 0xe8f4ff);
+      break;
+    }
+    case "harbour": {
+      // Warehouse, stacked containers and a gantry crane at the quay.
+      flat(f, -1.49, -0.99, 1.49, 0.99, 0.02, COL.concrete);
+      flat(f, -1.49, -0.99, 1.49, -0.9, 0.024, 0xf2d24a);
+      s.box(-0.75, 0.02, 0.25, 1.4, 0.55, 0.95, 0xa8b4c0, { top: 0x7a8694 });
+      s.gable(-0.75, 0.57, 0.25, 1.44, 0.99, 0.18, 0x6a7684, false, 0xa8b4c0);
+      faceQuad(f, 0, -0.75, 0.73, -0.4, 0.4, 0.03, 0.4, 0xe8e4da, 0, 0.006);
+      const boxes: [number, number, number, number][] = [[0.55, 0.45, 0, 0xd84a3a], [0.95, 0.45, 0, 0x3a7ad8], [0.55, 0.45, 1, 0xe8c040], [0.55, -0.05, 0, 0x4aa86a], [0.95, -0.05, 0, 0xe07a3a]];
+      for (const [x, z, lv, col] of boxes) s.box(x, 0.02 + lv * 0.2, z, 0.36, 0.2, 0.42, col);
+      for (const x of [0.45, 1.25]) for (const z of [-0.85, -0.35]) s.box(x, 0.02, z, 0.06, 1.3, 0.06, 0xe8a030);
+      s.box(0.85, 1.32, -0.6, 0.9, 0.08, 0.08, 0xe8a030);
+      s.box(0.85, 1.32, -1.2, 0.08, 0.08, 1.3, 0xe8a030);
+      s.box(0.85, 1.0, -1.5, 0.04, 0.32, 0.04, 0x30343a);
+      glow(c, 0.85, 1.4, -0.6, 0.6, 0xff4030);
+      break;
+    }
+    case "tvtower":
+      tvTower(c);
+      break;
+    case "temple": {
+      // Temple grounds: gravel, a red hall with a deep dark roof, a torii at the gate, lanterns and two pines.
+      flat(f, -1.49, -1.49, 1.49, 1.49, 0.02, 0xe0d8c0);
+      flat(f, -0.25, 0.2, 0.25, 1.49, 0.024, 0xc8bea4);
+      s.box(0, 0.02, -0.5, 1.9, 0.12, 1.3, 0xc8c0b0);
+      s.box(0, 0.14, -0.5, 1.6, 0.5, 1.0, 0xb0482a, { top: 0x8a3a22 });
+      faceQuad(f, 0, 0, 0.0, -0.5, 0.5, 0.2, 0.55, 0xffe0a0, A_GLOW_WINDOW, 0.006);
+      s.gable(0, 0.64, -0.5, 2.3, 1.7, 0.55, 0x34343c, false, 0xb0482a);
+      for (const x of [-0.45, 0.45]) s.box(x, 0.02, 1.15, 0.08, 0.75, 0.08, 0xe0442c);
+      s.box(0, 0.76, 1.15, 1.25, 0.08, 0.12, 0x2a2a30);
+      s.box(0, 0.64, 1.15, 1.05, 0.05, 0.07, 0xe0442c);
+      for (const x of [-0.5, 0.5]) {
+        s.box(x, 0.02, 0.45, 0.1, 0.3, 0.1, 0xb8b2a4);
+        s.box(x, 0.32, 0.45, 0.16, 0.08, 0.16, 0xfff0c8, { glow: A_GLOW_LIGHT });
+        glow(c, x, 0.36, 0.45, 0.5, 0xffd080);
+      }
+      if (c.detail) for (const [x, z] of [[-1.15, 0.9], [1.15, 0.9]] as const) roundTree(c, x, z, 0.8);
+      break;
+    }
     default: {
       // Plaza: paving, fountain, benches, cherry trees, lamps.
       flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xe0d6c4);

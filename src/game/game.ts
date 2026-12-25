@@ -14,8 +14,10 @@ import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
 import { Transit } from "./transit";
+import { Ferries } from "./ferries";
 import { Player } from "./player";
 import { Activities } from "./activities";
+import { Terraform } from "./terraform";
 import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 
@@ -42,6 +44,7 @@ interface Snapshot {
   money: number;
   ways: number[];
   zones: number[];
+  terrain: [number, number][];
 }
 
 /** Price per road and bridge tile, path tile, rail tile and rail over water. */
@@ -56,9 +59,11 @@ export class Game {
   readonly clock = new Clock();
   readonly traffic: Traffic;
   readonly transit: Transit;
+  readonly ferries: Ferries;
   readonly player: Player;
   readonly activities: Activities;
   readonly scenario: ScenarioSystem;
+  readonly terraform: Terraform;
   private readonly workplaces: Workplaces;
   readonly sim: Simulation;
   readonly calendar: Calendar;
@@ -79,6 +84,7 @@ export class Game {
     this.city = new City(seed, size);
     this.traffic = new Traffic(this.city);
     this.transit = new Transit(this.city);
+    this.ferries = new Ferries(this.city);
     this.workplaces = new Workplaces(this.city);
     this.traffic.closed = this.transit.closed;
     this.grower = new AutoGrow(this.city);
@@ -90,7 +96,8 @@ export class Game {
     this.activities = new Activities(this.city, this.life);
     this.activities.walkedRef = () => this.player.walked;
     this.scenario = new ScenarioSystem(this.city, this.sim);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario);
+    this.terraform = new Terraform(this.city);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform);
   }
 
   update(dt: number): void {
@@ -108,6 +115,7 @@ export class Game {
       }
     }
     this.transit.update(dt);
+    this.ferries.update(dt);
     this.traffic.update(dt);
     const c = this.clock;
     if (c.day !== this.seenDay) {
@@ -164,7 +172,7 @@ export class Game {
   /** Changes whenever anything worth saving changes. */
   get changeStamp(): number {
     const c = this.city;
-    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13;
+    return c.buildingsRevision * 7 + c.roadsRevision * 3 + c.treesRevision + c.myHouseLevel * 1000003 + c.waysRevision * 11 + c.zonesRevision * 13 + c.terrainRevision * 17;
   }
 
   setQuality(q: Quality): void {
@@ -188,15 +196,19 @@ export class Game {
       money: this.sim.money,
       ways: encodeRle(c.ways),
       zones: encodeRle(c.zones),
+      terrain: this.terraform.list(),
     };
   }
 
   private restoreSnapshot(s: Snapshot): void {
     const n = this.city.size * this.city.size;
+    // Terrain first, so buildings and roads go back onto the land they stood on.
+    if (s.terrain.length || this.terraform.edits.size) this.terraform.setEdits(s.terrain);
     this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
     this.sim.money = s.money;
     this.traffic.clear();
     this.transit.clear();
+    this.ferries.clear();
   }
 
   /** Run a player action with an undo point; the point is dropped if nothing changed. */
@@ -428,6 +440,26 @@ export class Game {
     });
   }
 
+  /** Terrain tool (phase 3, F1): dig water into grass and beach, or fill water and beach with new land. */
+  terraformArea(mode: "dig" | "fill", ax: number, az: number, bx: number, bz: number): Result {
+    return this.undoable(() => {
+      const p = this.terraform.plan(mode, ax, az, bx, bz);
+      if (!p.tiles.length) return this.say(false, p.message);
+      const cost = this.sim.policies.freeBuilding ? 0 : p.cost;
+      if (this.sim.money < cost) return this.say(false, `Not enough money: this costs ${cost}. Income arrives every morning.`);
+      this.sim.spend(cost);
+      const r = this.terraform.apply(mode, p.tiles);
+      this.sim.refresh();
+      return this.report(r);
+    });
+  }
+
+  /** Price of a terrain edit before doing it. */
+  terraformCost(mode: "dig" | "fill", ax: number, az: number, bx: number, bz: number): { tiles: number[]; cost: number; message: string } {
+    const p = this.terraform.plan(mode, ax, az, bx, bz);
+    return this.sim.policies.freeBuilding ? { ...p, cost: 0 } : p;
+  }
+
   /** Zone a rectangle for homes (1), shops (2), offices (3), or 0 to de-zone. Free. */
   zone(zone: number, ax: number, az: number, bx: number, bz: number): Result {
     return this.undoable(() => this.report(this.city.zoneArea(Math.max(0, Math.min(3, zone | 0)), ax, az, bx, bz)));
@@ -497,6 +529,7 @@ export class Game {
     this.grower.reset();
     this.traffic.clear();
     this.transit.clear();
+    this.ferries.clear();
     this.undoStack = [];
     this.redoStack = [];
     this.clock.setHour(CLOCK.startHour);
@@ -542,12 +575,15 @@ export class Game {
     const d = parsed.data;
     this.autoGrowing = false;
     const buildings = d.buildings.map(([kind, x, z, rot, variant]) => ({ kind: kind as BuildingKind, x, z, rot, variant }));
+    // Terrain edits go first: buildings may stand on filled land.
+    this.terraform.load(d.ext.terrain);
     this.city.restore(parsed.roads, parsed.trees, buildings, d.myHouseLevel, d.rng);
     this.undoStack = [];
     this.redoStack = [];
     this.grower.reset();
     this.traffic.clear();
     this.transit.clear();
+    this.ferries.clear();
     if (Number.isFinite(d.hour)) this.clock.setHour(d.hour);
     this.clock.day = Math.floor(d.day);
     this.loadExtensions(d.ext);

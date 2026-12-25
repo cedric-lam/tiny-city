@@ -486,6 +486,36 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       s.cylinder(0.38, 0.02, 0.3, 0.015, 0.015, 0.34, 4, 0x30343a, { cap: false });
       s.box(0.38, 0.32, 0.3, 0.1, 0.1, 0.02, 0x2a8a4a, { glow: GLOW_LIGHT });
       break;
+    case "pier":
+      lot(s, 2, 1, C.paving);
+      s.box(0, -0.05, -0.85, 1.4, 0.08, 0.9, 0x9a7a58);
+      for (const x of [-0.6, 0, 0.6]) s.cylinder(x, -0.6, -1.25, 0.04, 0.04, 0.6, 6, 0x6a5a48, { cap: false });
+      s.box(-0.55, 0.02, 0.1, 0.6, 0.3, 0.4, 0xe8e4dc, { glow: GLOW_HOUSE, top: 0x3a6a9a });
+      s.box(0.5, 0.32, 0.25, 0.12, 0.12, 0.02, 0x3a7ad8, { glow: GLOW_LIGHT });
+      break;
+    case "harbour":
+      lot(s, 3, 2, C.paving);
+      s.box(-0.7, 0.02, 0.2, 1.4, 0.5, 1.0, 0x9aa4b0, { glow: GLOW_HOUSE, top: 0x6a7480 });
+      for (const [x, z, c] of [[0.6, 0.4, 0xd84a3a], [1.0, 0.4, 0x3a7ad8], [0.6, -0.1, 0xe8c040]] as const) s.box(x, 0.02, z, 0.36, 0.2, 0.4, c);
+      s.box(0.9, 0.02, -0.75, 0.06, 1.2, 0.06, 0xe8a030);
+      s.box(0.9, 1.2, -0.55, 0.08, 0.08, 1.1, 0xe8a030);
+      break;
+    case "tvtower":
+      lot(s, 3, 3, C.paving);
+      for (let i = 0; i < 8; i++) s.cylinder(0, i * 0.7, 0, 0.6 - i * 0.065, 0.6 - (i + 1) * 0.065, 0.7, 6, i % 2 ? 0xf6f2ec : 0xe8432c, { cap: false });
+      s.box(0, 3.2, 0, 0.9, 0.3, 0.9, 0xf6f2ec, { glow: GLOW_FLATS });
+      s.cylinder(0, 5.6, 0, 0.04, 0.015, 1.4, 4, 0xe8432c, { cap: false });
+      s.box(0, 6.95, 0, 0.07, 0.07, 0.07, 0xff3030, { glow: GLOW_LIGHT });
+      break;
+    case "temple":
+      lot(s, 3, 3, 0xd8d0b8);
+      s.box(0, 0.02, -0.4, 1.8, 0.5, 1.2, 0xa8542c, { glow: GLOW_HOUSE });
+      s.gable(0, 0.52, -0.4, 2.3, 1.6, 0.5, 0x3a3a40);
+      for (const x of [-0.45, 0.45]) s.box(x, 0.02, 1.2, 0.07, 0.7, 0.07, 0xd8402c);
+      s.box(0, 0.7, 1.2, 1.2, 0.07, 0.1, 0xd8402c);
+      s.box(0, 0.58, 1.2, 1.0, 0.05, 0.06, 0xd8402c);
+      if (detail) for (const x of [-1.2, 1.2]) smallTree(s, x, 1.0);
+      break;
     default: // plaza
       lot(s, 2, 2, C.plaza);
       s.cylinder(0, 0.02, 0, 0.35, 0.35, 0.06, 12, C.stone, { top: C.water });
@@ -495,7 +525,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 export function buildModel(kind: BuildingKind, variant: number, detail: boolean): Shape {
