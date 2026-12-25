@@ -38,3 +38,17 @@ Unknown fields, control characters, wrong types or out-of-range numbers reject t
 
 Buildings, residents, events and clothing looks need models, schedules or art; they are not part of pack
 version 1. The validator is written so these can be added as new optional lists in a version 2.
+
+## Format 2 (phase 3): versions and dependencies
+
+Set `"version": 2` to use three more optional fields:
+
+| Field | Meaning |
+|---|---|
+| `packVersion` | Your pack's own version, like `"1.2.0"` (three numbers). Format 1 packs count as `1.0.0`. |
+| `requires` | Up to 10 packs this one needs: `[{ "id": "base_pack", "min": "1.1.0" }]`. `min` defaults to `1.0.0`. |
+| `minGame` | The lowest game pack level that works (this game is level 2). |
+
+The game installs any valid pack, but uses one only when its `minGame` is met and every pack it needs is installed, at least `min`, and usable itself. Settings → Content packs shows the reason next to a pack that is not in use: game too old, missing pack, pack too old, or a loop of packs needing each other. Format 1 packs load as before. A pack from a newer format is refused with "made for a newer Tiny City".
+
+The **pack editor** (Settings → Content packs → New pack, or Edit on an installed pack) builds the same JSON in a form, checks it live with these rules, and can install it or download it.

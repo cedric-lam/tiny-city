@@ -4,7 +4,9 @@ import { BUILDING_KINDS, type BuildingKind } from "../game/catalog";
 import { DISTRICTS } from "../game/districts";
 import type { Game } from "../game/game";
 import { el } from "./hud";
-import { districtName, kindName, onLangChange, t } from "./i18n";
+import { districtName, kindName, onLangChange, t, translateMessage } from "./i18n";
+import { decodeShare, parseSharedView } from "../game/share";
+import { pasteBox } from "./share-ui";
 
 const KEY = "tiny-city.bookmarks";
 export const MAX_BOOKMARKS = 20;
@@ -201,6 +203,27 @@ export class PlacesSheet {
     });
     marks.append(el("div", { class: "note" }, t("places.keys")));
     b.append(marks);
+
+    const visit = el("section");
+    visit.append(el("h2", {}, t("share.visit")));
+    const note = el("div", { class: "note", role: "status" });
+    visit.append(pasteBox(async (code) => {
+      const d = await decodeShare(code);
+      const v = d.ok && d.kind === "view" ? parseSharedView(d.data) : null;
+      if (!v) {
+        note.textContent = d.ok ? t("share.wrongKind") : translateMessage(d.message);
+        return;
+      }
+      if (v.map !== this.game.city.seed) {
+        note.textContent = t("share.otherMap", { map: v.map });
+        return;
+      }
+      this.view.setView({ target: v.target, position: v.position });
+      this.game.clock.setHour(v.hour);
+      this.game.message = { ok: true, message: v.message ? t("share.postcardSays", { message: v.message }) : t("share.arrived") };
+      this.toggle(false);
+    }, "view-paste"), note, el("div", { class: "note" }, t("share.visitNote")));
+    b.append(visit);
   }
 
   /** Number keys 1–9 with Alt jump to bookmarks. */

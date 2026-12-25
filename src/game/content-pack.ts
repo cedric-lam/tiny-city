@@ -6,7 +6,11 @@ import type { ItemKind, ItemSpec } from "./life";
 import type { Season } from "./calendar";
 
 export const PACK_FORMAT = "tiny-city-pack";
-export const PACK_VERSION = 1;
+/** Newest pack format this game reads. Format 2 (phase 3) adds packVersion, requires and minGame. */
+export const PACK_VERSION = 2;
+/** The game's pack API level; a pack can ask for at least this with minGame. */
+export const GAME_PACK_API = 2;
+const SEMVER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
 export const PACK_MAX_BYTES = 200_000;
 const MAX_ITEMS = 200;
 const MAX_LINES = 300;
@@ -14,10 +18,20 @@ const ID = /^[a-z][a-z0-9_]{0,31}$/;
 const KINDS: ItemKind[] = ["furniture", "clothing", "food", "fish", "insect", "fossil", "art"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 
+export interface PackRequirement {
+  id: string;
+  /** Lowest version of that pack that works ("1.2.0"). */
+  min: string;
+}
+
 export interface ContentPack {
   id: string;
   name: string;
   author?: string;
+  /** The pack's own version (format 2; "1.0.0" for format 1). */
+  packVersion: string;
+  requires: PackRequirement[];
+  minGame: number;
   items: ItemSpec[];
   /** Extra chat lines neighbours may say. */
   dialogue: string[];
@@ -59,9 +73,36 @@ export function validatePack(raw: unknown): PackResult {
   const errors: string[] = [];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, errors: ["pack: must be a JSON object"] };
   const o = raw as Record<string, unknown>;
-  onlyKeys(o, ["format", "version", "id", "name", "author", "items", "dialogue"], "pack", errors);
+  onlyKeys(o, ["format", "version", "id", "name", "author", "items", "dialogue", "packVersion", "requires", "minGame"], "pack", errors);
   if (o.format !== PACK_FORMAT) errors.push(`pack.format: must be "${PACK_FORMAT}"`);
-  if (o.version !== PACK_VERSION) errors.push(`pack.version: must be ${PACK_VERSION}`);
+  if (o.version !== 1 && o.version !== 2) errors.push(o.version !== undefined && typeof o.version === "number" && o.version > PACK_VERSION ? `pack.version: made for a newer Tiny City (format ${o.version})` : "pack.version: must be 1 or 2");
+  const v2 = o.version === 2;
+  if (!v2) for (const k of ["packVersion", "requires", "minGame"]) if (o[k] !== undefined) errors.push(`pack.${k}: needs version 2`);
+  let packVersion = "1.0.0";
+  if (o.packVersion !== undefined) {
+    if (typeof o.packVersion !== "string" || !SEMVER.test(o.packVersion)) errors.push("pack.packVersion: like 1.2.0");
+    else packVersion = o.packVersion;
+  }
+  let minGame = 1;
+  if (o.minGame !== undefined) {
+    if (!Number.isInteger(o.minGame) || (o.minGame as number) < 1 || (o.minGame as number) > 99) errors.push("pack.minGame: whole number 1 to 99");
+    else minGame = o.minGame as number;
+  }
+  const requires: PackRequirement[] = [];
+  if (o.requires !== undefined) {
+    if (!Array.isArray(o.requires) || o.requires.length > 10) errors.push("pack.requires: list of at most 10");
+    else
+      o.requires.forEach((r, i) => {
+        const p = `pack.requires[${i}]`;
+        const x = r as Record<string, unknown>;
+        if (!x || typeof x !== "object" || Array.isArray(x)) return errors.push(`${p}: must be an object`);
+        onlyKeys(x, ["id", "min"], p, errors);
+        if (typeof x.id !== "string" || !ID.test(x.id)) errors.push(`${p}.id: a pack id`);
+        const min = x.min === undefined ? "1.0.0" : x.min;
+        if (typeof min !== "string" || !SEMVER.test(min)) errors.push(`${p}.min: like 1.0.0`);
+        if (typeof x.id === "string" && ID.test(x.id) && typeof min === "string" && SEMVER.test(min)) requires.push({ id: x.id, min });
+      });
+  }
   const id = typeof o.id === "string" && ID.test(o.id) ? o.id : (errors.push("pack.id: lower-case letters, digits and _ (max 32), starting with a letter"), "");
   const name = text(o.name, "pack.name", 60, errors) ?? "";
   const author = text(o.author, "pack.author", 60, errors, true);
@@ -115,5 +156,79 @@ export function validatePack(raw: unknown): PackResult {
     }
   }
   if (errors.length) return { ok: false, errors: errors.slice(0, 50) };
-  return { ok: true, pack: { id, name, author, items, dialogue } };
+  if (requires.some((r) => r.id === id)) return { ok: false, errors: ["pack.requires: a pack cannot require itself"] };
+  return { ok: true, pack: { id, name, author, items, dialogue, packVersion, requires, minGame } };
+}
+
+/** -1, 0 or 1. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0) ? -1 : 1;
+  return 0;
+}
+
+export interface PackProblem {
+  id: string;
+  /** i18n-friendly code and values. */
+  reason: "game" | "missing" | "old" | "cycle";
+  vars: Record<string, string | number>;
+}
+
+/**
+ * Which installed packs can be used: their game level is met and every pack they require is installed, new
+ * enough and usable itself (repeated until stable, so a chain fails as a whole). Packs that require each other
+ * in a loop are all refused. Order: dependencies first.
+ */
+export function resolvePacks(packs: ContentPack[], gameApi = GAME_PACK_API): { active: ContentPack[]; problems: PackProblem[] } {
+  const problems: PackProblem[] = [];
+  let ok = packs.filter((p) => {
+    if (p.minGame > gameApi) {
+      problems.push({ id: p.id, reason: "game", vars: { need: p.minGame, have: gameApi } });
+      return false;
+    }
+    return true;
+  });
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const p of [...ok]) {
+      for (const r of p.requires) {
+        const dep = ok.find((x) => x.id === r.id);
+        const installed = packs.find((x) => x.id === r.id);
+        if (!dep || compareVersions(dep.packVersion, r.min) < 0) {
+          problems.push(
+            !installed
+              ? { id: p.id, reason: "missing", vars: { dep: r.id, min: r.min } }
+              : compareVersions(installed.packVersion, r.min) < 0
+                ? { id: p.id, reason: "old", vars: { dep: r.id, min: r.min, have: installed.packVersion } }
+                : { id: p.id, reason: "missing", vars: { dep: r.id, min: r.min } },
+          );
+          ok = ok.filter((x) => x !== p);
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  // Order by dependencies; packs in a loop (and packs that need them) are refused. 1 visiting, 2 done, 3 refused.
+  const ordered: ContentPack[] = [];
+  const state = new Map<string, number>();
+  const visit = (p: ContentPack): boolean => {
+    const st = state.get(p.id);
+    if (st === 2) return true;
+    if (st === 1 || st === 3) return false;
+    state.set(p.id, 1);
+    for (const r of p.requires) {
+      const d = ok.find((x) => x.id === r.id);
+      if (d && !visit(d)) {
+        state.set(p.id, 3);
+        problems.push({ id: p.id, reason: "cycle", vars: {} });
+        return false;
+      }
+    }
+    state.set(p.id, 2);
+    ordered.push(p);
+    return true;
+  };
+  for (const p of ok) visit(p);
+  return { active: ordered, problems };
 }

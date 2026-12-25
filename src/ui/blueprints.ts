@@ -4,6 +4,8 @@ import { parseBlueprint, type Blueprint } from "../game/blueprint";
 import { el } from "./hud";
 import { onLangChange, t, translateMessage } from "./i18n";
 import { confirmBox } from "./modal";
+import { decodeShare, encodeShare } from "../game/share";
+import { codeBox, pasteBox } from "./share-ui";
 
 const KEY = "tiny-city.blueprints";
 export const MAX_BLUEPRINTS = 50;
@@ -128,7 +130,12 @@ export class BlueprintLibrary {
         this.render();
       });
       const actions = el("div", { class: "row wrap" });
-      actions.append(use, down, del);
+      const share = el("button", { class: "bp-share" }, t("share.make"));
+      share.addEventListener("click", async () => {
+        const code = await encodeShare("blueprint", loadBlueprints()[i] ?? bp);
+        row.append(codeBox(code));
+      });
+      actions.append(use, down, share, del);
       row.append(name, info, actions);
       sec.append(row);
     });
@@ -156,7 +163,22 @@ export class BlueprintLibrary {
     });
     const imp = el("button", { id: "bp-import" }, t("bp.import"));
     imp.addEventListener("click", () => file.click());
-    io.append(imp, file, this.status, el("div", { class: "note" }, t("bp.note")));
+    const paste = pasteBox(async (code) => {
+      const d = await decodeShare(code);
+      if (!d.ok || d.kind !== "blueprint") {
+        this.status.textContent = d.ok ? t("share.wrongKind") : translateMessage(d.message);
+        return;
+      }
+      const r = parseBlueprint(d.data);
+      if (!r.ok) {
+        this.status.textContent = translateMessage(r.message);
+        return;
+      }
+      const res = this.add(r.bp);
+      this.render();
+      this.status.textContent = res.ok ? t("bp.imported", { name: r.bp.name }) : res.message;
+    }, "bp-paste");
+    io.append(imp, file, paste, this.status, el("div", { class: "note" }, t("bp.note")));
     b.append(io);
   }
 }

@@ -9,6 +9,8 @@ import { Tours } from "./ui/tours";
 import { Soundscape, loadSound } from "./ui/audio";
 import { Tutorial } from "./ui/tutorial";
 import { GamepadInput } from "./ui/gamepad";
+import { PackEditor } from "./ui/pack-editor";
+import { encodeShare } from "./game/share";
 import { ScenarioSheet } from "./ui/scenarios";
 import { TownHall } from "./ui/townhall";
 import { radioLines } from "./game/radio";
@@ -18,7 +20,7 @@ import type { OverlayMode } from "./render/overlay";
 import { LANGS, districtName, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
 import { LifePanel } from "./ui/life-panel";
-import { SettingsSheet, loadSettings } from "./ui/settings";
+import { SettingsSheet, applyPacks, installPack, loadSettings } from "./ui/settings";
 import type { Quality } from "./game/config";
 import { Game } from "./game/game";
 import { CityRenderer } from "./render/city-renderer";
@@ -315,6 +317,24 @@ photo.onShot = () => {
   game.message = { ok: true, message: t("photo.saved") };
 };
 hud.addSideButton("photo.open", () => photo.toggle(), "photo-open");
+photo.caption = () => {
+  const tg = view.getView().target;
+  return t("photo.caption", { place: districtName(game.city.districtName(Math.floor(tg[0]), Math.floor(tg[2]))), day: game.clock.day + 1 });
+};
+photo.viewCode = (message) => {
+  const v = view.getView();
+  return encodeShare("view", { map: game.city.seed, target: v.target, position: v.position, hour: Math.round(game.clock.hour * 4) / 4, message });
+};
+const packEditor = new PackEditor();
+packEditor.onInstall = (json) => {
+  const errs = installPack(json);
+  if (!errs.length) applyPacks(game);
+  return errs;
+};
+settingsSheet.onEditPack = (json) => {
+  settingsSheet.toggle(false);
+  packEditor.edit(json);
+};
 const tours = new Tours(game, view);
 hud.addSideButton("tour.start", () => tours.start("tour"), "tour-start");
 hud.addSideButton("tour.timelapse", () => tours.start("timelapse"), "timelapse-start");

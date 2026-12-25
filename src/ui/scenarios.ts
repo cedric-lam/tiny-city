@@ -7,6 +7,8 @@ import { OBJECTIVE_TYPES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, pars
 import { el } from "./hud";
 import { kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
+import { decodeShare, encodeShare } from "../game/share";
+import { codeBox, pasteBox } from "./share-ui";
 
 const PCT = new Set<ObjectiveType>(["happiness", "coverage", "landValue"]);
 
@@ -255,7 +257,28 @@ export class ScenarioSheet {
     });
     const imp = el("button", { id: "sc-import" }, t("sc.import"));
     imp.addEventListener("click", () => file.click());
-    row.append(startBtn, exp, imp, file);
-    ed.append(row, el("div", { class: "note" }, t("sc.note")));
+    const share = el("button", { id: "sc-share" }, t("share.make"));
+    share.addEventListener("click", async () => {
+      const sc = build();
+      if (!sc) return;
+      ed.append(codeBox(await encodeShare("scenario", sc)));
+    });
+    row.append(startBtn, exp, imp, share, file);
+    const paste = pasteBox(async (code) => {
+      const d = await decodeShare(code);
+      if (!d.ok || d.kind !== "scenario") {
+        this.status = d.ok ? t("share.wrongKind") : translateMessage(d.message);
+        return this.render();
+      }
+      const r = parseScenario(d.data);
+      if (!r.ok) {
+        this.status = translateMessage(r.message);
+        return this.render();
+      }
+      this.draft = { ...r.scenario, city: undefined };
+      this.status = t("share.loadedDraft");
+      this.render();
+    }, "sc-paste");
+    ed.append(row, paste, el("div", { class: "note" }, t("sc.note")));
   }
 }

@@ -92,6 +92,12 @@
       body.panels-hidden #palette, body.panels-hidden #side { display: none; }
       body.touch button { min-height: 40px; }
       body.touch #palette, body.touch #side { font-size: 15px; }
+      .share-box { display: grid; gap: 4px; margin: 6px 0; }
+      .share-box textarea, #pe-dialogue, #postcard-message { background: #111a28; color: inherit; border: 1px solid var(--panel-edge); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+      .share-box textarea { word-break: break-all; }
+      #photo-bar { flex-wrap: wrap; max-width: 92vw; }
+      .pe-item input[type="text"] { width: 9em; }
+      .pe-item input[type="number"] { width: 5em; }
       #walk-prompt { position: fixed; z-index: 11; left: 50%; bottom: 84px; transform: translateX(-50%); display: none; padding: 6px 12px; border-radius: 8px; background: rgba(7, 10, 16, 0.9); border: 1px solid #e0a64a; color: #f0d8a0; font-weight: 600; }
       .ach { display: flex; flex-wrap: wrap; gap: 4px 10px; }
       .ach .off { color: var(--text-dim); }

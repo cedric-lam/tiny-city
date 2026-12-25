@@ -284,3 +284,17 @@ Limits: the campaign is linear, and chapter goals reuse existing systems; there 
 - Tests: `tests/game/recovery.test.ts`; 107 unit tests pass; headless input check 10/10.
 
 Screenshots: `docs/phase3/i-tutorial-minimap.png`, `docs/phase3/i-photo-mode.png`.
+
+## Checkpoint J — creating and sharing (done)
+
+- **Visual pack editor** (Settings → Content packs → New pack, or Edit on an installed pack). It covers pack id, name, author, version, game level, the packs it needs, and an item table: id, kind, name, price, seasons, night only, museum, and decor score for furniture. Chat lines are one per line. The editor checks the pack live with the same validator the game uses to load packs and lists each problem by JSON path. Install puts the pack in this browser; Download saves the `.json`.
+- **Pack versions and dependencies** (pack format 2, documented in `docs/content-packs.md`): `packVersion`, `requires` (id plus lowest version) and `minGame`. A pack is used only when its game level is met and every pack it needs is installed, new enough and usable itself. Chains resolve in dependency order; packs in a loop are refused. Settings shows why a pack is not in use. Format 1 packs load unchanged, and a newer format is refused with a clear message.
+- **Share codes**: a blueprint, a scenario or a postcard view as one line of text (deflate-compressed, URL-safe base64, prefixed `TCB1.`, `TCS1.` or `TCV1.`). The code is checked by the normal parser for its kind after decoding, with size limits on both the code and the unpacked JSON. A 10 × 4 row of houses with a road is a 188-character code.
+  - Blueprints: 🔗 Share code on each blueprint, and a paste box in the library.
+  - Scenarios: 🔗 Share code in the editor, and a paste box that loads the scenario into the editor.
+  - **Postcards**: in photo mode, type a message and press ✉ Postcard. It saves a PNG with the view in a cream frame, a caption ("Greetings from Downtown, Tiny City · day 1") and the message, and shows a view code. Places → Visit a postcard opens that view and time with the message. A view from another map is refused with its seed.
+- Tests: `tests/game/sharing.test.ts` (format 1 and 2 checks, newer-format refusal, version compare, missing / old / game-level / looped dependencies and chain order, blueprint round trip shorter than JSON, damaged and foreign codes, view code sanitising). 111 unit tests pass. Headless: the editor shows errors for a bad id; installing adds the items; blueprint code → paste → imported; postcard PNG downloaded; its view code moves the camera and shows the message.
+
+Screenshots: `docs/phase3/j-pack-editor.png`, `docs/phase3/j-postcard.png`.
+
+Not attempted in J: online sharing (no accounts or backend, by the brief). Codes and files are passed by hand.

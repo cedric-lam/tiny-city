@@ -5,7 +5,7 @@ import type { Game } from "../game/game";
 import { el } from "./hud";
 import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
-import { parsePack, type ContentPack } from "../game/content-pack";
+import { parsePack, resolvePacks, type ContentPack, type PackProblem } from "../game/content-pack";
 
 const KEY = "tiny-city.settings";
 const PACKS_KEY = "tiny-city.packs";
@@ -21,14 +21,44 @@ function storedPacks(): string[] {
 }
 
 /** Validate the stored packs and give their items to the game. */
+/** Why an installed pack is not in use (dependency and version checks), by pack id. */
+export let packProblems: PackProblem[] = [];
+
 export function applyPacks(game: Game): ContentPack[] {
   const packs: ContentPack[] = [];
   for (const raw of storedPacks()) {
     const r = parsePack(raw);
     if (r.ok && !packs.some((p) => p.id === r.pack.id)) packs.push(r.pack);
   }
-  game.life.extraItems = packs.flatMap((p) => p.items);
+  const { active, problems } = resolvePacks(packs);
+  packProblems = problems;
+  game.life.extraItems = active.flatMap((p) => p.items);
   return packs;
+}
+
+/** Install (or replace) a pack's JSON text in this browser. */
+export function installPack(text: string): string[] {
+  const r = parsePack(text);
+  if (!r.ok) return r.errors;
+  const kept = storedPacks().filter((raw) => {
+    const p = parsePack(raw);
+    return !(p.ok && p.pack.id === r.pack.id);
+  });
+  kept.push(text);
+  try {
+    localStorage.setItem(PACKS_KEY, JSON.stringify(kept));
+  } catch {
+    return ["storage full"];
+  }
+  return [];
+}
+
+/** The stored JSON of an installed pack (for the editor). */
+export function storedPackText(id: string): string | null {
+  return storedPacks().find((raw) => {
+    const p = parsePack(raw);
+    return p.ok && p.pack.id === id;
+  }) ?? null;
 }
 
 export interface Settings {
@@ -270,11 +300,18 @@ export class SettingsSheet {
     });
     const pbtn = el("button", { id: "pack-load" }, t("pack.load"));
     pbtn.addEventListener("click", () => pin.click());
-    packs.append(pbtn, pin);
+    const newPack = el("button", { id: "pack-new" }, t("pe.new"));
+    newPack.addEventListener("click", () => this.onEditPack(null));
+    packs.append(pbtn, newPack, pin);
     if (!this.packs.length) packs.append(el("div", { class: "note" }, t("pack.none")));
     for (const p of this.packs) {
       const r = el("div", { class: "row wrap" });
-      r.append(el("span", { class: "grow" }, t("pack.loaded", { name: p.name, items: p.items.length, lines: p.dialogue.length })));
+      const prob = packProblems.find((x) => x.id === p.id);
+      r.append(el("span", { class: "grow" }, `${t("pack.loaded", { name: p.name, items: p.items.length, lines: p.dialogue.length })} · v${p.packVersion}`));
+      if (prob) r.append(el("span", { class: "bad" }, t(`pack.problem.${prob.reason}` as StringKey, prob.vars)));
+      const ed = el("button", { class: "pack-edit" }, t("pe.edit"));
+      ed.addEventListener("click", () => this.onEditPack(storedPackText(p.id)));
+      r.append(ed);
       const rm = el("button", {}, t("pack.remove"));
       rm.addEventListener("click", () => {
         const kept = storedPacks().filter((raw) => {
@@ -297,6 +334,9 @@ export class SettingsSheet {
     b.append(packs);
     for (const f of this.extra) b.append(f());
   }
+
+  /** Set by main: open the pack editor (with a pack's JSON, or empty). */
+  onEditPack: (json: string | null) => void = () => {};
 
   /** More sections added by main (city generator, scenarios). */
   extra: (() => HTMLElement)[] = [];
