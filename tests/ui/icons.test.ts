@@ -38,3 +38,16 @@ describe("icons without an emoji font (phase 4, L4)", () => {
     expect(badgeText("")).toBe("?");
   });
 });
+
+describe("emoji in translated labels", () => {
+  it("are kept with emoji on, and dropped or made plain with letters", async () => {
+    const m = await import("../../src/ui/icons");
+    m.setIconStyle("letters");
+    expect(m.plainText("🔊 Sound")).toBe("Sound");
+    expect(m.plainText("💰 100")).toBe("¤ 100");
+    expect(m.plainText("Road")).toBe("Road");
+    m.setIconStyle("emoji");
+    expect(m.plainText("🔊 Sound")).toBe("🔊 Sound");
+    m.setIconStyle("auto");
+  });
+});

@@ -92,3 +92,16 @@ export function badgeText(label: string): string {
 export function useBadge(ch: string): boolean {
   return style === "letters" || (style === "auto" && !canDraw(ch));
 }
+
+/**
+ * Text with emoji (in translated labels such as "🔊 Sound"): each emoji this machine cannot draw becomes its
+ * plain stand-in, or is dropped with the space after it, so the label never starts with a blank box.
+ */
+export function plainText(text: string): string {
+  if (style === "emoji" || !/\p{Extended_Pictographic}/u.test(text)) return text;
+  return text.replace(/(\p{Extended_Pictographic})\uFE0F? ?/gu, (all, ch: string) => {
+    if (style === "auto" && canDraw(ch)) return all;
+    const plain = PLAIN[ch];
+    return plain ? all.replace(/^\p{Extended_Pictographic}\uFE0F?/u, plain) : "";
+  });
+}

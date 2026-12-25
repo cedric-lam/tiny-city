@@ -6,7 +6,7 @@ import type { Game } from "../game/game";
 import type { PerfNumbers } from "../render/city-renderer";
 import { LANGS, getLang, onLangChange, t, translateMessage, type Lang, type StringKey } from "./i18n";
 import { PALETTE, PAN_HINT, type Tool, type ToolButton } from "./tools";
-import { badgeText, icon, onIconChange, useBadge } from "./icons";
+import { badgeText, icon, useBadge } from "./icons";
 
 export interface HudActions {
   selectTool(tool: Tool): void;
@@ -236,7 +236,6 @@ export class Hud {
     this.message = el("div", { id: "message", role: "status", "aria-live": "polite" });
     root.append(this.message);
     onLangChange(() => this.relabel());
-    onIconChange(() => this.relabel());
     this.setPreview(false);
     this.setDayShadows(true);
   }

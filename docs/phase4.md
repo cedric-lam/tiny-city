@@ -109,3 +109,52 @@ Screenshots: `docs/phase4/l3-lines.png`, `l3-overlay-power.png` (one row on the 
   - Screenshots: `docs/phase4/l4-icons-emoji-missing.png` is this build machine with emoji forced on. It has no
     emoji font, so the icons are blank: the phase-3 problem. `l4-icons-auto.png` is the same machine on
     Automatic, with letter badges. Symbols the machine can draw (▲ ▼ ≈ ✂) stay as they are.
+- **Labels too**: translated labels with emoji (e.g. "🔊 Sound") go through the same rule. An emoji this machine
+  cannot draw becomes its plain stand-in, or is dropped together with the space after it.
+
+### L5 Sound mix (done; **unheard**: nobody has listened on real speakers)
+- The mix is now pure functions in `src/ui/mixer.ts`, tested without speakers. `src/ui/audio.ts` turns them into
+  Web Audio gains. The same voice graph renders offline (`renderOffline`, an OfflineAudioContext), so scripts
+  measure the real output.
+- **Volume categories** (Settings → Sound): Ambience (wind, rain, traffic), Nature (birds, crickets), Events
+  (festival drums) and Interface (the build chime), under the master volume. Phase-3 sound settings load with
+  the default category levels.
+- **Safe defaults**: sound stays off until it is turned on. Turning it on fades in over 2 s. The master volume
+  defaults to 70 %, with categories at 80 / 80 / 70 / 60 %.
+- **No clipping by design**: full master volume is set so the worst-case peak of the loudest possible mix
+  reaches −0.4 dBFS. That mix has every category at 100 %, rain, a festival, close up, heavy traffic, every
+  voice peaking at once, and bed peaks at 4.5 × their RMS. The volume slider is linear in gain up to that
+  point. A limiter at −3 dBFS stands behind it, and the measured peaks below never reach it.
+- **Level-normalised beds**: each noise bed is scaled by its filter's measured RMS. Levels are the same at
+  22 kHz and 48 kHz (within 1 dB), and moving the wind filter in snow or rain does not jump the level.
+- **Weather and night mixes**:
+  - Rain raises the wind and adds the rain bed, while birds stop.
+  - Snow muffles the wind (low-pass from 380 to 260 Hz), quietens traffic and silences crickets.
+  - At night traffic falls to about a third, birds stop and crickets start.
+- **Ducking**: the beds dip to 55 % under the build chime and recover over 0.8 s.
+- **Looping**: the noise loop is seeded and cross-faded with equal-power fades. A test checks that the level
+  across the seam is within 1 dB of the loop, and that low-passed, the seam step is no bigger than any other.
+  Calls (birds, crickets, drums) are scheduled on the audio clock 0.25 s ahead instead of with timers, so frame
+  hitches do not bunch them.
+- **Captions** show only voices loud enough to hear (above −46 dB before the master), so a category at 0 is
+  not captioned. A steady sound is captioned after 0.5 s and stays 1.5 s after it stops, so captions do not
+  flicker. The build chime stays captioned for 2.5 s.
+- Measured offline at the default settings (8 s renders; the first 0.5 s skipped):
+
+  | Scene | Peak dBFS (22 / 48 kHz) | RMS dBFS | Clipped samples | Captions |
+  |---|---|---|---|---|
+  | Day, clear, far | −20.9 / −21.9 | −33.2 | 0 | birdsong, traffic, wind |
+  | Day, busy, close, 2 chimes | −15.4 / −16.3 | −28.1 | 0 | birdsong, traffic, wind |
+  | Night, clear | −22.9 / −23.2 | −35.0 | 0 | crickets, traffic, wind |
+  | Rain, day | −14.2 / −14.8 | −26.0 | 0 | rain, traffic, wind |
+  | Snow, night | −21.3 / −20.6 | −32.7 | 0 | wind |
+  | Festival evening, close, chime | −14.3 / −13.3 | −30.1 | 0 | birdsong, drums, traffic, wind |
+  | Loudest: all 100 %, rain, festival, close, 3 chimes | −5.4 / −4.1 | −19.8 | 0 | drums, rain, traffic, wind |
+
+- Live check in the browser: the master gain rises 0.04 → 0.17 → 0.30 → 0.42 → 0.52 over the first 2.3 s
+  (target 0.522 at 70 %). The AudioContext runs, and captions read "[birdsong] [wind]".
+- Tests: `tests/ui/mixer.test.ts` covers headroom in every weather, hour, distance and festival combination,
+  the defaults, categories, the night and weather mixes, ducking, caption timing and flicker, and the loop seam.
+- **What Cedric must check by ear**: whether the balance sounds pleasant, whether the default is too quiet
+  (about −33 dBFS RMS on a quiet day), whether the drums are too strong, and whether the rain hiss is harsh.
+  Screenshot: `docs/phase4/l5-sound-settings.png`.

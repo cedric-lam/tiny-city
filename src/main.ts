@@ -7,6 +7,7 @@ import { Minimap } from "./ui/minimap";
 import { PhotoMode } from "./ui/photo-mode";
 import { Tours } from "./ui/tours";
 import { Soundscape, loadSound } from "./ui/audio";
+import { CATEGORIES } from "./ui/mixer";
 import { Tutorial } from "./ui/tutorial";
 import { GamepadInput } from "./ui/gamepad";
 import { PackEditor } from "./ui/pack-editor";
@@ -17,7 +18,7 @@ import { radioLines } from "./game/radio";
 import { generatorSection, savedMapSeed, takePending } from "./ui/generator";
 import { WORLD_SEED } from "./game/config";
 import type { OverlayMode } from "./render/overlay";
-import { LANGS, districtName, kindName, setLang, t, type Lang, type StringKey } from "./ui/i18n";
+import { LANGS, districtName, kindName, refreshText, setLang, setTextFilter, t, type Lang, type StringKey } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
 import { LifePanel } from "./ui/life-panel";
 import { SettingsSheet, applyPacks, installPack, loadSettings } from "./ui/settings";
@@ -28,7 +29,11 @@ import { BoardInput } from "./ui/board-input";
 import { Hud, el } from "./ui/hud";
 import { Labels } from "./ui/labels";
 import { confirmBox } from "./ui/modal";
-import { icon, setIconStyle } from "./ui/icons";
+import { icon, onIconChange, plainText, setIconStyle } from "./ui/icons";
+
+// Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
+setTextFilter(plainText);
+onIconChange(refreshText);
 
 const QUALITY_KEY = "tiny-city.quality";
 const DAY_SHADOWS_KEY = "tiny-city.anime-day-shadows";
@@ -373,6 +378,15 @@ settingsSheet.extra.push(() => {
   });
   const lab = el("label", { class: "kv" });
   lab.append(el("span", {}, t("sound.volume")), vol);
+  // Category volumes (phase 4, L5).
+  const cats = el("div", { id: "sound-categories" });
+  for (const c of CATEGORIES) {
+    const row = el("label", { class: "kv" });
+    const r = el("input", { type: "range", min: "0", max: "100", step: "5", id: `sound-${c}`, value: String(Math.round(sound.state[c] * 100)), "aria-label": t(`sound.cat.${c}` as StringKey) }) as HTMLInputElement;
+    r.addEventListener("input", () => sound.setCategory(c, Number(r.value) / 100));
+    row.append(el("span", {}, t(`sound.cat.${c}` as StringKey)), r);
+    cats.append(row);
+  }
   const cc = el("label", { class: "check" });
   const box = el("input", { type: "checkbox", id: "captions-box" }) as HTMLInputElement;
   box.checked = sound.state.captions;
@@ -386,7 +400,7 @@ settingsSheet.extra.push(() => {
     settingsSheet.toggle(false);
     tutorial.start(true);
   });
-  sec.append(lab, cc, el("div", { class: "note" }, t("sound.note")), tut, el("div", { class: "note" }, t("keys.help")));
+  sec.append(lab, cats, cc, el("div", { class: "note" }, t("sound.note")), el("div", { class: "note" }, t("sound.unheard")), tut, el("div", { class: "note" }, t("keys.help")));
   return sec;
 });
 const tutorial = new Tutorial(game);
@@ -523,5 +537,5 @@ function frame(now: number): void {
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours }));
+  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours, sound }));
 }

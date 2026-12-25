@@ -630,6 +630,11 @@ export const STRINGS = {
   "set.icons.auto": { en: "Automatic (letters where emoji are missing)", "zh-Hant": "自動（缺少表情符號時用文字）", ja: "自動（絵文字がない場合は文字）" },
   "set.icons.emoji": { en: "Emoji", "zh-Hant": "表情符號", ja: "絵文字" },
   "set.icons.letters": { en: "Letters (no emoji font needed)", "zh-Hant": "文字（不需表情符號字型）", ja: "文字（絵文字フォント不要）" },
+  "sound.cat.ambience": { en: "Ambience (wind, rain, traffic)", "zh-Hant": "環境聲（風、雨、交通）", ja: "環境音（風・雨・車）" },
+  "sound.cat.nature": { en: "Nature (birds, crickets)", "zh-Hant": "自然聲（鳥、蟋蟀）", ja: "自然の音（鳥・虫）" },
+  "sound.cat.events": { en: "Events (festival drums)", "zh-Hant": "活動聲（祭典鼓聲）", ja: "イベント（祭り太鼓）" },
+  "sound.cat.interface": { en: "Interface (build chime)", "zh-Hant": "介面聲（建造提示音）", ja: "操作音（完成チャイム）" },
+  "sound.unheard": { en: "Sound levels are measured by the game's own tests, but nobody has listened on real speakers yet. It starts quiet and fades in.", "zh-Hant": "音量由遊戲自身的測試量度，但尚未有人用真實喇叭試聽。聲音由小聲開始並逐漸淡入。", ja: "音量はゲームのテストで測定していますが、実際のスピーカーではまだ誰も聴いていません。小さな音から始まり、徐々に大きくなります。" },
   "hint.start": { en: "Click to start here.", "zh-Hant": "點擊從這裏開始。", ja: "クリックしてここから始めます。" },
   "hint.zoneEnd": { en: "Click the opposite corner.", "zh-Hant": "點擊對角。", ja: "対角をクリックします。" },
   "ov.title": { en: "Map overlay", "zh-Hant": "地圖圖層", ja: "マップ表示" },
@@ -1068,9 +1073,22 @@ function fill(s: string, vars?: Record<string, string | number>): string {
   return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
+let textFilter: ((s: string) => string) | null = null;
+
+/** Post-process every translated string (used for emoji fallbacks, phase 4 L4). */
+export function setTextFilter(f: (s: string) => string): void {
+  textFilter = f;
+}
+
+/** Run the language-change listeners again (after the icon style changes). */
+export function refreshText(): void {
+  for (const f of listeners) f();
+}
+
 export function t(key: StringKey, vars?: Record<string, string | number>): string {
   const e: Entry = STRINGS[key];
-  return fill(e[lang] ?? e.en, vars);
+  const out = fill(e[lang] ?? e.en, vars);
+  return textFilter ? textFilter(out) : out;
 }
 
 /** A game message in the current language (English when it is not in the table). */
