@@ -60,7 +60,7 @@ export const STRINGS = {
   "hud.stats": { en: "{buildings} buildings · {residents} residents", "zh-Hant": "{buildings} 座建築 · {residents} 位居民", ja: "建物 {buildings} · 住民 {residents}" },
   "hud.stats2": { en: "{roads} road tiles · {bridges} bridge · {trees} trees", "zh-Hant": "{roads} 格道路 · {bridges} 格橋 · {trees} 棵樹", ja: "道路 {roads} · 橋 {bridges} · 木 {trees}" },
   "hud.perf": { en: "{fps} fps  cpu {cpu} ms\n{calls} draw calls\n{tris}k triangles\n{cars} cars · {walkers} walkers shown", "zh-Hant": "{fps} fps  CPU {cpu} 毫秒\n{calls} 次繪製\n{tris}k 三角形\n顯示 {cars} 輛車 · {walkers} 位行人", ja: "{fps} fps  CPU {cpu} ms\n描画 {calls} 回\n三角形 {tris}k\n車 {cars} · 歩行者 {walkers}" },
-  "hud.prof": { en: "worst frame {worst} ms · shadow passes {shadow}\nsim {sim} ms · memory {mem}\npreset {preset} · resolution {res}", "zh-Hant": "最慢一幀 {worst} 毫秒 · 陰影繪製 {shadow}\n模擬 {sim} 毫秒 · 記憶體 {mem}\n預設 {preset} · 解像度 {res}", ja: "最遅フレーム {worst} ms · 影の描画 {shadow}\nシミュレーション {sim} ms · メモリ {mem}\nプリセット {preset} · 解像度 {res}%" },
+  "hud.prof": { en: "worst frame {worst} ms · shadow passes {shadow}\nsim {sim} ms · memory {mem}\npreset {preset} · resolution {res}", "zh-Hant": "最慢一幀 {worst} 毫秒 · 陰影繪製 {shadow}\n模擬 {sim} 毫秒 · 記憶體 {mem}\n預設 {preset} · 解像度 {res}", ja: "最遅フレーム {worst} ms · 影の描画 {shadow}\nシミュレーション {sim} ms · メモリ {mem}\nプリセット {preset} · 解像度 {res}" },
   "hud.level": { en: "Level {level}: {name}", "zh-Hant": "第 {level} 級：{name}", ja: "レベル {level}：{name}" },
   "hud.notPlaced": { en: "Not placed yet. Pick ⭐ My house and click on empty land.", "zh-Hant": "尚未放置。選擇 ⭐ 我的家，再點擊空地。", ja: "まだ置いていません。⭐ マイホームを選んで空き地をクリック。" },
   "hud.rot": { en: "Facing: {dir} (R turns)", "zh-Hant": "朝向：{dir}（按 R 旋轉）", ja: "向き：{dir}（R で回転）" },
