@@ -21,11 +21,12 @@ import { RoadLayer } from "../road-layer";
 import { buildSurroundings, buildTerrainMesh } from "../terrain-mesh";
 import { TrafficLayer } from "../traffic-layer";
 import { TreeLayer } from "../tree-layer";
+import { AmbientLife } from "../ambient";
 import { AnimeAtmosphere, haloGeometry, type ShadowBudget } from "./atmosphere";
 import { buildAnimeModel, modelKey, type AnimeModel } from "./city-models";
 import { CITY_SHADOWS } from "./config";
 import { signMaterial } from "./signs";
-import { createOutlineMaterial, createToonMaterial } from "./toon";
+import { createOutlineMaterial, createToonMaterial, windUniforms } from "./toon";
 import { WeatherFx } from "./weather-fx";
 
 /** Building chunk size in tiles (finer than the city's 32 so LOD and culling are tighter). */
@@ -248,6 +249,10 @@ export class AnimeCity {
   private toon = createToonMaterial();
   /** Classic geometry (terrain, roads, trees, cars, walkers) in toon shading, colours lifted to the anime palette. */
   private toonLift = createToonMaterial({ lift: 0.28 });
+  /** Trees get their own copy that bends in the wind (colour pass only). */
+  private toonTrees = createToonMaterial({ lift: 0.28, sway: true });
+  /** Birds, flags and laundry (phase 3). */
+  readonly ambient: AmbientLife;
   private outlineMat = createOutlineMaterial();
   private signMat = signMaterial();
   private models = new Map<string, Packed>();
@@ -296,10 +301,24 @@ export class AnimeCity {
     water.renderOrder = 1;
     this.scene.add(water);
     this.roads = new RoadLayer(city, this.toonLift);
-    this.trees = new TreeLayer(city, this.toonLift);
+    this.trees = new TreeLayer(city, this.toonTrees);
+    this.ambient = new AmbientLife(city, this.toonLift);
+    const roofs = new Map<string, number>();
+    this.ambient.heightOf = (b) => {
+      const style = DISTRICTS[city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))]]?.style ?? "suburb";
+      const key = modelKey(b.kind, b.variant, style);
+      let h = roofs.get(key);
+      if (h === undefined) {
+        const pos = this.model(b.kind, b.variant, style, false).pos;
+        h = 0;
+        for (let i = 1; i < pos.length; i += 3) h = Math.max(h, pos[i]);
+        roofs.set(key, h);
+      }
+      return h;
+    };
     this.traffic = new TrafficLayer(this.toonLift);
     this.traffic.setShadows(false);
-    this.scene.add(this.roads.group, this.trees.group, this.traffic.group, this.group, this.casterGroup);
+    this.scene.add(this.roads.group, this.trees.group, this.traffic.group, this.group, this.casterGroup, this.ambient.group);
     this.halos = new THREE.Points(new THREE.BufferGeometry(), this.atmosphere.haloMaterial);
     this.halos.frustumCulled = false;
     this.halos.renderOrder = 4;
@@ -653,6 +672,11 @@ export class AnimeCity {
     this.trees.sync(dt);
     this.trees.refresh(camera.position, cfg.nearTrees, this.frustum, target);
     this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position, game.transit.cars);
+    const still = this.atmosphere.timeScale === 0;
+    windUniforms.uWindTime.value = this.atmosphere.time;
+    windUniforms.uSway.value = still ? 0 : 0.016;
+    this.ambient.reducedMotion = still;
+    this.ambient.update(dt, target, hour, this.atmosphere.time);
   }
 
   private show(m: THREE.Mesh | undefined, on: boolean): void {

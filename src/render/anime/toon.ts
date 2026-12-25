@@ -149,11 +149,36 @@ function gradientMap(): THREE.DataTexture {
  * `lift` (0..1) brightens every colour towards white before lighting: the classic city's terrain, roads, trees and
  * cars were coloured for the old renderer and read too dark and saturated in the anime palette.
  */
-export function createToonMaterial(opts: { lift?: number } = {}): THREE.MeshToonMaterial {
+/**
+ * Wind for ambient motion (phase 3): trees built with `sway` bend a little at the crown. Only the colour pass
+ * moves; shadow maps use the plain depth material, so shadows stay perfectly still (no flicker). uSway is 0
+ * with reduced motion.
+ */
+export const windUniforms = { uWindTime: { value: 0 }, uSway: { value: 0.016 } };
+
+export function createToonMaterial(opts: { lift?: number; sway?: boolean } = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradientMap() });
   const lift = opts.lift ?? 0;
+  const sway = opts.sway === true;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, toonUniforms);
+    if (sway) {
+      Object.assign(shader.uniforms, windUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uWindTime;\nuniform float uSway;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  vec4 aW = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float aBend = smoothstep(0.1, 0.45, position.y) * uSway;
+  transformed.x += aBend * sin(uWindTime * 1.3 + aW.x * 0.37 + aW.z * 0.21);
+  transformed.z += aBend * 0.6 * cos(uWindTime * 1.05 + aW.z * 0.29 - aW.x * 0.13);
+}
+#endif`,
+        );
+    }
     if (lift > 0) shader.fragmentShader = "#define A_LIFT " + lift.toFixed(3) + "\n" + shader.fragmentShader;
     useStableShadows(shader);
     if (LIGHTS_BEGIN) {
@@ -202,7 +227,7 @@ totalEmissiveRadiance += diffuseColor.rgb * aSelf * (0.22 + uGlow * 0.9);
 totalEmissiveRadiance += uWarm * aWin * 1.9;`,
       );
   };
-  m.customProgramCacheKey = () => (lift > 0 ? `tiny-city-toon-lift-${lift}` : "tiny-city-toon");
+  m.customProgramCacheKey = () => (lift > 0 ? `tiny-city-toon-lift-${lift}` : "tiny-city-toon") + (sway ? "-sway" : "");
   return m;
 }
 

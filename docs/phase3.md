@@ -92,7 +92,7 @@ Screenshots: `docs/phase3/b3-props-oldtown.png`, `docs/phase3/b3-props-oldtown-n
 
 Known limits of B: props are small at the default 80-tile view and readable mostly when zoomed in; multi-select is a rectangle only.
 
-## Checkpoint C — living city (in progress)
+## Checkpoint C — living city (done, with limits listed below)
 
 ### C1: done (buses, trains, congestion)
 - **Buses**: one per bus stop (2 stops needed, up to 16 buses). Each bus picks another stop, follows the shortest road route there (breadth-first search over road tiles), halts at the stop for 4 s, then picks the next. Removing a stop or a road re-plans.
@@ -114,3 +114,30 @@ Screenshots: `docs/phase3/c1-train.png`, `docs/phase3/c1-bus.png`, `docs/phase3/
 - Tests: `tests/game/people.test.ts` (4 tests). 78 unit tests pass.
 
 Screenshot: `docs/phase3/c2-residents.png`.
+
+### C3: done (ambient animation)
+- **Trees bend in the wind** (anime look): a sway added to the trees' own toon material, in the colour pass only. Shadow maps use the plain depth material, so tree shadows do not move. The classic look does not sway.
+- **Birds**: small flocks of 6 circle over about half the parks and plazas in the daytime (06:00–18:36), wings flapping.
+- **Flags** on the roofs of schools, banks, museums, stations, fire and police stations, libraries and clinics, swinging and fluttering. The roof height comes from each building's anime model.
+- **Laundry lines** on the open plot behind about a third of houses, with three pieces of washing swaying. Drawn within 45 tiles of the view target.
+- Pedestrians (existing), cyclists (C1) and water ripples (existing) complete the list. With Reduced motion on, all of it holds still.
+- None of these cast shadows; one instanced draw call each (5), shown only near the view target.
+
+### Checkpoint C cost and motion (Balanced, 14:00, full city)
+| View | B3 | C3 |
+|---|---|---|
+| Default normal | 98 calls / 896k | 106 / 898k |
+| Closer normal | 107 / 864k | 113 / 877k |
+| Anime update CPU | 0.57 ms | 0.63 ms |
+| Low default | 67 / 691k (A) | 75 / 693k |
+| High default | 162 / 1,220k (A) | 177 / 1,237k |
+| Classic Balanced / Low / High | 60 / 467k; 60 / 437k; 138 / 881k (A) | 69 / 456k; 63 / 436k; 148 / 895k |
+
+The extra calls are the street-prop kinds (B3) and the ambient meshes (C3).
+
+Motion check (09:00, 14:00, 18:18, 19:00, default and closer, 1× and 4×): still frames are unchanged from A at both speeds (1×: 0 ticks; 4× at 14:00: worst 410 ppm, 6/255, the same as A). At 1× the pan measure stays 0 ppm. At 4× it shows 5–7 ppm per frame: that is the birds, flags and swaying trees themselves. With the ambient layer switched off for the test, pan returns to 0 ppm. It is intended motion, not shadow flicker; Reduced motion removes it.
+
+### What C does not do yet
+- Named residents are not individual walkers on the street, and buses and trains carry no counted passengers.
+- Auto-grow builds no bus stops, stations or rail, so a demo city shows buses and trains only after you build them.
+- Congestion slows cars that share a tile. There is no queueing behind a stopped car (vehicles may overlap briefly at a stop or crossing).
