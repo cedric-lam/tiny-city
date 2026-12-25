@@ -10,10 +10,10 @@ export const WINDOWS = {
   office: [0.14, 0.2] as [number, number],
 };
 
-export const QUALITY: Record<Quality, { pixelRatio: number; shadows: boolean; nearBuildings: number; nearTrees: number; walkerRange: number; carRange: number }> = {
-  low: { pixelRatio: 1, shadows: false, nearBuildings: 40, nearTrees: 28, walkerRange: 45, carRange: 90 },
-  balanced: { pixelRatio: 1.25, shadows: false, nearBuildings: 55, nearTrees: 40, walkerRange: 50, carRange: 110 },
-  high: { pixelRatio: 2, shadows: true, nearBuildings: 110, nearTrees: 70, walkerRange: 100, carRange: 200 },
+export const QUALITY: Record<Quality, { pixelRatio: number; shadows: boolean; nearBuildings: number; nearTrees: number; walkerRange: number; carRange: number; propRange: number }> = {
+  low: { pixelRatio: 1, shadows: false, nearBuildings: 40, nearTrees: 28, walkerRange: 45, carRange: 90, propRange: 60 },
+  balanced: { pixelRatio: 1.25, shadows: false, nearBuildings: 55, nearTrees: 40, walkerRange: 50, carRange: 110, propRange: 85 },
+  high: { pixelRatio: 2, shadows: true, nearBuildings: 110, nearTrees: 70, walkerRange: 100, carRange: 200, propRange: 140 },
 };
 
 export const CAMERA = {

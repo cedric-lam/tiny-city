@@ -147,6 +147,7 @@ export class CityRenderer {
     this.traffic.setShadows(cfg.shadows);
     this.traffic.carRange = cfg.carRange;
     this.traffic.walkerRange = cfg.walkerRange;
+    this.roads.props.distance = cfg.propRange;
     this.buildings.forceRefresh();
     this.trees.forceRefresh();
     // Materials must recompile when shadows are switched.
@@ -350,6 +351,7 @@ export class CityRenderer {
     this.frustum.setFromProjectionMatrix(this.projScreen);
     this.buildings.refresh(this.camera.position, cfg.nearBuildings, this.frustum, this.controls.target);
     this.roads.refresh(this.camera.position, this.frustum);
+    this.roads.refreshProps(this.camera.position, this.frustum);
     this.trees.refresh(this.camera.position, cfg.nearTrees, this.frustum, this.controls.target);
     this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position);
 

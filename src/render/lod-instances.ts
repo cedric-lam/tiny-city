@@ -67,9 +67,10 @@ export class LodInstances {
     return mesh;
   }
 
-  /** Put every item within `nearDistance` of (cx, cz) in the near mesh, the rest in the far mesh. */
-  refresh(cx: number, cy: number, cz: number, nearDistance: number, frustum?: THREE.Frustum): void {
+  /** Put every item within `nearDistance` of (cx, cz) in the near mesh, the rest up to `maxDistance` in the far mesh. */
+  refresh(cx: number, cy: number, cz: number, nearDistance: number, frustum?: THREE.Frustum, maxDistance = Infinity): void {
     const near2 = nearDistance * nearDistance;
+    const max2 = maxDistance * maxDistance;
     const radius = (this.far.geometry.boundingSphere?.radius ?? 2) * 1.6 + 0.5;
     const planes = frustum?.planes;
     const nm = this.near.instanceMatrix.array as Float32Array;
@@ -95,7 +96,9 @@ export class LodInstances {
         }
         if (!inside) continue;
       }
-      if (dx * dx + dy * dy + dz * dz < near2) {
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > max2) continue;
+      if (d2 < near2) {
         nm.set(this.matrices.subarray(o, o + 16), n * 16);
         nc.set(this.colours.subarray(i * 3, i * 3 + 3), n * 3);
         n++;

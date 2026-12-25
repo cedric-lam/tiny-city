@@ -8,6 +8,7 @@ import { NEIGHBOURS, isWater } from "../game/terrain";
 import { LAMP, ROAD_COLOURS as RC } from "./config";
 import { GLOW_LIGHT, Shape } from "./shape";
 import { glowTexture } from "./textures";
+import { StreetProps } from "./street-props";
 
 const SIDE = 0.16;
 export const ROAD_Y = 0.016;
@@ -127,6 +128,10 @@ export class RoadLayer {
   private lampRevision = -1;
   private lampTimer = 0;
   readonly poolMaterial: THREE.MeshBasicMaterial;
+  /** District street furniture (phase 3). */
+  readonly props: StreetProps;
+  private propStamp = -1;
+  private propTimer = 0;
 
   constructor(private city: City, private material: THREE.Material) {
     this.seen = new Uint32Array(city.roadChunkRevision.length).fill(0xffffffff);
@@ -148,6 +153,8 @@ export class RoadLayer {
       m.receiveShadow = false;
     }
     this.group.add(this.lamps.near, this.lamps.far, this.pools.near, this.pools.far);
+    this.props = new StreetProps(city, material);
+    this.group.add(this.props.group);
   }
 
   /** Rebuild chunks whose revision changed. Lamps at most four times a second. */
@@ -164,6 +171,14 @@ export class RoadLayer {
       this.lampRevision = city.roadsRevision;
       this.lampTimer = 0.25;
       this.buildLamps();
+    }
+    // Props also depend on buildings (shrines and fences need an open plot).
+    const stamp = city.roadsRevision * 31 + city.buildingsRevision + city.waysRevision * 7;
+    this.propTimer -= dt;
+    if (stamp !== this.propStamp && this.propTimer <= 0) {
+      this.propStamp = stamp;
+      this.propTimer = 0.5;
+      this.props.rebuild();
     }
   }
 
@@ -235,6 +250,11 @@ export class RoadLayer {
     this.lastLampCam.copy(camera);
     this.lamps.refresh(camera.x, camera.y, camera.z, LAMP_NEAR, frustum);
     this.pools.refresh(camera.x, camera.y, camera.z, Infinity, frustum);
+  }
+
+  /** Props are cheap to cull, so they refresh on their own (every tile of camera movement). */
+  refreshProps(camera: THREE.Vector3, frustum: THREE.Frustum): void {
+    this.props.refresh(camera, frustum);
   }
 
   /** Total lamps (for checks). */

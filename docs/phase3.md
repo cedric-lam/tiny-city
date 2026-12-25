@@ -59,7 +59,7 @@ Same as phase 2. *At 4×, 19:00 has the light swinging to its night direction (l
 cast shadows off. The first pan run showed 24–40 ppm per frame: cars and walkers chose their model by distance
 from the view target, so panning moved the boundary. They now choose by distance from the camera (pan 0 ppm).
 
-## Checkpoint B — builder (partial)
+## Checkpoint B — builder (done)
 
 ### B1: done
 - **Zoning**: Homes (Z), Shops and Offices zones plus De-zone, drawn corner to corner. Growth is free and driven by demand: a zoned tile next to a road grows a matching building when the sim has demand for it. Zones are saved in a new `ext.land` block, so older saves load unchanged (no version bump).
@@ -81,5 +81,13 @@ Screenshots: `docs/phase3/b-zones.png`, `docs/phase3/b-built.png`, `docs/phase3/
 
 Screenshots: `docs/phase3/b2-select.png`, `docs/phase3/b2-stamp-turned.png`, `docs/phase3/b2-library.png`.
 
-### Not yet done in B
-District street props, bookmarks and search.
+### B3: done (street props, bookmarks, search)
+- **Street props** (`render/street-props.ts`): vending machines, roadside shrines, fences, street trees, signposts, benches and postboxes, mixed by district look (Old Town gets shrines and fences, Downtown and Market Quarter vending machines and signs, Parkside trees and benches). Placed from the road layout with a fixed hash; tiles with a lamp are left clear; shrines and fences need an open plot. Signs and vending fronts glow at night. One instanced draw call per kind, frustum-culled, drawn only within the quality's prop range (Low 60, Balanced 85, High 140 from the camera). Props never cast shadows. Full grown city: about 1,200 props.
+- Bus stops remain the existing Bus stop building; no separate bus-stop prop.
+- **Places (F, or the 🔎 Places button)**: search by district, building kind (nearest 8 per kind) or `x, z`; Enter goes to the first hit. Bookmarks of the current view (up to 20, renamable, kept in `tiny-city.bookmarks`); Alt+1 to Alt+9 jump to the first nine.
+- Cost (Balanced, 14:00): default view 98 calls / 896k triangles (B1: 92 / 892k); closer 107 / 864k (B1: 100 / 858k). Motion check after props at 09:00, 14:00, 18:18 and 19:00, default and closer views, 1×: 0 ticks, 0 ppm pan (unchanged).
+- Tests: `tests/ui/places.test.ts`; 70 unit tests pass. Headless: search "bake" lists bakeries nearest first, Enter moves the camera, bookmark + Alt+1 return to it.
+
+Screenshots: `docs/phase3/b3-props-oldtown.png`, `docs/phase3/b3-props-oldtown-night.png`, `docs/phase3/b3-places.png`.
+
+Known limits of B: props are small at the default 80-tile view and readable mostly when zoomed in; multi-select is a rectangle only.

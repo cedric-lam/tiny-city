@@ -1,5 +1,6 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
 import { BlueprintLibrary } from "./ui/blueprints";
+import { PlacesSheet } from "./ui/places";
 import type { OverlayMode } from "./render/overlay";
 import { LANGS, setLang, type Lang } from "./ui/i18n";
 import { Dashboard } from "./ui/dashboard";
@@ -168,6 +169,17 @@ input.onToolChange = (tool) => {
   hud.setOverlay(mode);
 };
 input.onRotationText = (text) => hud.setRotation(text);
+const places = new PlacesSheet(game, view);
+hud.addSideButton("places.open", () => places.toggle(), "open-places");
+window.addEventListener("keydown", (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+  if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
+    if (places.jump(Number(e.code.slice(5)) - 1)) e.preventDefault();
+  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f" && !view.previewOn) {
+    e.preventDefault();
+    places.toggle();
+  }
+});
 const library = new BlueprintLibrary();
 library.onUse = (bp) => input.useBlueprint(bp);
 input.onOpenLibrary = () => library.toggle();

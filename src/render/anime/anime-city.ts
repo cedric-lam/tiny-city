@@ -336,6 +336,7 @@ export class AnimeCity {
     this.atmosphere.setShadowBudget(CITY_SHADOWS[q] as ShadowBudget | null);
     this.traffic.carRange = QUALITY[q].carRange;
     this.traffic.walkerRange = QUALITY[q].walkerRange;
+    this.roads.props.distance = QUALITY[q].propRange;
     this.trees.forceRefresh();
     this.castersDirty = true;
   }
@@ -648,6 +649,7 @@ export class AnimeCity {
     this.roads.setNight(Math.max(night, L.glow * 0.8));
     this.roads.sync(dt);
     this.roads.refresh(camera.position, this.frustum);
+    this.roads.refreshProps(camera.position, this.frustum);
     this.trees.sync(dt);
     this.trees.refresh(camera.position, cfg.nearTrees, this.frustum, target);
     this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position);
