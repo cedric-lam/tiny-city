@@ -8,7 +8,7 @@ import { itemName, onLangChange, t, translateMessage } from "./i18n";
 import { EMOJI_FONTS, badgeText, useBadge } from "./icons";
 
 const ICONS: Record<string, string> = {
-  sofa: "🛋", lamp: "🏮", kotatsu: "🍵", bookcase: "📚", plant: "🪴", fridge: "🧊", tv: "📺", futon: "🛏", planter: "🌱", birdhouse: "🐦",
+  sofa: "🛋", lamp: "🏮", kotatsu: "🍵", bookcase: "📚", plant: "🪴", fridge: "🧊", tv: "📺", futon: "🛏", planter: "🌱", birdhouse: "🐦", tatami: "🟩", screen: "🖼", aquarium: "🐠", bonsai: "🌳", records: "🎵", ricecooker: "🍚", daruma: "🎎",
 };
 const CELL = 56;
 

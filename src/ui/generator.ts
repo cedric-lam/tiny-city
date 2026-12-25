@@ -5,7 +5,7 @@ import type { GrowOptions } from "../game/autogrow";
 import { SAVE_KEY } from "../game/config";
 import type { Game } from "../game/game";
 import { el } from "./hud";
-import { t, translateMessage } from "./i18n";
+import { t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
 import { icon } from "./icons";
 
@@ -19,6 +19,14 @@ export interface PendingGen {
 }
 
 const SIZES = { small: 600, town: 1500, city: 4200 } as const;
+
+/** Generator presets (phase 4, N4). */
+const GEN_PRESETS: Record<string, { size: "small" | "town" | "city"; mix: NonNullable<GrowOptions["mix"]>; block: "small" | "normal" | "large"; services: boolean }> = {
+  village: { size: "small", mix: "homes", block: "large", services: true },
+  oldTown: { size: "small", mix: "homes", block: "small", services: true },
+  gardenCity: { size: "town", mix: "green", block: "large", services: true },
+  downtown: { size: "city", mix: "commerce", block: "normal", services: true },
+};
 const BLOCKS = { small: 6, normal: 7, large: 9 } as const;
 
 /** Read (and clear) a generator run waiting for the page to restart on a new map. Validated: it is storage. */
@@ -57,7 +65,7 @@ export function savedMapSeed(fallback: number): number {
 
 export function generatorSection(game: Game, done: () => void): () => HTMLElement {
   const state = { seed: Math.floor(Math.random() * 1e6), map: game.city.seed, newMap: false, size: "town" as keyof typeof SIZES, block: "normal" as keyof typeof BLOCKS, mix: "balanced" as NonNullable<GrowOptions["mix"]>, services: true };
-  return () => {
+  const render = (): HTMLElement => {
     const sec = el("section", { id: "generator" });
     sec.append(el("h2", {}, t("gen.title")));
     const row = (label: string, input: HTMLElement) => {
@@ -96,6 +104,16 @@ export function generatorSection(game: Game, done: () => void): () => HTMLElemen
     const mapIn = num(state.map, (n) => (state.map = n));
     mapIn.disabled = !state.newMap;
     row(t("gen.mapSeed"), mapIn);
+    // Presets (phase 4, N4) set size, mix, blocks and services together; the map stays as chosen.
+    const presetSel = select("custom" as string, [["custom", t("gen.preset.custom")], ...Object.keys(GEN_PRESETS).map((k) => [k, t(`gen.preset.${k}` as StringKey)] as [string, string])], (v) => {
+      const p = GEN_PRESETS[v];
+      if (!p) return;
+      Object.assign(state, p);
+      const fresh = render();
+      sec.replaceWith(fresh);
+    });
+    presetSel.id = "gen-preset";
+    row(t("gen.preset"), presetSel);
     row(t("gen.size"), select(state.size, [["small", t("gen.small")], ["town", t("gen.town")], ["city", t("gen.city")]], (v) => (state.size = v)));
     row(t("gen.mix"), select(state.mix, [["balanced", t("gen.balanced")], ["homes", t("gen.homes")], ["commerce", t("gen.commerce")], ["green", t("gen.green")]], (v) => (state.mix = v)));
     row(t("gen.blocks"), select(state.block, [["small", t("gen.blockSmall")], ["normal", t("gen.blockNormal")], ["large", t("gen.blockLarge")]], (v) => (state.block = v)));
@@ -132,4 +150,5 @@ export function generatorSection(game: Game, done: () => void): () => HTMLElemen
     sec.append(go, status, el("div", { class: "note" }, t("gen.note")));
     return sec;
   };
+  return render;
 }

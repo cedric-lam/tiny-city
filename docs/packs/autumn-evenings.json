@@ -1,0 +1,16 @@
+{
+  "format": "tiny-city-pack",
+  "version": 2,
+  "id": "autumn_evenings",
+  "packVersion": "1.0.0",
+  "name": "Autumn evenings",
+  "author": "Tiny City samples",
+  "items": [
+    { "id": "maple_lamp", "kind": "furniture", "name": "Maple-leaf lamp", "price": 700, "deco": 5 },
+    { "id": "knit_cardigan", "kind": "clothing", "name": "Knitted cardigan", "price": 650 },
+    { "id": "chestnut_rice", "kind": "food", "name": "Chestnut rice", "price": 220 },
+    { "id": "saury", "kind": "fish", "name": "Pacific saury", "price": 450, "seasons": ["autumn"], "museum": true },
+    { "id": "grasshopper", "kind": "insect", "name": "Rice grasshopper", "price": 250, "seasons": ["autumn"], "museum": true }
+  ],
+  "dialogue": ["The maples by the shrine are turning red.", "Roasted chestnuts on the corner smell wonderful.", "It gets dark so early now. Good night for a bath."]
+}

@@ -31,6 +31,8 @@ export interface Scenario {
   objectives: Objective[];
   /** The starting city as a city file (exportText); omitted: play on the current city. */
   city?: string;
+  /** Built-in scenarios only: i18n key part (scn.<key>.name / .desc) so their text is translated (phase 4, N4). */
+  key?: string;
 }
 
 export interface ScenarioState {
@@ -92,12 +94,33 @@ export function parseScenario(input: unknown): { ok: true; scenario: Scenario } 
 /** Built-in examples (also a starting point for the editor). */
 export const SAMPLE_SCENARIOS: Scenario[] = [
   {
-    format: SCENARIO_FORMAT, v: 1, name: "Green town", description: "Grow to 2,000 residents while keeping people happy and every home near a park.", days: 20, startMoney: 60000,
+    key: "greenTown", format: SCENARIO_FORMAT, v: 1, name: "Green town", description: "Grow to 2,000 residents while keeping people happy and every home near a park.", days: 20, startMoney: 60000,
     objectives: [{ type: "population", target: 2000 }, { type: "happiness", target: 70 }, { type: "coverage", target: 60, service: "parks" }],
   },
   {
-    format: SCENARIO_FORMAT, v: 1, name: "Market street", description: "Open 6 cafés, reach 300 buildings and save up 100,000.", days: 30,
+    key: "marketStreet", format: SCENARIO_FORMAT, v: 1, name: "Market street", description: "Open 6 cafés, reach 300 buildings and save up 100,000.", days: 30,
     objectives: [{ type: "kind", target: 6, kind: "cafe" }, { type: "buildings", target: 300 }, { type: "money", target: 100000 }],
+  },
+  // Phase 4, N4.
+  {
+    key: "oldTown", format: SCENARIO_FORMAT, v: 1, name: "Old town revival", description: "Build two shrines and a temple and keep people happy.", days: 25,
+    objectives: [{ type: "kind", target: 2, kind: "shrine" }, { type: "kind", target: 1, kind: "temple" }, { type: "happiness", target: 65 }],
+  },
+  {
+    key: "nightMarkets", format: SCENARIO_FORMAT, v: 1, name: "Night market nights", description: "Open three night markets and four cafés, and save up 80,000.", days: 30, startMoney: 50000,
+    objectives: [{ type: "kind", target: 3, kind: "nightmarket" }, { type: "kind", target: 4, kind: "cafe" }, { type: "money", target: 80000 }],
+  },
+  {
+    key: "commuters", format: SCENARIO_FORMAT, v: 1, name: "Commuter town", description: "Grow to 3,000 residents with buses or trains in reach of most homes.", days: 30,
+    objectives: [{ type: "population", target: 3000 }, { type: "coverage", target: 70, service: "transport" }],
+  },
+  {
+    key: "learning", format: SCENARIO_FORMAT, v: 1, name: "City of learning", description: "Schools and libraries for everyone, and land worth living on.", days: 30,
+    objectives: [{ type: "coverage", target: 80, service: "education" }, { type: "coverage", target: 60, service: "library" }, { type: "landValue", target: 50 }],
+  },
+  {
+    key: "tightBudget", format: SCENARIO_FORMAT, v: 1, name: "Tight budget", description: "Start with 15,000: reach 1,500 residents and 30,000 in the bank.", days: 40, startMoney: 15000,
+    objectives: [{ type: "population", target: 1500 }, { type: "money", target: 30000 }],
   },
 ];
 

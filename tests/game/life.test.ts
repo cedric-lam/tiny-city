@@ -48,7 +48,8 @@ describe("player life", () => {
     const g = new Game();
     const L = g.life;
     for (let i = 0; i < 20; i++) expect(L.catchOne("fish", 1, 200, 21, i).ok).toBe(true);
-    const fish = Object.keys(L.inventory).filter((k) => ITEMS.find((i) => i.id === k)?.kind === "fish");
+    // Museum fish only (a goldfish is a festival prize the museum does not take).
+    const fish = Object.keys(L.inventory).filter((k) => ITEMS.find((i) => i.id === k)?.kind === "fish" && ITEMS.find((i) => i.id === k)?.museum);
     expect(fish.length).toBeGreaterThan(1);
     expect(L.donate(fish[0]).ok).toBe(true);
     if (L.inventory[fish[0]]) expect(L.donate(fish[0]).ok).toBe(false);

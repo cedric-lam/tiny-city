@@ -25,6 +25,10 @@ export const CHAPTERS: Chapter[] = [
   { id: "festival", goals: [{ metric: "stalls", target: 3 }, { metric: "photos", target: 5 }], reward: 6000 },
   { id: "waterfront", goals: [{ metric: "kind:pier", target: 2 }, { metric: "kind:harbour", target: 1 }, { metric: "tourists", target: 300 }], reward: 10000 },
   { id: "hometown", goals: [{ metric: "population", target: 10000 }, { metric: "terms", target: 1 }, { metric: "kind:tvtower", target: 1 }], reward: 25000 },
+  // Phase 4, N3: three more chapters after the campaign (saves that finished chapter 8 continue here).
+  { id: "shrineDay", goals: [{ metric: "kind:shrine", target: 2 }, { metric: "kind:temple", target: 1 }, { metric: "stamps", target: 7 }], reward: 12000 },
+  { id: "nightLights", goals: [{ metric: "kind:nightmarket", target: 2 }, { metric: "stalls", target: 8 }, { metric: "tourists", target: 800 }], reward: 15000 },
+  { id: "greenCity", goals: [{ metric: "kind:park", target: 12 }, { metric: "trees", target: 40 }, { metric: "population", target: 20000 }], reward: 30000 },
 ];
 
 export type QuestType = "litter" | "photos" | "deliveries" | "harvests" | "caught" | "trees" | "build";
@@ -59,7 +63,7 @@ const QUEST_TEMPLATES: { type: QuestType; targets: number[]; reward: number }[] 
   { type: "trees", targets: [3, 6, 10], reward: 60 },
   { type: "build", targets: [1], reward: 0 },
 ];
-const BUILD_WISHES: BuildingKind[] = ["park", "cafe", "bakery", "library", "busstop", "plaza", "bookshop", "temple"];
+const BUILD_WISHES: BuildingKind[] = ["park", "cafe", "bakery", "library", "busstop", "plaza", "bookshop", "temple", "shrine", "nightmarket"];
 export const TREAT_SET = ["dango", "kakigori", "takoyaki", "amazake", "candyapple", "sweetpotato"];
 export const STAMP_COUNT = 9;
 const MAX_ACTIVE = 3;
@@ -97,8 +101,13 @@ export class Story implements GameSystem {
     if (this.mail.length > 60) this.mail.splice(0, this.mail.length - 60);
   }
 
-  update(day: number): void {
+  /** Season of the last update, for the town hall's seasonal letter (phase 4, N3). */
+  private lastSeason = "";
+
+  update(day: number, season = ""): void {
     if (!this.mail.length && this.chapter === 0) this.send(day, "mail.welcome", "hall");
+    if (season && this.lastSeason && season !== this.lastSeason) this.send(day, `mail.season.${season}`, "hall");
+    if (season) this.lastSeason = season;
     // Campaign.
     const ch = CHAPTERS[this.chapter];
     if (ch && ch.goals.every((g) => this.read(g.metric) >= g.target)) {

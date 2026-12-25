@@ -12,8 +12,8 @@ import { isOpen } from "./hours";
 import { hash2 } from "./rng";
 import { NEIGHBOURS, Tile, isWater } from "./terrain";
 
-export type Species = "cat" | "dog" | "duck" | "heron" | "sparrow" | "squirrel" | "tanuki" | "crow" | "frog";
-export const SPECIES: Species[] = ["cat", "dog", "duck", "heron", "sparrow", "squirrel", "tanuki", "crow", "frog"];
+export type Species = "cat" | "dog" | "duck" | "heron" | "sparrow" | "squirrel" | "tanuki" | "crow" | "frog" | "fox" | "owl";
+export const SPECIES: Species[] = ["cat", "dog", "duck", "heron", "sparrow", "squirrel", "tanuki", "crow", "frog", "fox", "owl"];
 export type SpotKind = "litter" | "treasure" | "animal";
 
 export interface Spot {
@@ -48,6 +48,12 @@ export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: nu
   grilledfish: { needs: { carp: 1 } },
   planter: { needs: {}, scrap: 3 },
   birdhouse: { needs: {}, scrap: 5 },
+  // Phase 4, N3.
+  mochi: { needs: { dango: 2 } },
+  ramenbowl: { needs: { grilledfish: 1, turnip: 1 } },
+  onigiri: { needs: { turnip: 1 } },
+  bonsai: { needs: {}, scrap: 6 },
+  aquarium: { needs: { goldfish: 1 }, scrap: 3 },
 };
 
 export interface Achievement {
@@ -167,13 +173,15 @@ export class Activities implements GameSystem {
     for (const [dx, dz] of NEIGHBOURS) if (c.inBounds(x + dx, z + dz) && isWater(c.tile(x + dx, z + dz))) water = true;
     if (water) return night ? "frog" : r < 0.5 ? "duck" : "heron";
     if (c.roads[i]) return r < 0.35 ? "crow" : null;
-    if (c.trees[i]) return night || r < 0.3 ? "tanuki" : "squirrel";
+    if (c.trees[i]) return night ? (r < 0.35 ? "owl" : "tanuki") : r < 0.3 ? "tanuki" : "squirrel";
     let near: BuildingKind | null = null;
     for (const [dx, dz] of NEIGHBOURS) {
       const b = c.buildingAt(x + dx, z + dz);
       if (b) near = b.kind;
     }
     if (near === "park" || near === "plaza") return r < 0.5 ? "sparrow" : "squirrel";
+    // Foxes keep to shrines and temples (phase 4, N3).
+    if (near === "shrine" || near === "temple") return r < 0.6 ? "fox" : "sparrow";
     if (near === "house" || near === "apartment" || near === "myhouse") return r < 0.6 ? "cat" : "dog";
     return null;
   }

@@ -35,7 +35,7 @@ export function seasonOf(dayOfYear: number): Season {
 
 export type EventId =
   | "newYear" | "snowFestival" | "hanami" | "summerFestival" | "fireworks" | "schoolFestival" | "halloween" | "autumnMarket"
-  | "christmasMarket" | "nightMarket";
+  | "christmasMarket" | "nightMarket" | "shrineFestival" | "tanabata" | "moonViewing";
 
 export interface CityEvent {
   id: EventId;
@@ -54,7 +54,11 @@ export const EVENTS: CityEvent[] = [
   { id: "newYear", from: [1, 1], to: [1, 3], shops: 1.2, fireworks: true },
   { id: "snowFestival", from: [2, 5], to: [2, 11], shops: 1.15, stalls: true },
   { id: "hanami", from: [3, 25], to: [4, 10], shops: 1.15, stalls: true },
+  // Phase 4, N3: a spring shrine festival, the star festival and autumn moon viewing.
+  { id: "shrineFestival", from: [5, 3], to: [5, 5], shops: 1.15, stalls: true },
+  { id: "tanabata", from: [7, 6], to: [7, 7], shops: 1.1, stalls: true },
   { id: "summerFestival", from: [8, 10], to: [8, 16], shops: 1.25, stalls: true },
+  { id: "moonViewing", from: [9, 15], to: [9, 17], shops: 1.1 },
   { id: "fireworks", from: [8, 15], to: [8, 15], shops: 1.1, fireworks: true },
   { id: "schoolFestival", from: [10, 20], to: [10, 22], shops: 1.1, stalls: true },
   { id: "halloween", from: [10, 31], to: [10, 31], shops: 1.15, stalls: true },

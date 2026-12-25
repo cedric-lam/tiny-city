@@ -8,10 +8,10 @@ import type { Player } from "../game/player";
 
 const COLOURS: Record<Species, number> = {
   cat: 0xe8a050, dog: 0xc89060, tanuki: 0x6a5a48, squirrel: 0xb06a3a, frog: 0x5aa04a,
-  duck: 0xf0f0e8, heron: 0xc8ccd4, sparrow: 0x9a7a5a, crow: 0x2a2a30,
+  duck: 0xf0f0e8, heron: 0xc8ccd4, sparrow: 0x9a7a5a, crow: 0x2a2a30, fox: 0xd8743a, owl: 0x8a7258,
 };
-const BIRDS = new Set<Species>(["duck", "heron", "sparrow", "crow"]);
-const SIZES: Partial<Record<Species, number>> = { dog: 1.25, tanuki: 1.15, squirrel: 0.7, frog: 0.55, heron: 1.4, sparrow: 0.6, crow: 0.85 };
+const BIRDS = new Set<Species>(["duck", "heron", "sparrow", "crow", "owl"]);
+const SIZES: Partial<Record<Species, number>> = { dog: 1.25, tanuki: 1.15, squirrel: 0.7, frog: 0.55, heron: 1.4, sparrow: 0.6, crow: 0.85, fox: 1.1, owl: 0.8 };
 const RANGE = 40;
 
 function four(): THREE.BufferGeometry {

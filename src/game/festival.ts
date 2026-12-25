@@ -22,6 +22,7 @@ export interface Stall {
 export const EVENT_FOOD: Partial<Record<EventId, string>> = {
   hanami: "dango", summerFestival: "kakigori", nightMarket: "takoyaki", snowFestival: "amazake", schoolFestival: "takoyaki",
   halloween: "candyapple", autumnMarket: "sweetpotato", christmasMarket: "amazake",
+  shrineFestival: "dango", tanabata: "kakigori",
 };
 export const FOOD_PRICE = 150;
 export const GAME_PRICE = 100;

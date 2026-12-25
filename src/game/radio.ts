@@ -24,6 +24,12 @@ export function radioLines(g: Game): RadioLine[] {
   if (g.story.board.length) out.push({ key: "radio.board", vars: { n: g.story.board.length } });
   const wish = g.life.residents.find((r) => r.request);
   if (wish) out.push({ key: "radio.wish", vars: { name: wish.name } });
-  out.push({ key: `radio.song.${c.day % 6}` });
+  // Phase 4, N3: the night market, shrines and the season.
+  const kinds = new Set([...g.city.buildings.values()].map((b) => b.kind));
+  if (kinds.has("nightmarket")) out.push({ key: c.hour >= 15 && c.hour < 17 ? "radio.nightmarket.soon" : c.hour >= 17 ? "radio.nightmarket.open" : "radio.nightmarket.tonight" });
+  const shrine = [...g.city.buildings.values()].find((b) => b.kind === "shrine");
+  if (shrine) out.push({ key: "radio.shrine", vars: { place: g.city.districtName(shrine.x, shrine.z) } });
+  out.push({ key: `radio.season.${g.calendar.season(c.dayOfYear)}` });
+  out.push({ key: `radio.song.${c.day % 10}` });
   return out;
 }

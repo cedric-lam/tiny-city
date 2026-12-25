@@ -70,6 +70,24 @@ export const ITEMS: ItemSpec[] = [
   { id: "goldfish", kind: "fish", name: "Goldfish", price: 200 },
   { id: "daruma", kind: "furniture", name: "Daruma doll", price: 600, deco: 6 },
   { id: "mask", kind: "clothing", name: "Festival mask", price: 300 },
+  // Phase 4, N3.
+  { id: "tatami", kind: "furniture", name: "Tatami mat", price: 600, deco: 4 },
+  { id: "screen", kind: "furniture", name: "Folding screen", price: 1800, deco: 9 },
+  { id: "aquarium", kind: "furniture", name: "Goldfish tank", price: 900, deco: 7 },
+  { id: "bonsai", kind: "furniture", name: "Bonsai", price: 1100, deco: 8 },
+  { id: "records", kind: "furniture", name: "Record player", price: 1600, deco: 6 },
+  { id: "ricecooker", kind: "furniture", name: "Rice cooker", price: 500, deco: 2 },
+  { id: "happi", kind: "clothing", name: "Happi coat", price: 450 },
+  { id: "strawhat", kind: "clothing", name: "Straw hat", price: 300 },
+  { id: "sneakers", kind: "clothing", name: "Running shoes", price: 700 },
+  { id: "kimono", kind: "clothing", name: "Kimono", price: 2400 },
+  { id: "onigiri", kind: "food", name: "Rice ball", price: 100 },
+  { id: "mochi", kind: "food", name: "Mochi", price: 200 },
+  { id: "ramenbowl", kind: "food", name: "Bowl of ramen", price: 500 },
+  { id: "fan", kind: "art", name: "Painted folding fan", price: 1800, museum: true },
+  { id: "vase", kind: "art", name: "Celadon vase", price: 3500, museum: true },
+  { id: "eel", kind: "fish", name: "Eel", price: 900, night: true, seasons: ["summer", "autumn"], museum: true },
+  { id: "cricket", kind: "insect", name: "Bell cricket", price: 300, seasons: ["autumn"], night: true, museum: true },
 ];
 
 const SHOP_KINDS: ItemKind[] = ["furniture", "clothing", "food"];

@@ -69,6 +69,7 @@ export class Game {
   readonly transit: Transit;
   readonly ferries: Ferries;
   readonly goals: Goals;
+  private featureDay = -1;
   readonly player: Player;
   readonly activities: Activities;
   readonly scenario: ScenarioSystem;
@@ -159,7 +160,13 @@ export class Game {
       const px = Math.floor(this.player.x), pz = Math.floor(this.player.z);
       if (this.city.inBounds(px, pz)) this.story.stamp(this.city.terrain.district[this.city.index(px, pz)]);
     }
-    if (!this.autoGrowing) this.story.update(c.day);
+    if (!this.autoGrowing) this.story.update(c.day, this.calendar.season(c.dayOfYear));
+    // A weekly feature in the paper about the busiest district (phase 4, N3).
+    if (c.day !== this.featureDay && c.day > 0 && c.day % 7 === 0 && this.city.buildings.size >= 20) {
+      this.featureDay = c.day;
+      const top = [...this.sim.districts].sort((a, b) => b.population - a.population)[0];
+      if (top && top.population > 0) this.sim.post(`news.feature.${(c.day / 7) % 6}`, { place: top.name, pop: top.population, happy: Math.round(top.happiness * 100) });
+    }
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
     if (!this.autoGrowing) this.goals.update(this, this.lastHours);

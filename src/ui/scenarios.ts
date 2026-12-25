@@ -5,11 +5,19 @@ import { BUILDING_KINDS, type BuildingKind, type ServiceType } from "../game/cat
 import type { Game } from "../game/game";
 import { OBJECTIVE_TYPES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, parseScenario, type Objective, type ObjectiveType, type Scenario } from "../game/scenario";
 import { el } from "./hud";
-import { kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
+import { STRINGS, kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
 import { decodeShare, encodeShare } from "../game/share";
 import { codeBox, pasteBox } from "./share-ui";
 import { icon } from "./icons";
+
+/** Built-in scenarios are translated; player-made ones show their own text (phase 4, N4). */
+function scenarioName(sc: Scenario): string {
+  return sc.key && `scn.${sc.key}.name` in STRINGS ? t(`scn.${sc.key}.name` as StringKey) : sc.name;
+}
+function scenarioDesc(sc: Scenario): string {
+  return sc.key && `scn.${sc.key}.desc` in STRINGS ? t(`scn.${sc.key}.desc` as StringKey) : sc.description;
+}
 
 const PCT = new Set<ObjectiveType>(["happiness", "coverage", "landValue"]);
 
@@ -92,7 +100,7 @@ export class ScenarioSheet {
     const a = S.active;
     if (!a) now.append(el("div", { class: "note" }, t("sc.none")));
     else {
-      now.append(el("div", { class: "who" }, a.scenario.name), el("div", { class: "note" }, a.scenario.description));
+      now.append(el("div", { class: "who" }, scenarioName(a.scenario)), el("div", { class: "note" }, scenarioDesc(a.scenario)));
       const left = S.daysLeft(g.clock.day);
       now.append(el("div", { class: a.status === "won" ? "ok" : a.status === "lost" ? "bad" : "dim" }, t(`sc.status.${a.status}` as StringKey, { days: left ?? "∞" })));
       for (const o of a.scenario.objectives) {
@@ -117,7 +125,7 @@ export class ScenarioSheet {
     const ex = section("sc.examples");
     for (const sc of SAMPLE_SCENARIOS) {
       const r = el("div", { class: "bp-row" });
-      r.append(el("div", { class: "who" }, sc.name), el("div", { class: "dim" }, sc.objectives.map((o) => this.goalText(o)).join(" · ")));
+      r.append(el("div", { class: "who" }, scenarioName(sc)), el("div", { class: "dim" }, `${scenarioDesc(sc)} · ${sc.objectives.map((o) => this.goalText(o)).join(" · ")}`));
       const row = el("div", { class: "row wrap" });
       const go = el("button", {}, t("sc.start"));
       go.addEventListener("click", () => this.start(sc));

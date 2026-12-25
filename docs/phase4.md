@@ -431,3 +431,55 @@ assumed). Pollution stays 0.04–0.10 and the rent index 750–1,420 a month.
   the screenshots.
 - Screenshots: `docs/phase4/n2-kits-list.png`, `n2-kits-day.png`, `n2-kits-dusk.png` (shopping street, night
   market and old town).
+
+### N3 Story, festivals, items, recipes, wildlife, radio, paper and mail (done)
+- **Three more story chapters** follow the phase-3 campaign. Saves that finished chapter 8 continue into them:
+  - **Shrine Day**: two shrines, a temple and seven district stamps; pays 12,000.
+  - **Night Lights**: two night markets, eight stall visits and 800 tourists a day; pays 15,000.
+  - **Green City**: twelve parks, 40 trees and 20,000 residents; pays 30,000.
+- Noticeboard build wishes now include the shrine and the night market.
+- **Festivals**: a spring shrine festival (3–5 May, stalls, dango), Tanabata (6–7 July, stalls, shaved ice) and
+  autumn moon viewing (15–17 September), each with a news line and a radio mention.
+- **Items** (17): six pieces of furniture for the home room (tatami mat, folding screen, goldfish tank, bonsai,
+  record player, rice cooker) and four clothes (happi coat, straw hat, running shoes, kimono). Food: rice ball,
+  mochi, ramen. Two museum exhibits (painted fan, celadon vase), plus an eel (summer and autumn nights) and a
+  bell cricket (autumn nights). All are named in the three languages.
+- **Recipes** (5): mochi, ramen, rice ball, a crafted bonsai and a goldfish tank.
+- **Wildlife**: foxes live by shrines and temples, and owls in the trees at night. Both count towards the
+  wildlife log.
+- **Radio**: night-market lines (tonight, soon, open), a shrine line naming its district, a seasonal tip and
+  four more songs (10 in all).
+- **Newspaper**: a weekly feature about the most populous district, in six rotating topics.
+- **Mail**: the town hall writes at the start of each season.
+- **Not done in N**:
+  - new resident looks or clothing colours on the walkers;
+  - interior models beyond the home room's grid;
+  - new pet species (pets are still the cat and dog).
+
+  These are **not attempted**.
+- **Tests**: `tests/game/content.test.ts` checks every key built at run time (chapters, events, species,
+  seasons, songs, features, kits) in all three languages, the new items' names, that recipes use real items,
+  the festival dates, foxes by a shrine, the new radio lines and the seasonal letter.
+
+### N4 Scenarios, generator presets and sample packs (done)
+- **Five more built-in scenarios**: Old town revival, Night market nights, Commuter town, City of learning and
+  Tight budget (starts with 15,000). All seven built-in scenarios are now translated; in phase 3 their names
+  and descriptions were English-only. Player-made scenarios keep their own text.
+- **Generator presets** (Settings → City generator → Preset): Village, Old town, Garden city and Downtown. Each
+  sets size, mix, block size and services together.
+- **Sample content packs** in `docs/packs/`, all format 2: `autumn-evenings.json`, `night-market.json` and
+  `old-town.json`. The last one requires the autumn pack, to show dependencies.
+- **Tests**: `tests/game/samples.test.ts` checks that every sample pack parses, and that the built-in scenarios
+  are valid and translated. In the browser (`n34.mjs`, 5 PASS) the new scenarios are listed, Japanese names
+  show, the generator has its presets, a preset applies, and there are no page errors.
+
+### Checkpoint N summary
+| Item | Status | Commit |
+|---|---|---|
+| N1 building looks | done (anime look; classic reuses its models) | `b2230b6` |
+| N2 district kits, shrine, night market | done | `914c02e`, `db2562f` |
+| N3 story, festivals, items, recipes, wildlife, radio, paper, mail | done; resident looks, interiors and new pets not attempted | this commit |
+| N4 scenarios, generator presets, sample packs | done | this commit |
+
+Performance: measured after N1 and unchanged since (N2–N4 add no rendering unless the new buildings are
+placed, and those are merged into the chunk meshes like the rest). Balanced is no slower than phase 3 K.
