@@ -353,7 +353,7 @@ export class CityRenderer {
     this.roads.refresh(this.camera.position, this.frustum);
     this.roads.refreshProps(this.camera.position, this.frustum);
     this.trees.refresh(this.camera.position, cfg.nearTrees, this.frustum, this.controls.target);
-    this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position);
+    this.traffic.update(game.traffic, this.controls.target, night, dt, this.camera.position, game.transit.cars);
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);

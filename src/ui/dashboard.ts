@@ -1,6 +1,7 @@
 // City report (C3, C6): money, population, happiness, demand, service coverage, tax and funding, policies,
 // milestones, a 30-day chart, district reports and the news feed. Reads Game, changes it only through the
 // simulation's setters. All text from i18n.
+import { BUS, CAR, CYCLIST } from "../game/traffic";
 import { BUILDING_KINDS, CATALOG } from "../game/catalog";
 import type { Game } from "../game/game";
 import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
@@ -141,6 +142,20 @@ export class Dashboard {
     bar(people, t("dash.noise"), sim.avgNoise);
     people.append(el("div", { class: "note" }, t("dash.demand", { r: Math.round(sim.demand.r * 100), c: Math.round(sim.demand.c * 100), o: Math.round(sim.demand.o * 100) })));
     people.append(el("div", { class: "note" }, sim.incident ? t(`news.incident.${sim.incident}` as StringKey) : t("dash.incidentNone")));
+
+    const tr = section("dash.transport");
+    const traffic = this.game.traffic;
+    let buses = 0, bikes = 0, cars = 0;
+    for (const a of traffic.agents) {
+      if (a.kind === BUS) buses++;
+      else if (a.kind === CYCLIST) bikes++;
+      else if (a.kind === CAR) cars++;
+    }
+    kv(tr, "dash.cars", fmt(cars));
+    kv(tr, "dash.buses", `${fmt(buses)} · ${t("dash.stops", { n: traffic.busStops })}`);
+    kv(tr, "dash.trains", fmt(this.game.transit.trainCount));
+    kv(tr, "dash.bikes", fmt(bikes));
+    bar(tr, t("dash.congestion"), traffic.congestion());
 
     const cov = section("dash.coverage");
     for (const s of SERVICES) bar(cov, t(SERVICE_KEYS[s]), sim.serviceShare[s]);

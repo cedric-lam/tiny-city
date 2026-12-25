@@ -5,7 +5,7 @@ import * as THREE from "three";
 import type { ServiceType } from "../game/catalog";
 import type { Game } from "../game/game";
 
-export type OverlayMode = "none" | "zones" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
+export type OverlayMode = "none" | "zones" | "traffic" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
 
 const FRAGMENT = `
 uniform sampler2D uMap;
@@ -33,6 +33,7 @@ void main() {
     gl_FragColor = vec4(col, 0.28 + 0.3 * pat + 0.25 * edge);
     return;
   }
+  if (m.a < 0.5) discard;
   gl_FragColor = vec4(ramp(m.r), 0.55);
 }`;
 
@@ -51,6 +52,7 @@ export class MapOverlay {
   mode: OverlayMode = "none";
   private zoneTex: THREE.DataTexture;
   private gridTex: THREE.DataTexture;
+  private trafficTex: THREE.DataTexture;
   private mat: THREE.ShaderMaterial;
   private seenZones = -1;
   private timer = 0;
@@ -60,6 +62,9 @@ export class MapOverlay {
     this.zoneTex = new THREE.DataTexture(new Uint8Array(size * size * 4), size, size, THREE.RGBAFormat);
     this.zoneTex.magFilter = THREE.NearestFilter;
     this.zoneTex.minFilter = THREE.NearestFilter;
+    this.trafficTex = new THREE.DataTexture(new Uint8Array(size * size * 4), size, size, THREE.RGBAFormat);
+    this.trafficTex.magFilter = THREE.NearestFilter;
+    this.trafficTex.minFilter = THREE.NearestFilter;
     const w = game.sim.w;
     this.gridTex = new THREE.DataTexture(new Uint8Array(w * w * 4), w, w, THREE.RGBAFormat);
     this.gridTex.magFilter = THREE.LinearFilter;
@@ -107,10 +112,21 @@ export class MapOverlay {
       return;
     }
     this.mat.uniforms.uZones.value = 0;
-    this.mat.uniforms.uMap.value = this.gridTex;
+    this.mat.uniforms.uMap.value = this.mode === "traffic" ? this.trafficTex : this.gridTex;
     this.timer -= dt;
     if (this.timer > 0) return;
-    this.timer = 1;
+    this.timer = this.mode === "traffic" ? 0.5 : 1;
+    if (this.mode === "traffic") {
+      // Road tiles only: 0 cars dark blue, 3 or more yellow.
+      const d = this.trafficTex.image.data as Uint8Array;
+      const dens = this.game.traffic.density;
+      for (let i = 0; i < city.roads.length; i++) {
+        d[i * 4] = city.roads[i] ? Math.min(255, Math.round((dens[i] / 90) * 255)) : 0;
+        d[i * 4 + 3] = city.roads[i] ? 255 : 0;
+      }
+      this.trafficTex.needsUpdate = true;
+      return;
+    }
     const sim = this.game.sim;
     const src =
       this.mode === "landValue" ? sim.landValue : this.mode === "pollution" ? sim.pollution : this.mode === "noise" ? sim.noise : this.mode === "happiness" ? sim.happinessGrid : sim.coverage[this.mode.slice(4) as ServiceType];

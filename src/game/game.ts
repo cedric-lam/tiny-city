@@ -13,6 +13,7 @@ import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
 import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
+import { Transit } from "./transit";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -50,6 +51,7 @@ export class Game {
   readonly city: City;
   readonly clock = new Clock();
   readonly traffic: Traffic;
+  readonly transit: Transit;
   readonly sim: Simulation;
   readonly calendar: Calendar;
   readonly life: Life;
@@ -68,6 +70,8 @@ export class Game {
   constructor(seed = WORLD_SEED, size?: number) {
     this.city = new City(seed, size);
     this.traffic = new Traffic(this.city);
+    this.transit = new Transit(this.city);
+    this.traffic.closed = this.transit.closed;
     this.grower = new AutoGrow(this.city);
     this.sim = new Simulation(this.city);
     this.calendar = new Calendar(seed);
@@ -90,6 +94,7 @@ export class Game {
         }
       }
     }
+    this.transit.update(dt);
     this.traffic.update(dt);
     const c = this.clock;
     if (c.day !== this.seenDay) {
@@ -145,6 +150,7 @@ export class Game {
     this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
     this.sim.money = s.money;
     this.traffic.clear();
+    this.transit.clear();
   }
 
   /** Run a player action with an undo point; the point is dropped if nothing changed. */
@@ -428,6 +434,7 @@ export class Game {
     this.city.clearAll();
     this.grower.reset();
     this.traffic.clear();
+    this.transit.clear();
     this.undoStack = [];
     this.redoStack = [];
     this.clock.setHour(CLOCK.startHour);
@@ -478,6 +485,7 @@ export class Game {
     this.redoStack = [];
     this.grower.reset();
     this.traffic.clear();
+    this.transit.clear();
     if (Number.isFinite(d.hour)) this.clock.setHour(d.hour);
     this.clock.day = Math.floor(d.day);
     this.loadExtensions(d.ext);

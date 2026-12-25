@@ -91,3 +91,16 @@ Screenshots: `docs/phase3/b2-select.png`, `docs/phase3/b2-stamp-turned.png`, `do
 Screenshots: `docs/phase3/b3-props-oldtown.png`, `docs/phase3/b3-props-oldtown-night.png`, `docs/phase3/b3-places.png`.
 
 Known limits of B: props are small at the default 80-tile view and readable mostly when zoomed in; multi-select is a rectangle only.
+
+## Checkpoint C — living city (in progress)
+
+### C1: done (buses, trains, congestion)
+- **Buses**: one per bus stop (2 stops needed, up to 16 buses). Each bus picks another stop, follows the shortest road route there (breadth-first search over road tiles), halts at the stop for 4 s, then picks the next. Removing a stop or a road re-plans.
+- **Trains** (`game/transit.ts`): one train per connected railway line, up to 3 cars depending on length. Branched networks run along their longest line. Trains accelerate and brake, stop 5 s at every station touching the line and at both ends, then reverse. Not saved; they restart after a load.
+- **Level crossings**: a road tile on the rail line closes while a train car is within 2.6 tiles; cars, buses and cyclists wait in front of it.
+- **Congestion**: vehicles that share a tile and direction slow each other (speed ÷ (1 + 0.35 × (n − 1)), a bus counts as 2). A smoothed cars-per-tile map feeds the new **Traffic** map overlay and the Report's new Transport section (cars, buses and stops, trains, cyclists, congestion share).
+- **Cyclists**: 10% of walkers ride bikes at the road edge, 0.9–1.3 tiles/s.
+- Auto-grow does not build bus stops or rail, so buses and trains appear only after you build ≥ 2 bus stops or a railway.
+- Tests: `tests/game/transit.test.ts` (train reaches both ends and dwells at the station, crossing closes and reopens, buses wait at both stops, cyclists exist, density map fills).
+
+Screenshots: `docs/phase3/c1-train.png`, `docs/phase3/c1-bus.png`, `docs/phase3/c1-traffic.png`.

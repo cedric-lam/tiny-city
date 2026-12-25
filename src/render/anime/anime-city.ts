@@ -652,7 +652,7 @@ export class AnimeCity {
     this.roads.refreshProps(camera.position, this.frustum);
     this.trees.sync(dt);
     this.trees.refresh(camera.position, cfg.nearTrees, this.frustum, target);
-    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position);
+    this.traffic.update(game.traffic, target, Math.max(night, L.glow * 0.7), dt, camera.position, game.transit.cars);
   }
 
   private show(m: THREE.Mesh | undefined, on: boolean): void {
