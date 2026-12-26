@@ -3,7 +3,7 @@
 // arch photo spot at each site, a vendor at every stall and a small crowd. Placed with fixed hashes per day.
 import type { EventId } from "./calendar";
 import type { City } from "./city";
-import { DISTRICTS } from "./districts";
+import { districtCentre } from "./districts";
 import { hash2 } from "./rng";
 import { NEIGHBOURS } from "./terrain";
 
@@ -34,7 +34,7 @@ const PER_SITE = 5;
 export function festivalStalls(city: City, events: EventId[]): Stall[] {
   if (!events.length) return [];
   const event = events[0];
-  const centres: [number, number][] = [[DISTRICTS[0].x, DISTRICTS[0].z]];
+  const centres: [number, number][] = [districtCentre(0, city.size)];
   const h = city.myHouse;
   if (h) centres.push([h.x, h.z]);
   const sites = [...city.buildings.values()]

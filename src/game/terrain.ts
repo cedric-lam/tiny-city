@@ -59,7 +59,23 @@ function riverPolyline(seed: number): { x: number; z: number; w: number }[] {
   return pts;
 }
 
-export function generateTerrain(seed: number, size = MAP_SIZE): Terrain {
+/** Map styles (phase 4, R): the mainland coast and bay, or an archipelago of islands. */
+export type MapStyle = "mainland" | "islands";
+export const MAP_STYLES: readonly MapStyle[] = ["mainland", "islands"];
+/** Map sizes offered by the generator (tiles per side). */
+export const MAP_SIZES = [192, 256, 384] as const;
+
+/** Island blobs (centre x, z and radius in 256-map tiles): a main island and three smaller ones. */
+const ISLANDS: [number, number, number][] = [[124, 116, 64], [214, 44, 26], [212, 206, 28], [52, 214, 24]];
+
+/** Distance from (x, z) to the segment a-b. */
+function segDist(x: number, z: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax, dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+}
+
+export function generateTerrain(seed: number, size = MAP_SIZE, style: MapStyle = "mainland"): Terrain {
   const n = size * size;
   const tiles = new Uint8Array(n);
   const district = new Uint8Array(n);
@@ -76,10 +92,19 @@ export function generateTerrain(seed: number, size = MAP_SIZE): Terrain {
       const bayDx = x - 214 * s;
       const bayDz = (z - 160 * s) * 1.4;
       const inBay = Math.hypot(bayDx, bayDz) < (24 + (fbm(x, z, seed + 3, 12) - 0.5) * 10) * s;
-      const sea = x > coastX || z > coastZ || inBay || x + z > (430 + (fbm(x, z, seed + 4, 30) - 0.5) * 30) * s;
+      let sea = x > coastX || z > coastZ || inBay || x + z > (430 + (fbm(x, z, seed + 4, 30) - 0.5) * 30) * s;
       const mountN = (18 + fbm(x, 0, seed + 5, 26) * 14) * s - z;
       const mountW = (14 + fbm(0, z, seed + 6, 26) * 12) * s - x;
-      const mountain = Math.max(mountN, mountW);
+      let mountain = Math.max(mountN, mountW);
+      if (style === "islands") {
+        // Land only inside the island blobs (wobbly edges).
+        const u = x / s, v = z / s;
+        let land = -Infinity;
+        for (const [cx, cz, r] of ISLANDS) land = Math.max(land, r * (0.82 + fbm(u, v, seed + 30, 18) * 0.36) - Math.hypot(u - cx, v - cz));
+        sea = land < 0;
+        // A ridge of hills down the east of the main island, clear of the river (tunnels go through it).
+        mountain = (6.5 - segDist(u, v, 166, 72, 172, 120)) * s + (fbm(u, v, seed + 31, 10) - 0.5) * 4 * s;
+      }
       if (sea) {
         tiles[i] = Tile.Sea;
         tileHeight[i] = -1.6;

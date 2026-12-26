@@ -24,6 +24,7 @@ export function newsText(n: NewsItem): string {
     v.unlocks = list ? t("news.unlocks", { list }) : "";
   }
   if (typeof v.place === "string") v.place = districtName(v.place);
+  if (typeof v.town === "number") v.town = t(`region.town.${v.town}` as StringKey);
   const key = n.key as StringKey;
   return t(key, v);
 }

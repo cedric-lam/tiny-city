@@ -54,6 +54,12 @@ export const DISTRICTS: readonly District[] = [
   },
 ];
 
+/** A district's centre on a map of `size` tiles (centres are given for 256; phase 4, R: maps come in 3 sizes). */
+export function districtCentre(id: number, size: number): [number, number] {
+  const d = DISTRICTS[id] ?? DISTRICTS[0];
+  return [Math.round((d.x * size) / 256), Math.round((d.z * size) / 256)];
+}
+
 export function nearestDistrict(x: number, z: number): number {
   let best = 0;
   let bestD = Infinity;

@@ -12,6 +12,23 @@ import { StreetProps } from "./street-props";
 
 const SIDE = 0.16;
 export const ROAD_Y = 0.016;
+
+/** Tunnel mouths (phase 4, R): where a road inside the mountains meets a road outside, a concrete portal with a
+ *  dark opening and a rock face above it. The road and its cars run on underground, hidden by the mountain. */
+function tunnelPortals(s: Shape, city: City, x: number, z: number): void {
+  for (const [dx, dz] of NEIGHBOURS) {
+    const nx = x + dx, nz = z + dz;
+    if (!city.inBounds(nx, nz) || !city.roads[city.index(nx, nz)] || city.isTunnel(nx, nz)) continue;
+    const ex = x + 0.5 + dx * 0.5, ez = z + 0.5 + dz * 0.5;
+    const across = dz !== 0;
+    const box = (u: number, y0: number, out: number, su: number, sy: number, so: number, c: number) =>
+      s.box(ex + (across ? u : out * dx), y0, ez + (across ? out * dz : u), across ? su : so, sy, across ? so : su, c);
+    box(0, ROAD_Y, -0.03, 0.84, 0.36, 0.04, 0x15171a);
+    for (const u of [-0.46, 0.46]) box(u, 0, 0.02, 0.1, 0.44, 0.12, 0xbcb8ae);
+    box(0, 0.4, 0.02, 1.02, 0.1, 0.12, 0xbcb8ae);
+    box(0, 0.5, -0.06, 1.1, 0.5, 0.2, 0x8a8478);
+  }
+}
 const CURB_Y = 0.045;
 
 function roadTile(s: Shape, city: City, x: number, z: number): void {
@@ -200,6 +217,7 @@ export class RoadLayer {
         const i = city.index(x, z);
         const v0 = s.vertexCount;
         if (city.roads[i]) roadTile(s, city, x, z);
+        if (city.roads[i] && city.isTunnel(x, z)) tunnelPortals(s, city, x, z);
         if (city.ways[i] === WAY_PATH) pathTile(s, city, x, z);
         else if (city.ways[i]) railTile(s, city, x, z);
         // Hills (phase 4): the tile's geometry follows its ground, so a road over a step becomes a ramp.
@@ -226,7 +244,7 @@ export class RoadLayer {
     for (let z = 0; z < city.size && n < 8192; z++) {
       for (let x = 0; x < city.size && n < 8192; x++) {
         const r = city.roads[city.index(x, z)];
-        if (!r) continue;
+        if (!r || city.isTunnel(x, z)) continue;
         if (hash2(x, z, 404) > 1 / LAMP.every) continue;
         const mask = city.roadMask(x, z);
         // Stand on a side with no road; the arm points over the road.

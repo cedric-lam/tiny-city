@@ -352,6 +352,11 @@ export class BoardInput {
       const check = tool.type === "road" ? city.checkRoad(path) : this.start ? city.checkBridge(path) : { ok: true, message: "" };
       preview.setTiles(path, check.ok ? "ok" : "bad");
       reason = check.ok ? (this.start ? `${path.length} tiles. Click to build.` : "Click to start here.") : check.message;
+      if (check.ok && this.start && tool.type === "road") {
+        // Phase 4, R: the price, which tunnels make worth showing.
+        const tunnel = path.filter(([x, z]) => city.inBounds(x, z) && city.terrain.tiles[city.index(x, z)] === 4 && !city.isRoad(x, z)).length;
+        reason = `${path.length} tiles${tunnel ? ` (${tunnel} in a tunnel)` : ""} for ${this.game.roadCost(path)}. Click to build.`;
+      }
       bad = !check.ok;
       this.onRotationText("");
     } else if (tool.type === "path" || tool.type === "rail") {

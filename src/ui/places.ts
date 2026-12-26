@@ -1,7 +1,7 @@
 // Places sheet (phase 3): search the map (districts, building kinds, your house, "x, z" coordinates) and
 // camera bookmarks kept in this browser.
 import { BUILDING_KINDS, type BuildingKind } from "../game/catalog";
-import { DISTRICTS } from "../game/districts";
+import { DISTRICTS, districtCentre } from "../game/districts";
 import type { Game } from "../game/game";
 import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, translateMessage } from "./i18n";
@@ -67,7 +67,7 @@ export function searchMap(game: Game, query: string, fromX: number, fromZ: numbe
     if (game.city.inBounds(x, z)) hits.push({ label: `${x}, ${z} · ${districtName(game.city.districtName(x, z))}`, x, z, distance: 0 });
   }
   for (const d of DISTRICTS) {
-    if (norm(districtName(d.name)).includes(q) || norm(d.name).includes(q)) hits.push({ label: districtName(d.name), x: d.x, z: d.z, distance: 0 });
+    if (norm(districtName(d.name)).includes(q) || norm(d.name).includes(q)) hits.push({ label: districtName(d.name), x: districtCentre(d.id, game.city.size)[0], z: districtCentre(d.id, game.city.size)[1], distance: 0 });
   }
   const kinds = BUILDING_KINDS.filter((k) => norm(kindName(k)).includes(q) || k.includes(q) || (k === "myhouse" && norm(t("hud.myHouse")).includes(q)));
   for (const kind of kinds) {

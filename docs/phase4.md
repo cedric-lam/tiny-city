@@ -736,3 +736,87 @@ Also re-run: `input.mjs` 10 PASS, `padtouch.mjs` (simulated gamepad and touch) 1
 7. **Low: goldfish.** The festival goldfish can also be caught in rivers (phase-3 data; it is not a museum fish).
 8. **Low: grammar.** "1 buildings" in the load message.
 9. **Not attempted in N:** new resident looks, new pet species, interiors beyond the home room.
+
+## Checkpoint R — regions
+
+### R1 Map sizes, islands, tunnels, port and airport (done)
+- **Map sizes**: Small 192, Standard 256 and Large 384 tiles a side. **Map type**: Mainland (as before) or
+  Islands (one big island with a ridge of hills and three small islands).
+  - Both are chosen in Settings → City generator → New map; the page restarts on the new map. The save records
+    size and type (format 3 `mapStyle`; saves without it are Mainland), and a save from another map is refused
+    as before.
+  - District centres, labels, tours, search and the festival and auto-grow starting points scale with the
+    map; in phase 3 they were fixed to 256.
+- **Tunnels**: a road may run through the mountains, at most 48 tiles, if it comes out on the other side or
+  reaches the map edge (the way to a neighbouring town). Tunnel tiles cost 150 and road tiles 25; the preview
+  shows the price and the tunnel length.
+  - The road and its cars run on underground, hidden by the mountain, with a concrete portal at each mouth.
+  - Street lamps and props are not placed inside.
+- **Container port** (4 × 3, 30,000, from 3,000 residents, by the water, 90 jobs, some pollution): quay,
+  stacked containers, two gantry cranes. It trades by sea (R2).
+- **Airport** (6 × 4, 80,000, from 8,000 residents, one per city): runway with markings and lights,
+  terminal, control tower and a parked plane. It is loud (noise 0.6), serves transport in a radius of 40,
+  links every neighbouring town and draws tourists.
+- Large map, 4,207 buildings, Balanced, 14:00: default view 114 calls / 1,106k triangles, closer 103 / 983k,
+  whole map 84 / 957k.
+  - The bigger terrain costs about 0.2 M triangles more than the Standard map, which is 112 / 880k.
+  - **The Large map is over the 1.0 M budget in the default view; Low recovers it.** Untested on the Surface.
+- The islands map with 1,446 buildings: 85 calls / 508k.
+- Tests: `tests/game/region-maps.test.ts` checks that islands are mostly sea, with separate islands and
+  Downtown on land, and that a Large map builds, grows, saves and loads. A save from another size or type is
+  refused, and a Small islands map grows. A tunnel through the ridge is priced as one, and a road ending inside
+  the mountain is refused. The port must be by water, and there is one airport per city. In the browser
+  (`r1shot.mjs`, 4 PASS) a new islands map starts from the generator, and a tunnel, a port and an airport are
+  built.
+- Screenshots: `docs/phase4/r1-islands.png`, `r1-tunnel.png`, `r1-airport.png`, `r1-port.png`, `r1-large.png`.
+
+### R2 Region: neighbours, links, commuting, trade, shared services, tourism, satellite towns (done)
+- **Four neighbouring towns** lie beyond the map edges (`src/game/region.ts`). Each has a name, a speciality
+  (industry, farming, tourism, university or fishing) and a population. They are the same for the same map.
+- **Links**:
+  - **road** or **rail** that reaches a town's edge of the map (often through a tunnel on the mainland's
+    mountain edges);
+  - **sea**, when that edge has water and the city has a container port, ferry pier or harbour;
+  - **air**: an airport links all four.
+- **Every morning**:
+  - **Commuters**: spare jobs draw workers from linked towns, and spare workers commute out. Both are capped by
+    the towns' size and the links.
+  - **Trade**: with a sea link the port exports, more with industry and fishing towns linked. The harbour and
+    port import goods.
+  - **Tourism**: visitors from linked towns, twice as many from tourism towns. They add to the city's tourists.
+  - **Money**: commuters, visitors and exports pay into the daily income, shown as region income.
+  - **Growth**: linked towns grow faster. A town that passes 5,000 people becomes a **satellite town** (news
+    line, highlighted in the view).
+- **Shared services**: buy power, water or waste capacity from the region, each worth 4,000 residents for 90 a
+  day. It raises the supplied share and counts in upkeep. Saved.
+- **Region view** (Region button): the map in the middle and the four towns around it, with a line per link.
+  It lists each town's links (or how to link it), the day's flows and money, the utility purchases, and the
+  districts (R3).
+- Tests: `tests/game/region.test.ts`:
+  - the neighbours are stable, and an empty map is unlinked;
+  - a road (and tunnel) to the west edge links the west town, and an airport links all four;
+  - after linking, commuters, visitors and income appear, and the linked town grows faster than an unlinked
+    one;
+  - bought power raises the share, costs the fee, and survives save and load.
+- Screenshot: `docs/phase4/r2-region.png`.
+
+### R3 District character, heritage, redevelopment, gentrification (done)
+- **Character**: each district is labelled homes, shopping, business, culture, green, harbour, mixed or still
+  empty, from what is built there.
+- **Heritage** (a checkbox per district in the Region view, saved): old houses (looks 0–3) are never
+  redeveloped there, and each one adds visitors (up to 400 a day).
+- **Redevelopment**: where land value is over 0.55 and the district is not heritage, now and then an old
+  house is rebuilt in a newer look (modern house or row houses), at most two a day, with a news line.
+- **Gentrification**: when a district's land value rises by more than 0.04 in a week (and it is not heritage),
+  it shows "rents rising fast" and a news line says long-time residents are moving away. Each such district
+  costs 1 % happiness. The first week of a new or loaded city only notes the values.
+- Tests (in `tests/game/region.test.ts`):
+  - characters are assigned;
+  - heritage stops redevelopment, while redevelopment happens elsewhere, and heritage is saved;
+  - a fast rise marks gentrification and costs happiness, and heritage stops it.
+- **Partial / not done in R**:
+  - neighbouring towns are numbers and links only (you cannot build in them);
+  - commuters are not drawn as extra cars on the edge roads;
+  - there is no rent model beyond land value and the rent index.
+
+The QA sweep (`qa.mjs`) now includes the Region sheet: 11 PASS, 256 controls named. Unit tests: 207 pass.

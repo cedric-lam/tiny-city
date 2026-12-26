@@ -11,12 +11,13 @@ describe("placement", () => {
     for (const kind of inland) {
       // A new column of spots when the last one reaches the south of the map (more kinds than fit in one).
       if (z > 200) (z = 60), (x0 += 12);
-      const spot = findGrass(city, 5, 5, x0, z);
+      const fp = footprint(kind, 0, city.myHouseLevel);
+      const spot = findGrass(city, Math.max(5, fp.w + 1), Math.max(5, fp.d + 1), x0, z);
       const r = city.place(kind, spot.x, spot.z, 0);
       expect(r.ok, `${kind}: ${r.message}`).toBe(true);
       const { w, d } = footprint(kind, 0, city.myHouseLevel);
       expect(city.buildingAt(spot.x + w - 1, spot.z + d - 1)?.kind).toBe(kind);
-      z = spot.z + 6;
+      z = spot.z + Math.max(6, fp.d + 2);
     }
     expect(city.buildings.size).toBe(inland.length);
   });

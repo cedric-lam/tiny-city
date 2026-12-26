@@ -3,7 +3,7 @@
 import { CATALOG, footprint, type BuildingKind } from "./catalog";
 import type { City } from "./city";
 import { AUTOGROW } from "./config";
-import { DISTRICTS } from "./districts";
+import { DISTRICTS, districtCentre } from "./districts";
 import { hash2, weightedPick } from "./rng";
 import { NEIGHBOURS, Tile, isWater } from "./terrain";
 
@@ -59,7 +59,8 @@ export class AutoGrow {
   private centre(): { x: number; z: number } {
     const h = this.city.myHouse;
     if (h) return { x: h.x + h.w / 2, z: h.z + h.d / 2 };
-    return { x: DISTRICTS[0].x, z: DISTRICTS[0].z };
+    const [x, z] = districtCentre(0, this.city.size);
+    return { x, z };
   }
 
   private lineCoord(k: number): number {

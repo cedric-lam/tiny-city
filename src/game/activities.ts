@@ -3,7 +3,7 @@
 // Daily spots are placed with fixed hashes around home, so a day always has the same hunt. Saved in `ext.activities`.
 import { CATALOG, type BuildingKind } from "./catalog";
 import type { City, Result } from "./city";
-import { DISTRICTS } from "./districts";
+import { districtCentre } from "./districts";
 import type { GameSystem } from "./game";
 import type { Life } from "./life";
 import { EVENT_FOOD, FOOD_PRICE, GAME_PRICE, PRIZES, festivalStalls, type Stall } from "./festival";
@@ -148,7 +148,7 @@ export class Activities implements GameSystem {
   /** Where the hunt is centred: your house, or Downtown. */
   home(): [number, number] {
     const h = this.city.myHouse;
-    return h ? [h.x + h.w / 2, h.z + h.d / 2] : [DISTRICTS[0].x, DISTRICTS[0].z];
+    return h ? [h.x + h.w / 2, h.z + h.d / 2] : districtCentre(0, this.city.size);
   }
 
   /** The garden plot: the first open grass tile next to your house. */

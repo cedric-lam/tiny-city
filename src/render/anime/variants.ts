@@ -332,3 +332,54 @@ export function nightMarket(c: Ctx): void {
     nobori(c, 1.4, 0.8, 0xf0c030);
   }
 }
+
+/** Container port (phase 4, R): a quay, stacks of containers and two gantry cranes over the water side (+z). */
+export function containerPort(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.99, -1.49, 1.99, 1.49, 0.02, 0xb8b4aa);
+  flat(f, -1.99, 1.0, 1.99, 1.49, 0.024, 0x8a8a84);
+  const cols = [0xd84a3a, 0x3a7ad8, 0xf0c030, 0x3a9a5a, 0xe8e8e4, 0x8a4ab0];
+  for (let row = 0; row < 3; row++)
+    for (let col = 0; col < 5; col++) {
+      const h = 1 + ((row * 7 + col * 3) % 3);
+      for (let k = 0; k < (detail ? h : 1); k++) s.box(-1.6 + col * 0.42, 0.02 + k * 0.16, -1.1 + row * 0.34, 0.38, 0.15, 0.28, pick(c.dr, cols));
+    }
+  for (const x of [0.8, 1.55]) {
+    for (const z of [0.2, 1.3]) s.box(x, 0.02, z, 0.06, 1.2, 0.06, 0xe8a030);
+    s.box(x, 1.2, 0.6, 0.1, 0.1, 2.0, 0xe8a030);
+    s.box(x, 1.1, 1.2, 0.18, 0.14, 0.18, 0xd8d0c0);
+    if (detail) s.box(x, 0.6, 1.2, 0.01, 0.5, 0.01, 0x4a4a4a);
+  }
+  s.box(-1.5, 0.02, 1.1, 0.5, 0.4, 0.3, 0xe8e4dc);
+  faceQuad(f, 0, -1.5, 1.251, -0.2, 0.2, 0.15, 0.35, 0xe8f4ff, A_GLOW_LIGHT, 0.006);
+  for (const x of [-1.0, 0.0, 1.0]) glow(c, x, 0.9, 1.3, 0.5, 0xffe0a8);
+}
+
+/** Regional airport (phase 4, R): a runway with markings, a terminal with a glass front, a control tower and a
+ *  parked plane. */
+export function airport(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -2.99, -1.99, 2.99, 1.99, 0.02, 0x8aa070);
+  flat(f, -2.95, 0.4, 2.95, 1.4, 0.024, 0x4a4e54);
+  if (detail) {
+    for (let i = 0; i < 9; i++) flat(f, -2.6 + i * 0.6, 0.86, -2.35 + i * 0.6, 0.94, 0.028, 0xf4f4f0);
+    for (const z of [0.5, 1.3]) for (let i = 0; i < 10; i++) glow(c, -2.8 + i * 0.62, 0.05, z, 0.18, i % 2 ? 0xffffff : 0x80b0ff);
+  }
+  // Terminal and apron.
+  flat(f, -2.6, -1.8, 1.0, 0.3, 0.024, 0x9a9e9e);
+  s.box(-1.4, 0.02, -1.25, 2.4, 0.45, 0.8, 0xe8ecf0, { top: 0x9aa4b0 });
+  faceQuad(f, 0, -1.4, -0.85, -1.15, 1.15, 0.06, 0.4, 0x9ccbe8, A_GLOW_LIGHT, 0.006);
+  s.box(-1.4, 0.47, -1.25, 2.6, 0.04, 1.0, 0xc8ccd4);
+  // Control tower.
+  s.cylinder(1.9, 0.02, -1.3, 0.16, 0.2, 1.3, 8, 0xe8e8e8);
+  s.cylinder(1.9, 1.32, -1.3, 0.3, 0.24, 0.24, 8, 0x6a9ac8, { glow: A_GLOW_LIGHT });
+  s.box(1.9, 1.56, -1.3, 0.5, 0.04, 0.5, 0xd8dcd8);
+  glow(c, 1.9, 1.62, -1.3, 0.4, 0xff4030);
+  // A parked plane: fuselage, wings, tail.
+  const px = 0.2, pz = -0.4;
+  s.box(px, 0.12, pz, 1.2, 0.16, 0.18, 0xf4f4f6);
+  s.box(px + 0.05, 0.16, pz, 0.3, 0.03, 1.1, 0xe8e8ec);
+  s.box(px - 0.5, 0.2, pz, 0.14, 0.22, 0.04, 0x2a64c8);
+  s.box(px - 0.5, 0.18, pz, 0.12, 0.03, 0.4, 0xe8e8ec);
+  if (detail) for (const z of [-0.25, 0.25]) s.cylinder(px + 0.1, 0.06, pz + z, 0.04, 0.04, 0.08, 6, 0x8a8a8a);
+}

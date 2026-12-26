@@ -25,6 +25,8 @@ import { ScenarioSystem, type Scenario } from "./scenario";
 import { Workplaces, profile, whereNow, type Place, type Profile } from "./people";
 import { DIFFICULTIES, isDifficulty, type DifficultyId } from "./difficulty";
 import { Goals } from "./goals";
+import type { MapStyle } from "./terrain";
+import { Region } from "./region";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -56,7 +58,7 @@ interface Snapshot {
 
 /** Price per road and bridge tile, path tile, rail tile and rail over water. */
 /** Price per tile (phase 4, M: roads 40 -> 25, so laying out new streets is not the mid-game wall). */
-export const ROAD_COST = { road: 25, bridge: 250, path: 15, rail: 120, railBridge: 400 };
+export const ROAD_COST = { road: 25, bridge: 250, path: 15, rail: 120, railBridge: 400, tunnel: 150 };
 
 /** Seconds between auto-grow steps, and buildings per step. */
 const GROW_INTERVAL = 0.05;
@@ -69,6 +71,7 @@ export class Game {
   readonly transit: Transit;
   readonly ferries: Ferries;
   readonly goals: Goals;
+  readonly region: Region;
   private featureDay = -1;
   readonly player: Player;
   readonly activities: Activities;
@@ -96,8 +99,8 @@ export class Game {
   /** Last message for the HUD. */
   message: Result = { ok: true, message: "" };
 
-  constructor(seed = WORLD_SEED, size?: number) {
-    this.city = new City(seed, size);
+  constructor(seed = WORLD_SEED, size?: number, mapStyle: MapStyle = "mainland") {
+    this.city = new City(seed, size, mapStyle);
     this.traffic = new Traffic(this.city);
     this.transit = new Transit(this.city);
     this.ferries = new Ferries(this.city);
@@ -118,6 +121,7 @@ export class Game {
     this.sim.networks = this.networks;
     this.sim.onRecompute = () => this.civics.derive();
     this.goals = new Goals();
+    this.region = new Region(this.city, this.sim);
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
     this.story.pay = (amount, wallet) => {
@@ -126,7 +130,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region);
   }
 
   update(dt: number): void {
@@ -170,6 +174,10 @@ export class Game {
     this.life.update(c.day, this.sim.income);
     if (!this.autoGrowing) this.land.update(this.lastHours);
     if (!this.autoGrowing) this.goals.update(this, this.lastHours);
+    if (!this.autoGrowing) {
+      this.region.update(c.day);
+      for (const n of this.region.takeNews()) this.sim.post(n.key, n.vars);
+    }
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
     this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
     const outcome = this.scenario.check(c.day);
@@ -377,6 +385,17 @@ export class Game {
     return this.report(r);
   }
 
+  /** Price of a road path: new tiles at the road price, tunnel tiles through the mountains at the tunnel price. */
+  roadCost(path: [number, number][]): number {
+    if (this.sim.free) return 0;
+    let cost = 0;
+    for (const [x, z] of path) {
+      if (this.city.isRoad(x, z)) continue;
+      cost += this.city.inBounds(x, z) && this.city.terrain.tiles[this.city.index(x, z)] === Tile.Mountain ? ROAD_COST.tunnel : ROAD_COST.road;
+    }
+    return cost;
+  }
+
   /** Price of a road or bridge path (per tile). */
   pathCost(tiles: number, bridge: boolean): number {
     return this.sim.free ? 0 : tiles * (bridge ? ROAD_COST.bridge : ROAD_COST.road);
@@ -388,8 +407,7 @@ export class Game {
 
   private do_placeRoad(ax: number, az: number, bx: number, bz: number): Result {
     const path = this.city.planRoad(ax, az, bx, bz);
-    const fresh = path.filter(([x, z]) => !this.city.isRoad(x, z)).length;
-    const cost = this.pathCost(fresh, false);
+    const cost = this.roadCost(path);
     if (this.sim.money < cost) return this.say(false, `Not enough money: this road costs ${cost}. Income arrives every morning.`);
     const r = this.city.placeRoad(path);
     if (r.ok) this.sim.spend(cost);

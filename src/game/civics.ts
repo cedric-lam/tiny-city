@@ -22,7 +22,7 @@ export interface Trouble {
 }
 
 /** Tourists a day each attraction draws at full appeal. */
-const ATTRACTION: Partial<Record<BuildingKind, number>> = { tvtower: 400, temple: 160, museum: 120, plaza: 25, shrine: 30, nightmarket: 60, park: 8, pier: 40, harbour: 20, station: 30, library: 10 };
+const ATTRACTION: Partial<Record<BuildingKind, number>> = { tvtower: 400, temple: 160, museum: 120, plaza: 25, shrine: 30, nightmarket: 60, airport: 300, port: 10, park: 8, pier: 40, harbour: 20, station: 30, library: 10 };
 const CULTURE: Partial<Record<BuildingKind, number>> = { museum: 3, library: 2, temple: 3, tvtower: 1, plaza: 0.5, shrine: 1, nightmarket: 1 };
 export const ELECTION_EVERY = 28;
 const TOURIST_SPEND = 2;
@@ -75,7 +75,8 @@ export class Civics implements GameSystem {
     this.goodsSupply = shopJobs ? Math.min(1, (harbourJobs * 4) / shopJobs) : 0;
     this.culture = Math.min(1, culture / Math.max(6, s.population / 1500));
     const appeal = (0.4 + s.happiness * 0.6) * (0.5 + sh.transport * 0.5) * (0.7 + this.culture * 0.3) * (0.7 + this.reputation / 300);
-    this.tourists = Math.round(attraction * appeal * s.eventBoost);
+    // Visitors from the neighbouring towns (phase 4, R) come on top of the city's own draw.
+    this.tourists = Math.round(attraction * appeal * s.eventBoost + s.regionTourists);
     this.tourismIncome = Math.round(this.tourists * TOURIST_SPEND * (0.5 + s.taxRate * 5));
     this.goodsIncome = Math.round(shopJobs * 6 * s.taxRate * 1.6 * 0.2 * this.goodsSupply);
     // Education raises office productivity (part of the extra income); sickness costs a little.

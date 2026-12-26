@@ -83,6 +83,13 @@ export class Simulation {
   networks: Networks | null = null;
   /** Called after every recompute (the civics system reads the fresh numbers). */
   onRecompute: () => void = () => {};
+  /** Set by the region each morning (phase 4, R): income from commuters, tourists and exports; fees for bought
+   *  utilities; capacity bought from neighbours; visitors from the region; happiness lost to gentrification. */
+  regionIncome = 0;
+  regionFees = 0;
+  importedCapacity: Record<"power" | "water" | "waste", number> = { power: 0, water: 0, waste: 0 };
+  regionTourists = 0;
+  regionHappiness = 0;
   /** Difficulty preset (phase 4, M); saves from before phase 4 load as normal. */
   difficulty: DifficultyId = "normal";
 
@@ -247,6 +254,8 @@ export class Simulation {
       if (b.kind === "office") this.pollution[cell] += this.policies.greenRoofs ? 0.06 : 0.12;
       if (spec.category === "shops") this.noise[cell] += 0.05;
       if (b.kind === "station") this.noise[cell] += 0.2;
+      if (b.kind === "airport") this.noise[cell] += 0.6;
+      if (b.kind === "port") this.pollution[cell] += 0.15;
       const sv = spec.service;
       if (!sv) continue;
       if (UTILITIES.includes(sv.type)) {
@@ -335,6 +344,7 @@ export class Simulation {
     }
 
     // Utilities: capacity against demand (population), with the regional grid as a floor.
+    for (const u of UTILITIES) utilityCapacity[u] += this.importedCapacity[u as "power" | "water" | "waste"] ?? 0;
     const pop = Math.max(1, capacity * this.occupancy);
     const utilShare: Record<string, number> = {};
     for (const u of UTILITIES) {
@@ -368,7 +378,7 @@ export class Simulation {
       const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -420,11 +430,12 @@ export class Simulation {
     // 6 -> 1.8, office jobs 5 -> 0.8, as private buildings no longer cost the city upkeep). Tuned with the
     // balance harness so a zoned town with services runs a small surplus from about 1,500 residents.
     const base = this.population * 1.75 + shopJobs * 1.8 * shopK * festival * this.eventBoost + officeJobs * 0.8 * officeK;
-    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome) * this.diff.income));
+    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome) * this.diff.income));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
+    upkeep += this.regionFees;
     if (this.policies.greenRoofs) upkeep *= 1.05;
     this.upkeep = Math.round(upkeep * this.funding * this.diff.upkeep);
   }

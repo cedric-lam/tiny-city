@@ -2,7 +2,7 @@
 // seconds each; a timelapse runs the clock fast while the camera circles slowly. Any key, click or wheel
 // on the map ends both.
 import * as THREE from "three";
-import { DISTRICTS } from "../game/districts";
+import { DISTRICTS, districtCentre } from "../game/districts";
 import type { Game } from "../game/game";
 import { clearPolar } from "../render/camera-clear";
 import type { CityRenderer } from "../render/city-renderer";
@@ -43,7 +43,7 @@ export class Tours {
     this.fresh = true;
     if (mode === "tour") {
       const marks = [...this.game.city.buildings.values()].filter((b) => ["tvtower", "temple", "museum", "station", "harbour", "myhouse"].includes(b.kind));
-      this.stops = [...DISTRICTS.map((d) => [d.x, d.z, -1] as [number, number, number]), ...marks.map((b) => [b.x + b.w / 2, b.z + b.d / 2, b.id] as [number, number, number])];
+      this.stops = [...DISTRICTS.map((d) => [...districtCentre(d.id, this.game.city.size), -1] as [number, number, number]), ...marks.map((b) => [b.x + b.w / 2, b.z + b.d / 2, b.id] as [number, number, number])];
     } else {
       this.savedSpeed = this.game.clock.speedIndex;
       this.game.setClockSpeed(3);

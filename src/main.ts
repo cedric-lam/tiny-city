@@ -16,7 +16,7 @@ import { encodeShare } from "./game/share";
 import { ScenarioSheet } from "./ui/scenarios";
 import { TownHall } from "./ui/townhall";
 import { radioLines } from "./game/radio";
-import { generatorSection, savedMapSeed, takePending } from "./ui/generator";
+import { generatorSection, savedMap, takePending } from "./ui/generator";
 import { WORLD_SEED } from "./game/config";
 import type { OverlayMode } from "./render/overlay";
 import { LANGS, districtName, kindName, refreshText, setLang, setTextFilter, t, type Lang, type StringKey } from "./ui/i18n";
@@ -33,6 +33,7 @@ import { chooseBox } from "./ui/modal";
 import { icon, onIconChange, plainText, setIconStyle } from "./ui/icons";
 import { DIFFICULTY_IDS } from "./game/difficulty";
 import { advise } from "./game/advice";
+import { RegionSheet } from "./ui/region-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
 setTextFilter(plainText);
@@ -59,7 +60,8 @@ const AUTOSAVE_DELAY = 1.2;
 const app = document.getElementById("app")!;
 // A generator run on a new map waits for this start; otherwise start on the map of the saved city.
 const pendingGen = takePending();
-const game = new Game(pendingGen ? pendingGen.map : savedMapSeed(WORLD_SEED));
+const startMap = pendingGen ? { seed: pendingGen.map, size: pendingGen.size, style: pendingGen.style } : savedMap(WORLD_SEED);
+const game = new Game(startMap.seed, startMap.size, startMap.style);
 const view = new CityRenderer(app, game);
 const input = new BoardInput(game, view, view.renderer.domElement);
 const labels = new Labels(document.body, game, view);
@@ -509,6 +511,9 @@ if (matchMedia?.("(pointer: coarse)").matches) {
   touchHelp();
 }
 const places = new PlacesSheet(game, view);
+// Region view (phase 4, R).
+const regionSheet = new RegionSheet(game);
+hud.addSideButton("region.open", () => regionSheet.toggle(), "open-region");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -627,6 +632,7 @@ function frame(now: number): void {
   homeRoom.update(dt);
   scenarios.update(dt);
   townHall.update(dt);
+  regionSheet.update(dt);
   updateTownLife(dt);
   minimap.update(dt);
   tours.update(dt);

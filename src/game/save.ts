@@ -16,6 +16,8 @@ export interface SaveData {
   packed?: { kinds: string[]; data: string };
   /** v3: number of buildings (shown by save slots without unpacking). */
   count?: number;
+  /** Map style (phase 4, R); missing means the mainland map. */
+  mapStyle?: string;
   myHouseLevel: number;
   rng: number;
   hour: number;
@@ -168,6 +170,7 @@ export function makeSave(city: City, hour: number, clockSpeed: number, view?: un
     v: SAVE_VERSION,
     seed: city.seed,
     size: city.size,
+    mapStyle: city.mapStyle,
     roads: packRle(city.roads),
     trees: packRle(city.trees),
     buildings: [],
@@ -197,7 +200,7 @@ export function parseSave(json: string, city: City): ParsedSave {
   const migrated = migrateSave(data as unknown as Record<string, unknown>);
   if (!migrated.ok) return migrated;
   data = migrated.data;
-  if (data.seed !== city.seed || data.size !== city.size) return { ok: false, message: "The save belongs to a different map." };
+  if (data.seed !== city.seed || data.size !== city.size || (data.mapStyle ?? "mainland") !== city.mapStyle) return { ok: false, message: "The save belongs to a different map." };
   const n = city.size * city.size;
   const roads = decodeRle(data.roads, n, BRIDGE);
   const trees = decodeRle(data.trees, n, 8);

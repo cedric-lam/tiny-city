@@ -3,7 +3,7 @@ import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, TREE_VARI
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
 import { Relief } from "./relief";
-import { NEIGHBOURS, Tile, generateTerrain, isWater, type Terrain } from "./terrain";
+import { NEIGHBOURS, Tile, generateTerrain, isWater, type MapStyle, type Terrain } from "./terrain";
 
 export interface Building {
   id: number;
@@ -34,6 +34,8 @@ export interface Result {
 }
 
 export const ROAD = 1;
+/** Longest tunnel through the mountains, in tiles (phase 4, R). */
+export const TUNNEL_MAX = 48;
 export const BRIDGE = 2;
 /** Second tile layer (phase 3): pedestrian paths and railway. Cars never use it. */
 export const WAY_PATH = 1;
@@ -96,8 +98,8 @@ export class City {
   /** Hills and retaining walls (phase 4). */
   readonly relief: Relief;
 
-  constructor(readonly seed: number, size?: number) {
-    this.terrain = generateTerrain(seed, size);
+  constructor(readonly seed: number, size?: number, readonly mapStyle: MapStyle = "mainland") {
+    this.terrain = generateTerrain(seed, size, mapStyle);
     this.size = this.terrain.size;
     const n = this.size * this.size;
     this.roads = new Uint8Array(n);
@@ -388,17 +390,37 @@ export class City {
   checkRoad(path: [number, number][]): Result {
     const steep = this.tooSteep(path);
     if (steep) return { ok: false, message: `Too steep at ${steep[0]}, ${steep[1]}: roads climb one level per tile at most.` };
+    // Tunnels (phase 4, R): a road may run through the mountains if it comes out on the other side, at most
+    // TUNNEL_MAX tiles underground.
+    let run = 0;
+    for (let k = 0; k < path.length; k++) {
+      const [x, z] = path[k];
+      const mountain = this.inBounds(x, z) && this.terrain.tiles[this.index(x, z)] === Tile.Mountain;
+      if (!mountain) {
+        run = 0;
+        continue;
+      }
+      // A tunnel may also run out to the edge of the map: the road goes on to the neighbouring town.
+      const edge = x === 0 || z === 0 || x === this.size - 1 || z === this.size - 1;
+      if ((k === 0 || k === path.length - 1) && !edge) return { ok: false, message: "A tunnel has to come out on the other side: end the road beyond the mountain." };
+      if (++run > TUNNEL_MAX) return { ok: false, message: `That tunnel would be longer than ${TUNNEL_MAX} tiles.` };
+    }
     for (const [x, z] of path) {
       if (!this.inBounds(x, z)) return { ok: false, message: "The road runs off the edge of the map." };
       const i = this.index(x, z);
       if (this.roads[i]) continue;
       const t = this.terrain.tiles[i];
       if (isWater(t)) return { ok: false, message: "The road crosses water. Use the Bridge tool for that part." };
-      if (t !== Tile.Grass) return { ok: false, message: `Can't lay a road on ${TILE_NAMES[t]}.` };
+      if (t !== Tile.Grass && t !== Tile.Mountain) return { ok: false, message: `Can't lay a road on ${TILE_NAMES[t]}.` };
       const b = this.buildingAt(x, z);
       if (b) return { ok: false, message: `${b.kind === "myhouse" ? "Your house" : CATALOG[b.kind].label} is in the way at ${x}, ${z}.` };
     }
     return { ok: true, message: "" };
+  }
+
+  /** True for a road tile inside the mountains (a tunnel). */
+  isTunnel(x: number, z: number): boolean {
+    return this.inBounds(x, z) && !!this.roads[this.index(x, z)] && this.terrain.tiles[this.index(x, z)] === Tile.Mountain;
   }
 
   placeRoad(path: [number, number][]): Result {
@@ -449,6 +471,11 @@ export class City {
     this.roadsRevision++;
     this.touchRoads(x, z);
     return true;
+  }
+
+  /** A building's look changed in place (redevelopment, phase 4 R): redraw it. */
+  touchBuildings(): void {
+    this.buildingsRevision++;
   }
 
   private touchRoads(x: number, z: number): void {

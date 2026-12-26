@@ -142,7 +142,7 @@ export class StreetProps {
     for (let z = 0; z < city.size && n < MAX_PROPS; z++) {
       for (let x = 0; x < city.size && n < MAX_PROPS; x++) {
         const r = city.roads[city.index(x, z)];
-        if (!r || r === BRIDGE) continue;
+        if (!r || r === BRIDGE || city.isTunnel(x, z)) continue;
         // Lamps use hash 404; keep those tiles clear.
         if (hash2(x, z, 404) <= 1 / LAMP.every) continue;
         if (hash2(x, z, 505) > DENSITY) continue;

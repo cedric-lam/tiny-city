@@ -8,6 +8,7 @@ import { el } from "./hud";
 import { t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
 import { icon } from "./icons";
+import { MAP_SIZES, MAP_STYLES, type MapStyle } from "../game/terrain";
 
 export const PENDING_KEY = "tiny-city.pending-gen";
 export const BACKUP_KEY = "tiny-city.save.backup";
@@ -16,6 +17,9 @@ export interface PendingGen {
   map: number;
   seed: number;
   opts: GrowOptions;
+  /** Phase 4, R: map size and style of the new map. */
+  size: number;
+  style: MapStyle;
 }
 
 const SIZES = { small: 600, town: 1500, city: 4200 } as const;
@@ -46,7 +50,9 @@ export function takePending(): PendingGen | null {
       mix: ["balanced", "homes", "commerce", "green"].includes(o.mix) ? o.mix : "balanced",
       services: o.services === true,
     };
-    return { map, seed, opts };
+    const size = (MAP_SIZES as readonly number[]).includes(d.size) ? d.size : 256;
+    const style: MapStyle = MAP_STYLES.includes(d.style) ? d.style : "mainland";
+    return { map, seed, opts, size, style };
   } catch {
     return null;
   }
@@ -54,17 +60,27 @@ export function takePending(): PendingGen | null {
 
 /** The map seed of the saved city, so the game starts on the right map. */
 export function savedMapSeed(fallback: number): number {
+  return savedMap(fallback).seed;
+}
+
+/** Seed, size and style of the saved city's map (phase 4, R: maps come in three sizes and two styles). */
+export function savedMap(fallback: number): { seed: number; size: number; style: MapStyle } {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    const s = raw ? JSON.parse(raw)?.seed : undefined;
-    return Number.isInteger(s) && s >= 0 && s < 2 ** 31 ? s : fallback;
+    const d = raw ? JSON.parse(raw) : undefined;
+    const s = d?.seed;
+    return {
+      seed: Number.isInteger(s) && s >= 0 && s < 2 ** 31 ? s : fallback,
+      size: (MAP_SIZES as readonly number[]).includes(d?.size) ? d.size : 256,
+      style: MAP_STYLES.includes(d?.mapStyle) ? d.mapStyle : "mainland",
+    };
   } catch {
-    return fallback;
+    return { seed: fallback, size: 256, style: "mainland" };
   }
 }
 
 export function generatorSection(game: Game, done: () => void): () => HTMLElement {
-  const state = { seed: Math.floor(Math.random() * 1e6), map: game.city.seed, newMap: false, size: "town" as keyof typeof SIZES, block: "normal" as keyof typeof BLOCKS, mix: "balanced" as NonNullable<GrowOptions["mix"]>, services: true };
+  const state = { mapSize: game.city.size as number, mapStyle: game.city.mapStyle as MapStyle, seed: Math.floor(Math.random() * 1e6), map: game.city.seed, newMap: false, size: "town" as keyof typeof SIZES, block: "normal" as keyof typeof BLOCKS, mix: "balanced" as NonNullable<GrowOptions["mix"]>, services: true };
   const render = (): HTMLElement => {
     const sec = el("section", { id: "generator" });
     sec.append(el("h2", {}, t("gen.title")));
@@ -104,6 +120,18 @@ export function generatorSection(game: Game, done: () => void): () => HTMLElemen
     const mapIn = num(state.map, (n) => (state.map = n));
     mapIn.disabled = !state.newMap;
     row(t("gen.mapSeed"), mapIn);
+    // Phase 4, R: the new map's size and style (a new map restarts the page).
+    const sizeSel = select(String(state.mapSize), MAP_SIZES.map((n) => [String(n), t(`gen.mapSize.${n}` as StringKey)] as [string, string]), (v) => (state.mapSize = Number(v)));
+    sizeSel.id = "gen-map-size";
+    const styleSel = select(state.mapStyle, MAP_STYLES.map((m) => [m, t(`gen.mapStyle.${m}` as StringKey)] as [MapStyle, string]), (v) => (state.mapStyle = v));
+    styleSel.id = "gen-map-style";
+    row(t("gen.mapSize"), sizeSel);
+    row(t("gen.mapStyle"), styleSel);
+    const syncMapFields = () => {
+      sizeSel.disabled = styleSel.disabled = !state.newMap;
+    };
+    syncMapFields();
+    mapSel.addEventListener("change", syncMapFields);
     // Presets (phase 4, N4) set size, mix, blocks and services together; the map stays as chosen.
     const presetSel = select("custom" as string, [["custom", t("gen.preset.custom")], ...Object.keys(GEN_PRESETS).map((k) => [k, t(`gen.preset.${k}` as StringKey)] as [string, string])], (v) => {
       const p = GEN_PRESETS[v];
@@ -132,9 +160,10 @@ export function generatorSection(game: Game, done: () => void): () => HTMLElemen
         // Storage blocked: nothing to back up.
       }
       const opts: GrowOptions = { maxBuildings: SIZES[state.size], spacing: BLOCKS[state.block], mix: state.mix, services: state.services };
-      if (state.newMap && state.map !== game.city.seed) {
+      const differentMap = state.map !== game.city.seed || state.mapSize !== game.city.size || state.mapStyle !== game.city.mapStyle;
+      if (state.newMap && differentMap) {
         try {
-          localStorage.setItem(PENDING_KEY, JSON.stringify({ map: state.map, seed: state.seed, opts }));
+          localStorage.setItem(PENDING_KEY, JSON.stringify({ map: state.map, seed: state.seed, opts, size: state.mapSize, style: state.mapStyle }));
           localStorage.removeItem(SAVE_KEY);
         } catch {
           status.textContent = translateMessage("Could not save: the browser refused (storage full or blocked).");

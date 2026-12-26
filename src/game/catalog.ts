@@ -3,6 +3,8 @@
 export type BuildingKind =
   | "house"
   | "shrine"
+  | "port"
+  | "airport"
   | "nightmarket"
   | "apartment"
   | "office"
@@ -102,6 +104,9 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   tvtower: { kind: "tvtower", label: "TV tower", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 80, cost: 40000, upkeep: 60, jobs: 12, unlock: 2000 },
   temple: { kind: "temple", label: "Temple", category: "civic", w: 3, d: 3, variants: 1, residents: 0, visitors: 40, cost: 12000, upkeep: 15, jobs: 3, service: { type: "parks", radius: 10 }, unlock: 500 },
   telecom: { kind: "telecom", label: "Internet hub", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 5000, upkeep: 14, jobs: 3, service: { type: "internet", radius: 24 }, unlock: 300 },
+  // Phase 4, R: regional connections. The port trades by sea, the airport brings visitors and links neighbours.
+  port: { kind: "port", label: "Container port", category: "work", w: 4, d: 3, variants: 1, residents: 0, visitors: 6, cost: 30000, upkeep: 40, jobs: 90, unlock: 3000 },
+  airport: { kind: "airport", label: "Airport", category: "services", w: 6, d: 4, variants: 1, residents: 0, visitors: 120, cost: 80000, upkeep: 120, jobs: 150, service: { type: "transport", radius: 40 }, unlock: 8000 },
   // Phase 4, N2.
   shrine: { kind: "shrine", label: "Neighbourhood shrine", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 4000, upkeep: 5, jobs: 1, service: { type: "parks", radius: 9 }, unlock: 200 },
   nightmarket: { kind: "nightmarket", label: "Night market", category: "shops", w: 3, d: 2, variants: 1, residents: 0, visitors: 30, cost: 7000, upkeep: 3, jobs: 16, unlock: 600 },
@@ -111,9 +116,9 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
 export const BUILDING_KINDS = Object.keys(CATALOG) as BuildingKind[];
 
 /** Kinds that must stand on the shore: at least one tile beside the footprint is water. */
-export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour"]);
+export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour", "port"]);
 /** Landmarks: one of each per city. */
-export const UNIQUE = new Set<BuildingKind>(["tvtower"]);
+export const UNIQUE = new Set<BuildingKind>(["tvtower", "airport"]);
 
 /** Cedric's own house: footprint side length and name per level. */
 export const MY_HOUSE_LEVELS = [

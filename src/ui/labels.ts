@@ -1,6 +1,6 @@
 // Floating labels: district names (fade out when zoomed in close) and a tag over your own house.
 import { districtName, onLangChange, t } from "./i18n";
-import { DISTRICTS } from "../game/districts";
+import { DISTRICTS, districtCentre } from "../game/districts";
 import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
 import { icon, onIconChange } from "./icons";
@@ -37,7 +37,8 @@ export class Labels {
     const fade = Math.min(1, Math.max(0, (dist - 30) / 40));
     DISTRICTS.forEach((d, i) => {
       const e = this.districts[i];
-      const p = this.view.toScreen(d.x, 2, d.z);
+      const [cx, cz] = districtCentre(d.id, this.game.city.size);
+      const p = this.view.toScreen(cx, 2, cz);
       e.style.display = p.visible && fade > 0 ? "block" : "none";
       e.style.left = `${p.x}px`;
       e.style.top = `${p.y}px`;
