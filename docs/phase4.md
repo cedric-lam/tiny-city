@@ -4,6 +4,109 @@ Brief of 2026-12-25 (checkpoints L–Z). Every item is labelled **done** (built,
 (what exists is listed), **not attempted**, or **untested on hardware** where it needs a real device. Headless
 numbers come from Chromium with SwiftShader (no GPU, no meaningful fps) and are claims to check on the Surface.
 
+## Interim report (checkpoint Q, after L–P)
+
+**Where things stand.** Checkpoints L–P are done and pushed, and R–Z come next.
+- Parts not attempted: new resident looks, new pets and interiors (N3).
+- Parts that stay partial: water flowing down hills (L1) and per-building lights in the classic look (L2).
+- Untested on hardware: sound (unheard), gamepad and touch (simulated input only) and every frame rate.
+
+| Checkpoint | Status | Commits |
+|---|---|---|
+| L1 hills, walls, ramps | done; water flow down hills partial | f0f3168 |
+| L2 per-building lights, neon | done (anime look) | 58a30f9 |
+| L3 utility networks | done | 93fabc0, 33c6b2e |
+| L4 tours, ferries, icons | done (17–21 frames left on tours) | e8b3323 |
+| L5 sound mixer | done, unheard | f91dd91 |
+| L6 gamepad and touch | done, untested on hardware | cf6ad6b |
+| M1 balance harness, difficulty, tuning | done | 23519eb |
+| M2 goals, advisor, tutorial, messages | done | 857048e |
+| N1 building looks | done | b2230b6 |
+| N2 district kits, shrine, night market | done | 914c02e, db2562f |
+| N3 story, festivals, items, wildlife, radio, mail | done; resident looks, pets, interiors not attempted | d4c3da9 |
+| N4 scenarios, presets, sample packs | done | d4c3da9 |
+| O1 performance, saves, adaptive quality | done | 2facc13, cd08da1 |
+| P QA hardening | done | c406a23 |
+| Q this report, guides | done | this commit |
+
+- **Balance** (M1, 3 seeds × 5 play styles × 60 days):
+  - A zoned town on Normal reaches **3,328 residents** by day 60, up from 206, with a surplus of +523 a day,
+    against −119 before.
+  - Building by hand is **no longer an economic dead end**: it was one on every seed before.
+  - Difficulties are ordered by money, and Sandbox makes everything free.
+- **Performance** (O1, headless):
+  - Balanced draw calls and triangles are unchanged from phase 3 K: 112 / 880k (default view) and 119 / 891k
+    (closer).
+  - JavaScript per render is 1.5–3 ms, and worst panning frames went down: 12.8 → 10.2 ms (default) and
+    11.0 → 5.5 ms (closer).
+  - Saves are half the size (174 → 87 KB) and survive full storage.
+  - A 30-day session shows no memory growth.
+- **Shadows and motion** (`cone.sh`, default view, after P):
+  - At 1×: 0 ticks in 120 still frames at 17:30 and 18:12, worst frame 2–4 ppm.
+  - At 4×: 64 ticks at 17:30 (worst 118 ppm, biggest change 4/255) and 1 tick at 18:12. These are the sun's
+    own small steps, within phase 3's 4× figures (worst 410 ppm, 6/255 at 14:00).
+  - Panning measures 3–4 ppm per frame, which is the ambient animation.
+  - Shadow maps are redrawn 0–2 times per real minute.
+- **Tests**: 196 unit, property, fuzz and balance tests. Browser scripts: `input` 10 PASS, `padtouch` 14 PASS,
+  `qa` 11 PASS, `responsive` with nothing off-screen, `m2shot` 6 PASS, `n34` 5 PASS. CI is green on every
+  pushed commit.
+- **Screenshots**: `docs/phase4/` (l1–l6, m2, n1, n2, the screenshot baseline `p-baseline.png`).
+- **Guides**: [player guide](player-guide.md) and [architecture guide](architecture.md).
+- **Known issues**: the prioritised list under P below.
+
+### Surface checklist (what Cedric must test)
+1. **fps**:
+   - Balanced, the grown demo city (Auto-grow), default and closer views, at 14:00, dusk and night. Read the
+     profiler (fps, cpu, draw calls, triangles, the resolution line and why it is set).
+   - Then Low, High and the classic look.
+2. **Dusk shadows**: at 4×, watch 17:00–19:00 in the default and closer views. Shadows should slide, not flicker
+   or tick.
+3. **Saving**:
+   - build, reload the page, and check the city is the same;
+   - load a phase-3 save if you kept one;
+   - try a save slot and export / import a city file.
+4. **Walk mode** (G): walk up a hill and onto a ramp, and check walls stop you. Visit a shrine for a fox.
+5. **Sound**: turn it on. It should fade in quietly. Try the four category sliders, rain and night. Say if it is
+   too quiet, too loud or harsh.
+6. **Touch and gamepad**:
+   - On the Surface touch screen: tap to build, one-finger drag, pinch, twist, and hold to cancel.
+   - With an Xbox-style pad: sticks, triggers, A / B / Y, the prompts, and a remap in Settings → Controller.
+7. **New terrain and network tools**:
+   - raise, lower, level and smooth; a retaining wall; a road up a slope;
+   - Settings → Utilities → Detailed, then lay power lines and pipes and check the overlays.
+8. **New content**:
+   - a district kit from the blueprint library (K);
+   - a night market at night;
+   - New with each difficulty;
+   - the Report's advice and goals.
+
+PowerShell 5.1, in the `tiny-city` folder, one line at a time:
+
+```powershell
+git fetch origin
+```
+Downloads the latest commits from GitHub.
+
+```powershell
+git checkout feat/item-1-foundation
+```
+Switches to the phase-4 branch.
+
+```powershell
+git pull
+```
+Brings your copy of the branch up to date.
+
+```powershell
+npm install
+```
+Installs or updates the libraries the game needs.
+
+```powershell
+npm run dev
+```
+Starts the game; open http://localhost:5173 in Edge or Chrome, and press Ctrl+C here to stop it.
+
 ## Checkpoint L — finish the phase-3 partials
 
 ### L1 Hills, slopes, retaining walls, ramps and stairs (done; water flow partial)

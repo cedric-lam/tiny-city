@@ -52,6 +52,21 @@ Phase 3 added (full list and status in [`docs/phase3.md`](docs/phase3.md)):
   (Shift + arrows, Enter), gamepad, touch layout, a pack editor, and share codes for blueprints, scenarios and
   postcard views.
 
+Phase 4 so far (status, numbers and blockers in [`docs/phase4.md`](docs/phase4.md); how to play in the
+[player guide](docs/player-guide.md); how it is built in the [architecture guide](docs/architecture.md)):
+- **Terrain and utilities:** hills, retaining walls, ramps and stairs; per-building window and sign lights;
+  power lines, water pipes, waste routes and internet hubs (Settings → Utilities: simple or detailed).
+- **Comfort:** tours that rise over towers, ferries that keep to open water, icons that work without an emoji
+  font, a sound mixer with volume categories (unheard), controller remapping and prompts, touch gestures and a
+  phone layout (both tested with simulated input only).
+- **Balance:** difficulty presets (Relaxed, Normal, Challenging, Sandbox), a tuned economy, goals in three
+  stages and an advisor that says what the city needs.
+- **Content:** new building looks (machiya, farmhouse, danchi, mixed-use, towers, playground), ten district
+  kits, a shrine and a night market, three new story chapters, new festivals, items, recipes, wildlife, radio
+  and paper lines, five more scenarios, generator presets and sample packs.
+- **Performance and QA:** smaller saves (format 3), full-storage handling, explained automatic quality with a
+  manual resolution, fuzz and property tests, real old-save fixtures and a browser QA sweep.
+
 ## Architecture
 
 ```
@@ -63,7 +78,8 @@ src/game/      Pure logic (no Three.js, no DOM, no Math.random, no wall clock). 
   content-pack.ts  JSON content-pack validator (format 2: versions and dependencies)
   land.ts transit.ts ferries.ts people.ts player.ts activities.ts festival.ts scenario.ts terraform.ts
   hours.ts civics.ts story.ts radio.ts blueprint.ts share.ts   Phase 3 systems (each saves its own block)
-  save.ts        Save format v2 and migration from v1; every system saves its own block (GameSystem)
+  save.ts        Save format v3 (packed buildings and layers), migration from v1 and v2; every system saves its own block
+  relief.ts terraform.ts networks.ts difficulty.ts goals.ts advice.ts kits.ts balance.ts   Phase 4 systems
 src/render/    Three.js view; reads the game, never changes it.
   city-renderer.ts   Camera, controls, picking, style switch (anime / classic), profiler numbers
   anime/atmosphere.ts  Shared anime light: sky, ridges, fog, stable two-map shadows (round 4), dusk hold (round 5), weather
@@ -79,7 +95,8 @@ src/ui/        HUD, palette, board input, report, settings, life sheet, i18n (al
 
 Targets: 50+ fps on a Surface Laptop 4; at most about 1.0 M triangles on ordinary frames and 1.3 M when a shadow
 map is redrawn; under 160 draw calls; CPU under 4 ms. Headless numbers (SwiftShader, so no fps) are in
-[`docs/phase2.md`](docs/phase2.md) and [`docs/phase3.md`](docs/phase3.md). They are claims until checked on the Surface.
+[`docs/phase2.md`](docs/phase2.md), [`docs/phase3.md`](docs/phase3.md) and [`docs/phase4.md`](docs/phase4.md). They are
+claims until checked on the Surface.
 
 ## Content packs
 
@@ -96,7 +113,7 @@ Checks the types.
 ```powershell
 npx vitest run
 ```
-Runs the unit tests (logic, saves, i18n, packs).
+Runs the unit tests (logic, saves, i18n, packs, balance regression, fuzz and property tests).
 
 ```powershell
 npm run build
@@ -110,5 +127,5 @@ runs **only when started by hand** from the Actions tab (it never runs on push o
 
 ## Known limitations
 
-See [`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done) and the limits listed per checkpoint in
-[`docs/phase3.md`](docs/phase3.md).
+The current prioritised list is in [`docs/phase4.md`](docs/phase4.md#known-issues-prioritised). Older limits:
+[`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done), [`docs/phase3.md`](docs/phase3.md).
