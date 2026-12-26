@@ -17,7 +17,7 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] N4 Scenarios, generator presets, sample packs (d4c3da9)
 - [x] O1 Profiling, save format 3, storage handling, adaptive explained, hot paths (2facc13, cd08da1)
 - [x] P1–P2 Fuzz/property tests, old-save fixtures, browser QA, bug fixes, known issues (c406a23)
-- [x] Q Interim report, player and developer guides
+- [x] Q Interim report, player and developer guides (9a55d06)
 - [ ] R Regions
 - [ ] S Transport depth
 - [ ] T Economy and work

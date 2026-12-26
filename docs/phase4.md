@@ -27,7 +27,7 @@ numbers come from Chromium with SwiftShader (no GPU, no meaningful fps) and are 
 | N4 scenarios, presets, sample packs | done | d4c3da9 |
 | O1 performance, saves, adaptive quality | done | 2facc13, cd08da1 |
 | P QA hardening | done | c406a23 |
-| Q this report, guides | done | this commit |
+| Q this report, guides | done | 9a55d06 |
 
 - **Balance** (M1, 3 seeds × 5 play styles × 60 days):
   - A zoned town on Normal reaches **3,328 residents** by day 60, up from 206, with a surplus of +523 a day,
