@@ -565,3 +565,71 @@ draw calls / triangles). Draw calls and triangles are identical before and after
   spikes, makes saves half the size and safer, removes idle full saves, and explains the automatic resolution.
   It does not change draw calls or triangles, so **GPU cost on the Surface should be the same as at the end of
   N**. That is untested on hardware.
+
+## Checkpoint P — QA hardening
+
+### P1 Property and fuzz tests, old saves, edge cities (done)
+- `tests/qa/fuzz.test.ts` (9 tests, seeded so failures reproduce; `FUZZ_ROUNDS=800` for a long local run,
+  which passed). It covers:
+  - **saves**: random structural mutations and text damage. Nothing throws; refusals carry a message and leave
+    the city exactly as it was; saves that still load give a consistent city that keeps running;
+  - **interrupted imports**: a save cut at every tenth of its length is refused cleanly;
+  - **content packs, blueprints and scenarios**: mutated files never throw. Accepted packs have valid items,
+    accepted blueprints paste all or nothing, and names stay plain text;
+  - **city**: 240 random road, building, zone, bulldoze, terrain, undo and redo steps keep the occupancy map
+    consistent with the buildings, and the city saves and loads to itself;
+  - **networks**: random lines and pipes in detailed mode keep every share between 0 and 1;
+  - **economy**: random taxes, funding, policies and money (including NaN, Infinity and deep debt) keep every
+    number finite and in range, and the grant always climbs out of debt;
+  - **residents**: random chats, gifts, purchases, sales, deposits, loans and repayments keep wallets,
+    friendships and inventories in range;
+  - **determinism**: the same seed and the same actions give the same save, byte for byte;
+  - **no money**: every kind is refused with a message.
+- `tests/qa/old-saves.test.ts`: **real phase-2 and phase-3 saves**, written by the games at `e78ff95` and
+  `c97caab` (fixtures in `tests/fixtures/`), load with every building and their money. They get Normal
+  difficulty and simple utilities, play on for three days, and save again as format 3. An empty city and the
+  full demo city also save and load; five copies of the full city fit in under 10 % of a 5 MB localStorage.
+  (Full storage was tested in O1.)
+- **Bugs found and fixed**:
+  - The five new recipes from N3 had no labels, so the My life sheet threw an error and would not open in any
+    language. A missing text now shows its key and logs a warning instead of breaking the page, and the
+    content test covers recipe labels.
+  - A file with off-map or overlapping buildings loaded the rest silently. It now says "N could not be placed
+    (damaged or overlapping) and were left out" (translated).
+  - Escape closed a sheet only when the focus was inside it. It now closes the top sheet from anywhere, and a
+    confirmation box above a sheet still takes Escape first.
+  - In Chinese the side-panel buttons broke one character per line, making buttons 88 px tall. They now keep
+    words whole and are 31 px tall.
+  - Four file inputs had no accessible name, and the My life and pack editor sheets had no dialog label.
+  - A built-in scenario in progress lost its translated name after a reload. It now keeps its key.
+
+### P2 Browser QA (done)
+`qa.mjs` gives 11 PASS:
+- **screenshot regression**: a fixed scene is compared against `docs/phase4/p-baseline.png`; 0.27 % of pixels
+  differ, from petals and water, against a 1 % limit;
+- **i18n sweep** in English, Traditional Chinese and Japanese: every sheet opens, with no raw keys and no
+  clipped buttons;
+- **accessibility**: all 238 controls have an accessible name, every sheet is a labelled dialog, and Tab focus
+  shows an outline;
+- **keyboard only**: 1, Shift+arrows and Enter lay a road, and Ctrl+Z undoes it;
+- **soak**: 90 s at 20× while panning with no page errors or missing text (heap 45 → 45 MB);
+- **damaged save**: the previous save loads, the damaged copy is kept, and the player is told.
+
+Also re-run: `input.mjs` 10 PASS, `padtouch.mjs` (simulated gamepad and touch) 14 PASS, `responsive.mjs`
+(phone, tablet, desktop) with nothing off-screen. Unit tests: 196 pass.
+
+### Known issues (prioritised)
+1. **High: untested on hardware.** Frame rate and GPU cost on the Surface Laptop 4, sound by ear, a real
+   gamepad, the Surface touch screen and phones. Every number here is headless.
+2. **Medium: tours in the office quarter.** 17–21 frames of a 4,337-frame tour still have a block edge across
+   the street being looked at, when the camera is nearly overhead (L4). The camera never enters a building.
+3. **Medium: water does not flow down hills.** Hills, walls and ramps are done, but rivers do not follow
+   terrain edits (L1, partial).
+4. **Medium: classic look.** It keeps city-wide window lights, not per-building hours (L2), and shows older
+   models for the N1 looks.
+5. **Low: no congestion.** Traffic never reached the busy threshold in any balance run, so congestion reads 0 %
+   (M1).
+6. **Low: stale radio time.** After a jump in time, the radio's greeting can name the old hour for up to 9 s.
+7. **Low: goldfish.** The festival goldfish can also be caught in rivers (phase-3 data; it is not a museum fish).
+8. **Low: grammar.** "1 buildings" in the load message.
+9. **Not attempted in N:** new resident looks, new pet species, interiors beyond the home room.

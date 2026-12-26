@@ -819,6 +819,11 @@ export const STRINGS = {
   "adapt.up": { en: "auto: raised at {fps} fps", "zh-Hant": "自動：{fps} fps 時提高", ja: "自動：{fps} fps で上げた" },
   "adapt.frozen": { en: "auto: held for {s} s (frame rate on the edge)", "zh-Hant": "自動：維持 {s} 秒（幀率在臨界點）", ja: "自動：{s} 秒固定（フレームレートが境目）" },
   "adapt.manual": { en: "set by you ({pct}%)", "zh-Hant": "由你設定（{pct}%）", ja: "手動（{pct}%）" },
+  "life.make.mochi": { en: "Pound mochi (2 dango)", "zh-Hant": "搗麻糬（2 串糰子）", ja: "お餅をつく（団子 2）" },
+  "life.make.ramenbowl": { en: "Cook ramen (grilled fish, turnip)", "zh-Hant": "煮拉麵（烤魚、蕪菁）", ja: "ラーメンを作る（焼き魚・かぶ）" },
+  "life.make.onigiri": { en: "Make a rice ball (turnip)", "zh-Hant": "做飯糰（蕪菁）", ja: "おにぎりを作る（かぶ）" },
+  "life.make.bonsai": { en: "Shape a bonsai (6 scrap)", "zh-Hant": "修剪盆栽（6 廢料）", ja: "盆栽を仕立てる（廃材 6）" },
+  "life.make.aquarium": { en: "Set up a goldfish tank (goldfish, 3 scrap)", "zh-Hant": "布置金魚缸（金魚 + 3 廢料）", ja: "金魚鉢を作る（金魚＋廃材 3）" },
   "hint.start": { en: "Click to start here.", "zh-Hant": "點擊從這裏開始。", ja: "クリックしてここから始めます。" },
   "hint.zoneEnd": { en: "Click the opposite corner.", "zh-Hant": "點擊對角。", ja: "対角をクリックします。" },
   "ov.title": { en: "Map overlay", "zh-Hant": "地圖圖層", ja: "マップ表示" },
@@ -1063,6 +1068,7 @@ export const MESSAGE_PATTERNS: { re: RegExp; t: Entry; kinds?: number[]; places?
   { re: /^Off the map\.$/, t: { en: "Off the map.", "zh-Hant": "超出地圖範圍。", ja: "地図の外です。" } },
   { re: /^Saved\.$/, t: { en: "Saved.", "zh-Hant": "已儲存。", ja: "保存しました。" } },
   { re: /^Saved (\d+) buildings to this browser\.$/, t: { en: "Saved {0} buildings to this browser.", "zh-Hant": "已把 {0} 座建築儲存到此瀏覽器。", ja: "建物 {0} 件をこのブラウザに保存しました。" } },
+  { re: /^Loaded your city: (\d+) buildings\. (\d+) could not be placed \(damaged or overlapping\) and were left out\.$/, t: { en: "Loaded your city: {0} buildings. {1} could not be placed (damaged or overlapping) and were left out.", "zh-Hant": "已載入你的城市：{0} 座建築。有 {1} 座無法放置（損壞或重疊），已略去。", ja: "街を読み込みました：建物 {0} 件。{1} 件は置けなかったため（破損または重なり）除外しました。" } },
   { re: /^Loaded your city: (\d+) buildings\.$/, t: { en: "Loaded your city: {0} buildings.", "zh-Hant": "已載入你的城市：{0} 座建築。", ja: "街を読み込みました：建物 {0} 件。" } },
   { re: /^Auto-grow finished: (\d+) buildings\.$/, t: { en: "Auto-grow finished: {0} buildings.", "zh-Hant": "自動建城完成：{0} 座建築。", ja: "自動街づくり完了：建物 {0} 件。" } },
   { re: /^Auto-grow is building the city\. Press again to stop\.$/, t: { en: "Auto-grow is building the city. Press again to stop.", "zh-Hant": "正在自動建城。再按一次停止。", ja: "自動で街を作っています。もう一度押すと停止。" } },
@@ -1288,8 +1294,18 @@ export function refreshText(): void {
   for (const f of listeners) f();
 }
 
+/** Keys asked for that do not exist (phase 4, P: shown as the key instead of breaking the page). */
+export const missingKeys = new Set<string>();
+
 export function t(key: StringKey, vars?: Record<string, string | number>): string {
-  const e: Entry = STRINGS[key];
+  const e: Entry | undefined = STRINGS[key];
+  if (!e) {
+    if (!missingKeys.has(key)) {
+      missingKeys.add(key);
+      console.warn(`Missing text: ${key}`);
+    }
+    return key;
+  }
   const out = fill(e[lang] ?? e.en, vars);
   return textFilter ? textFilter(out) : out;
 }

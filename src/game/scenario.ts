@@ -88,6 +88,9 @@ export function parseScenario(input: unknown): { ok: true; scenario: Scenario } 
     if (typeof o.city !== "string" || o.city.length > 5_500_000) return bad;
     sc.city = o.city;
   }
+  // A built-in scenario keeps its translation key through save and load (phase 4, P).
+  const key = (raw as { key?: unknown }).key;
+  if (typeof key === "string" && SAMPLE_KEYS.has(key)) sc.key = key;
   return { ok: true, scenario: sc };
 }
 
@@ -123,6 +126,8 @@ export const SAMPLE_SCENARIOS: Scenario[] = [
     objectives: [{ type: "population", target: 1500 }, { type: "money", target: 30000 }],
   },
 ];
+
+const SAMPLE_KEYS = new Set(SAMPLE_SCENARIOS.map((x) => x.key));
 
 export class ScenarioSystem implements GameSystem {
   readonly id = "scenario";

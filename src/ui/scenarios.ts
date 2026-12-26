@@ -242,7 +242,7 @@ export class ScenarioSheet {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 2000);
     });
-    const file = el("input", { type: "file", accept: ".json,application/json" }) as HTMLInputElement;
+    const file = el("input", { type: "file", accept: ".json,application/json", "aria-label": t("sc.import") }) as HTMLInputElement;
     file.style.display = "none";
     file.addEventListener("change", async () => {
       const f = file.files?.[0];

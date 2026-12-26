@@ -159,7 +159,7 @@ export class BlueprintLibrary {
     b.append(sec);
 
     const io = el("section");
-    const file = el("input", { type: "file", accept: ".json,application/json", id: "bp-file" }) as HTMLInputElement;
+    const file = el("input", { type: "file", accept: ".json,application/json", id: "bp-file", "aria-label": t("bp.import") }) as HTMLInputElement;
     file.style.display = "none";
     file.addEventListener("change", async () => {
       const f = file.files?.[0];

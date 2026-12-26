@@ -808,7 +808,11 @@ export class Game {
     this.activities.settle(this.clock.day);
     this.civics.settle();
     this.setClockSpeed(d.clockSpeed);
-    return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.`), view: d.view };
+    // Phase 4, P: buildings a damaged or hand-edited file put off the map or on top of each other are left out;
+    // say so instead of dropping them silently.
+    const left = buildings.length - this.city.buildings.size;
+    const tail = left > 0 ? ` ${left} could not be placed (damaged or overlapping) and were left out.` : "";
+    return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.${tail}`), view: d.view };
   }
 
   // ---- systems with their own save block (phase 2) -------------------------

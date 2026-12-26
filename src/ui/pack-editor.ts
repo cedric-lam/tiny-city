@@ -55,6 +55,7 @@ export class PackEditor {
     document.body.append(this.root);
     const relabel = () => {
       title.textContent = t("pe.title");
+      this.root.setAttribute("aria-label", t("pe.title"));
       close.textContent = t("dash.close");
       if (this.open) this.render();
     };

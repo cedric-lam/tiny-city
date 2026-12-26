@@ -32,6 +32,7 @@ export class LifePanel {
     document.body.append(this.root);
     const relabel = () => {
       title.textContent = t("life.title");
+      this.root.setAttribute("aria-label", t("life.title"));
       close.textContent = t("dash.close");
       if (this.open) this.render();
     };

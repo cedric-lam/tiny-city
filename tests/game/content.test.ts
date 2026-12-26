@@ -24,6 +24,7 @@ describe("content (phase 4, N3)", () => {
     for (let i = 0; i < 10; i++) keys.push(`radio.song.${i}`);
     for (let i = 0; i < 6; i++) keys.push(`news.feature.${i}`);
     for (const k of KIT_IDS) keys.push(`kit.${k}`, `kit.${k}.desc`);
+    for (const r of Object.keys(RECIPES)) keys.push(`life.make.${r}`);
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();

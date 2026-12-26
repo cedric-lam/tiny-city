@@ -296,7 +296,7 @@ export class SettingsSheet {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
-    const imp = el("input", { type: "file", accept: ".json,application/json", id: "file-import" });
+    const imp = el("input", { type: "file", accept: ".json,application/json", id: "file-import", "aria-label": t("file.import") });
     imp.style.display = "none";
     imp.addEventListener("change", async () => {
       const f = imp.files?.[0];
@@ -319,7 +319,7 @@ export class SettingsSheet {
 
     const packs = el("section");
     packs.append(el("h2", {}, t("pack.title")));
-    const pin = el("input", { type: "file", accept: ".json,application/json", id: "pack-file" });
+    const pin = el("input", { type: "file", accept: ".json,application/json", id: "pack-file", "aria-label": t("pack.load") });
     pin.style.display = "none";
     pin.addEventListener("change", async () => {
       const f = pin.files?.[0];

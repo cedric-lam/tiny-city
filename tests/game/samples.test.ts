@@ -25,4 +25,15 @@ describe("samples (phase 4, N4)", () => {
       expect(`scn.${key}.name` in STRINGS && `scn.${key}.desc` in STRINGS, sc.name).toBe(true);
     }
   });
+
+  it("a built-in scenario in progress keeps its translated name after save and load", async () => {
+    const { Game } = await import("../../src/game/game");
+    const g = new Game();
+    g.startScenario(SAMPLE_SCENARIOS[3]);
+    const h = new Game();
+    expect(h.importText(g.exportText()).ok).toBe(true);
+    expect(h.scenario.active?.scenario.key).toBe(SAMPLE_SCENARIOS[3].key);
+    // A made-up key is not kept.
+    expect(parseScenario({ ...SAMPLE_SCENARIOS[0], key: "nope" }).ok && (parseScenario({ ...SAMPLE_SCENARIOS[0], key: "nope" }) as { scenario: { key?: string } }).scenario.key).toBe(undefined);
+  });
 });

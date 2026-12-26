@@ -577,6 +577,22 @@ window.addEventListener("pagehide", () => saveNow());
 
 let last = performance.now();
 let viewSaveTimer = 0;
+// Escape closes the sheet on top even when the focus is on the map (phase 4, P: before, only a sheet with focus
+// inside it closed). The newest visible sheet is closed through its own close button; the tool is left alone.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  // A confirmation box above the sheet takes the key itself.
+  if (document.getElementById("modal")?.style.display === "flex") return;
+  const open = [...document.querySelectorAll<HTMLElement>(".sheet")].filter((s) => s.style.display !== "none" && s.getClientRects().length > 0);
+  if (!open.length) return;
+  const top = open.sort((a, b) => Number(getComputedStyle(b).zIndex || 0) - Number(getComputedStyle(a).zIndex || 0))[0];
+  const close = top.querySelector<HTMLButtonElement>(".sheet-head button:last-child");
+  if (!close) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  close.click();
+}, true);
+
 let firstFrame = true;
 function frame(now: number): void {
   if (firstFrame) {

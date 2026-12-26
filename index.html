@@ -47,7 +47,9 @@
       #palette .rot { margin-top: 8px; color: var(--text-dim); font-size: 12px; line-height: 1.45; }
       #side { top: 10px; right: 10px; width: 236px; max-height: calc(100vh - 46px); overflow-y: auto; }
       #side .row { display: flex; gap: 4px; flex-wrap: wrap; }
-      #side .row button { flex: 1; justify-content: center; }
+      #side .row button { flex: 1 1 auto; justify-content: center; }
+      /* Chinese and Japanese labels keep their words whole instead of breaking one character per line (phase 4, P). */
+      #side button, #palette button, .sheet button { word-break: keep-all; overflow-wrap: normal; }
       #clock { font-size: 22px; font-weight: 600; color: #e6c48a; font-variant-numeric: tabular-nums; }
       #clock-phase { color: var(--text-dim); margin-left: 6px; font-size: 12px; }
       input[type="range"] { width: 100%; accent-color: var(--accent); }
