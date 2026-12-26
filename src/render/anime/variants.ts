@@ -383,3 +383,55 @@ export function airport(c: Ctx): void {
   s.box(px - 0.5, 0.18, pz, 0.12, 0.03, 0.4, 0xe8e8ec);
   if (detail) for (const z of [-0.25, 0.25]) s.cylinder(px + 0.1, 0.06, pz + z, 0.04, 0.04, 0.08, 6, 0x8a8a8a);
 }
+
+/** Stops of the new transit modes and the car park (phase 4, S). */
+export function transitStop(c: Ctx, kind: string): void {
+  const { s, f, detail } = c;
+  if (kind === "tramstop") {
+    flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, 0xd8d0c0);
+    s.box(0, 0.02, 0.05, 0.8, 0.04, 0.34, 0xb8b4aa);
+    for (const x of [-0.32, 0.32]) s.box(x, 0.06, -0.06, 0.03, 0.26, 0.03, 0x5a5e64);
+    s.box(0, 0.32, 0.02, 0.84, 0.03, 0.36, 0x3aa860);
+    faceQuad(f, 0, 0.2, 0.22, -0.08, 0.08, 0.1, 0.26, 0xf4fbff, A_GLOW_LIGHT, 0.006);
+    if (detail) s.box(-0.1, 0.06, 0.0, 0.36, 0.06, 0.08, 0x8a6a4a);
+    return;
+  }
+  if (kind === "subway") {
+    flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xd8d0c0);
+    // Entrance canopy over stairs going down, a lit "M" sign on a post.
+    s.box(0, 0.02, 0.1, 0.9, 0.04, 1.0, 0x3a3e44);
+    faceQuad(f, 0, 0, 0.6, -0.36, 0.36, 0.02, 0.1, 0x1a1c20, 0, 0.006);
+    for (const x of [-0.46, 0.46]) s.box(x, 0.02, 0.1, 0.06, 0.4, 1.0, 0xd8dcd8);
+    s.box(0, 0.42, 0.1, 1.0, 0.04, 1.1, 0xe8ecf0);
+    s.box(0.75, 0.02, 0.75, 0.05, 0.6, 0.05, 0x8a8a8a);
+    s.box(0.75, 0.6, 0.75, 0.2, 0.2, 0.04, 0x2a64c8, { glow: A_GLOW_LIGHT });
+    glow(c, 0.75, 0.7, 0.75, 0.4, 0x80b0ff);
+    if (detail) roundTree(c, -0.7, -0.7, 0.8);
+    return;
+  }
+  if (kind === "monorail") {
+    flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xd8d0c0);
+    for (const [x, z] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]] as const) s.box(x, 0.02, z, 0.12, 0.95, 0.12, 0xd8dcd8);
+    s.box(0, 0.97, 0, 1.8, 0.08, 1.3, 0xc8ccd4);
+    s.box(0, 1.05, -0.45, 1.8, 0.3, 0.06, 0x9ccbe8, { glow: A_GLOW_LIGHT });
+    s.box(0, 1.35, 0, 1.9, 0.05, 1.4, 0xe8ecf0);
+    s.box(0, 0.02, 0.6, 0.4, 0.95, 0.3, 0xe8e8ec);
+    return;
+  }
+  if (kind === "cablecar") {
+    flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xd8d0c0);
+    s.box(0, 0.02, -0.2, 1.3, 0.6, 1.0, 0x8a6a4a);
+    faceQuad(f, 0, 0, 0.3, -0.5, 0.5, 0.06, 0.5, 0xffe8b0, A_GLOW_LIGHT, 0.006);
+    s.gable(0, 0.62, -0.2, 1.5, 1.2, 0.35, 0x3a3a40, false, 0x8a6a4a);
+    // The cable wheel and a mast for the line out.
+    s.cylinder(0, 0.9, 0.5, 0.25, 0.25, 0.04, 10, 0x5a5a5a);
+    s.box(0, 0.02, 0.75, 0.08, 1.6, 0.08, 0x9a9a9a);
+    return;
+  }
+  // Car park: lines, a pay machine, parked cars.
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0x5a5e64);
+  for (let i = 0; i < 5; i++) flat(f, -0.8 + i * 0.4, -0.7, -0.78 + i * 0.4, 0.0, 0.024, 0xf4f4f0);
+  for (let i = 0; i < 5; i++) flat(f, -0.8 + i * 0.4, 0.2, -0.78 + i * 0.4, 0.9, 0.024, 0xf4f4f0);
+  if (detail) for (let i = 0; i < 6; i++) if (c.dr.next() < 0.7) s.box(-0.6 + (i % 3) * 0.4, 0.025, i < 3 ? -0.35 : 0.55, 0.22, 0.12, 0.42, pick(c.dr, [0xd84a3a, 0x2a64c8, 0xe8e8e8, 0x2a2a2a, 0xf0c030]));
+  s.box(0.85, 0.02, -0.85, 0.08, 0.2, 0.06, 0x3a7ad8);
+}

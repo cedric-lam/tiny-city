@@ -4,6 +4,11 @@ export type BuildingKind =
   | "house"
   | "shrine"
   | "port"
+  | "tramstop"
+  | "subway"
+  | "monorail"
+  | "cablecar"
+  | "carpark"
   | "airport"
   | "nightmarket"
   | "apartment"
@@ -107,6 +112,12 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   // Phase 4, R: regional connections. The port trades by sea, the airport brings visitors and links neighbours.
   port: { kind: "port", label: "Container port", category: "work", w: 4, d: 3, variants: 1, residents: 0, visitors: 6, cost: 30000, upkeep: 40, jobs: 90, unlock: 3000 },
   airport: { kind: "airport", label: "Airport", category: "services", w: 6, d: 4, variants: 1, residents: 0, visitors: 120, cost: 80000, upkeep: 120, jobs: 150, service: { type: "transport", radius: 40 }, unlock: 8000 },
+  // Phase 4, S: stops for the new transit modes, and car parks (park and ride beside a station).
+  tramstop: { kind: "tramstop", label: "Tram stop", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 4, cost: 900, upkeep: 3, jobs: 0, service: { type: "transport", radius: 14 }, unlock: 800 },
+  subway: { kind: "subway", label: "Subway station", category: "services", w: 2, d: 2, variants: 1, residents: 0, visitors: 30, cost: 20000, upkeep: 30, jobs: 10, service: { type: "transport", radius: 26 }, unlock: 3000 },
+  monorail: { kind: "monorail", label: "Monorail station", category: "services", w: 2, d: 2, variants: 1, residents: 0, visitors: 20, cost: 16000, upkeep: 25, jobs: 8, service: { type: "transport", radius: 22 }, unlock: 2500 },
+  cablecar: { kind: "cablecar", label: "Cable-car station", category: "services", w: 2, d: 2, variants: 1, residents: 0, visitors: 20, cost: 9000, upkeep: 12, jobs: 4, service: { type: "transport", radius: 16 }, unlock: 1000 },
+  carpark: { kind: "carpark", label: "Car park", category: "services", w: 2, d: 2, variants: 1, residents: 0, visitors: 6, cost: 2500, upkeep: 3, jobs: 1 },
   // Phase 4, N2.
   shrine: { kind: "shrine", label: "Neighbourhood shrine", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 4000, upkeep: 5, jobs: 1, service: { type: "parks", radius: 9 }, unlock: 200 },
   nightmarket: { kind: "nightmarket", label: "Night market", category: "shops", w: 3, d: 2, variants: 1, residents: 0, visitors: 30, cost: 7000, upkeep: 3, jobs: 16, unlock: 600 },

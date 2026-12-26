@@ -19,6 +19,8 @@ export class BoardInput {
   private autoRot = 0;
   private start: { x: number; z: number } | null = null;
   readonly taps = new TapTracker();
+  /** Set by main: the Transit sheet redraws when a stop is added with the route tool. */
+  onRouteChanged: () => void = () => {};
   private pointer: { x: number; y: number } | null = null;
   private hoverEl: HTMLElement;
   private busy = false;
@@ -219,6 +221,20 @@ export class BoardInput {
     const game = this.game;
     const tool = this.tool;
     switch (tool.type) {
+      case "route": {
+        // Phase 4, S: clicking stops adds them to the line being edited (the last one again removes it).
+        const b = game.city.buildingAt(t.x, t.z);
+        const r = b ? game.lines.toggleStop(tool.line, b.id) : { ok: false, message: "Click a stop for this line." };
+        game.message = { ok: r.ok, message: r.message };
+        this.onRouteChanged();
+        break;
+      }
+      case "oneway":
+        game.message = game.toggleOneWay(t.x, t.z);
+        break;
+      case "junction":
+        game.message = game.cycleJunction(t.x, t.z);
+        break;
       case "build":
         game.placeBuilding(tool.kind, t.x, t.z, this.rotation(tool.kind, t.x, t.z));
         // After placing your own house there is nothing more to place.
@@ -460,6 +476,16 @@ export class BoardInput {
     dim.textContent = `${city.districtName(t.x, t.z)} (${t.x}, ${t.z})`;
     line.append(dim);
     this.hoverEl.append(line);
+    // Station display (phase 4, S): the next departures from a stop on a transit line.
+    if (b) {
+      const deps = this.game.lines.departures(b.id, this.game.clock.hour).filter((d) => d.minutes.length);
+      if (deps.length) {
+        const dl = document.createElement("div");
+        dl.className = "dim";
+        dl.textContent = deps.slice(0, 3).map((d) => tr("transit.departs", { line: d.line.id, mins: d.minutes.join(", ") })).join(" · ");
+        this.hoverEl.append(dl);
+      }
+    }
     if (b && hasHours(b.kind)) {
       const h = hoursOf(b.kind);
       const open = isOpen(b.kind, this.game.clock.hour, this.game.clock.day);

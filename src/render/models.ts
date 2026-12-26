@@ -516,6 +516,33 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       s.box(0, 0.58, 1.2, 1.0, 0.05, 0.06, 0xd8402c);
       if (detail) for (const x of [-1.2, 1.2]) smallTree(s, x, 1.0);
       break;
+    case "tramstop":
+      lot(s, 1, 1, C.paving);
+      s.box(0, 0.02, 0.1, 0.7, 0.03, 0.3, 0x9aa0a8);
+      s.box(0, 0.25, 0.1, 0.74, 0.03, 0.34, 0x3a9a5a, { glow: GLOW_LIGHT });
+      for (const x of [-0.3, 0.3]) s.box(x, 0.02, 0.1, 0.03, 0.23, 0.03, 0x6a6a6a);
+      break;
+    case "subway":
+      lot(s, 2, 2, C.paving);
+      s.box(0, 0.02, 0, 0.9, 0.3, 0.6, 0xe8e8ec, { glow: GLOW_LIGHT });
+      s.box(0, 0.32, 0, 1.0, 0.04, 0.7, 0x2a64c8);
+      break;
+    case "monorail":
+      lot(s, 2, 2, C.paving);
+      for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) s.box(x, 0.02, z, 0.12, 0.9, 0.12, 0xd8dcd8);
+      s.box(0, 0.9, 0, 1.6, 0.25, 1.4, 0xe8ecf0, { glow: GLOW_FLATS });
+      break;
+    case "cablecar":
+      lot(s, 2, 2, C.paving);
+      s.box(0, 0.02, 0, 1.2, 0.5, 1.0, 0x8a6a4a, { glow: GLOW_HOUSE });
+      s.gable(0, 0.52, 0, 1.4, 1.2, 0.3, 0x3a3a40);
+      s.box(0, 0.02, 0.8, 0.1, 1.4, 0.1, 0x8a8a8a);
+      break;
+    case "carpark":
+      lot(s, 2, 2, 0x5a5e64);
+      for (const x of [-0.55, -0.2, 0.15, 0.5]) s.box(x, 0.025, 0.3, 0.02, 0.005, 0.5, 0xf4f4f0);
+      if (detail) for (const [x, c] of [[-0.38, 0xd84a3a], [0.33, 0x2a64c8]] as [number, number][]) s.box(x, 0.03, 0.3, 0.22, 0.12, 0.4, c);
+      break;
     case "port":
       lot(s, 4, 3, C.paving);
       for (const [x, z, c] of [[-1.2, 0.4, 0xd84a3a], [-0.6, 0.4, 0x3a7ad8], [0, 0.4, 0xf0c030], [-1.2, -0.4, 0x3a9a5a], [-0.6, -0.4, 0xd84a3a]] as [number, number, number][]) s.box(x, 0.02, z, 0.5, 0.25, 0.25, c);
@@ -562,7 +589,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 /** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */

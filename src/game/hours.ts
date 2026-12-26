@@ -32,6 +32,9 @@ export const HOURS: Partial<Record<BuildingKind, Hours>> = {
   temple: { open: 6, close: 17 },
   nightmarket: { open: 17, close: 24 },
   airport: { open: 5, close: 24 },
+  subway: { open: 5, close: 24 },
+  monorail: { open: 6, close: 23 },
+  cablecar: { open: 8, close: 21 },
 };
 
 export function hoursOf(kind: BuildingKind): Hours {

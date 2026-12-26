@@ -34,6 +34,7 @@ import { icon, onIconChange, plainText, setIconStyle } from "./ui/icons";
 import { DIFFICULTY_IDS } from "./game/difficulty";
 import { advise } from "./game/advice";
 import { RegionSheet } from "./ui/region-sheet";
+import { TransitSheet } from "./ui/transit-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
 setTextFilter(plainText);
@@ -511,6 +512,15 @@ if (matchMedia?.("(pointer: coarse)").matches) {
   touchHelp();
 }
 const places = new PlacesSheet(game, view);
+// Transit lines (phase 4, S).
+const transitSheet = new TransitSheet(game);
+transitSheet.selectTool = (tool) => {
+  input.setTool(tool);
+  hud.setTool(tool);
+};
+transitSheet.onOpen = (on) => (view.transitLayer.showRoutes = on);
+input.onRouteChanged = () => transitSheet.refresh();
+hud.addSideButton("transit.open", () => transitSheet.toggle(), "open-transit");
 // Region view (phase 4, R).
 const regionSheet = new RegionSheet(game);
 hud.addSideButton("region.open", () => regionSheet.toggle(), "open-region");
@@ -633,6 +643,7 @@ function frame(now: number): void {
   scenarios.update(dt);
   townHall.update(dt);
   regionSheet.update(dt);
+  transitSheet.update(dt);
   updateTownLife(dt);
   minimap.update(dt);
   tours.update(dt);
@@ -666,5 +677,5 @@ performance.mark("tc-ready");
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours, sound }));
+  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours, sound, transit: transitSheet }));
 }

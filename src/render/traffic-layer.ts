@@ -38,6 +38,7 @@ function carFarShape(): Shape {
 
 const BUS_COLOURS = [0x4aa86a, 0x3a7ad8, 0xf09a3a, 0xe8e0c8];
 const TRAIN_COLOURS = [0xf0ece0, 0x8ac0e8, 0xe8d070];
+const FREIGHT_COLOURS = [0xc8582c, 0x3a6aa8, 0x6a8a3a, 0xb8902c];
 
 function busShape(): Shape {
   const s = new Shape();
@@ -268,7 +269,8 @@ export class TrafficLayer {
       const dx = t.x - target.x, dz = t.z - target.z;
       if (dx * dx + dz * dz > cr2 * 1.5) return;
       writeMatrix(trM, nt * 16, Math.cos(t.heading), Math.sin(t.heading), t.x, (t.bridge ? 0.115 : 0.075) + this.groundY(t.x, t.z), t.z, 1);
-      c.set(TRAIN_COLOURS[Math.floor(i / 3) % TRAIN_COLOURS.length]);
+      // Freight wagons (phase 4, S2) in container colours; passenger cars in the line livery.
+      c.set(t.freight ? FREIGHT_COLOURS[i % FREIGHT_COLOURS.length] : TRAIN_COLOURS[Math.floor(i / 3) % TRAIN_COLOURS.length]);
       c.toArray(trC, nt * 3);
       nt++;
     });

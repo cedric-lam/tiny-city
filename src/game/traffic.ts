@@ -4,6 +4,7 @@ import { AGENT_CAPS, CARS_PER_BUILDING, CAR_LANE_OFFSET, CAR_SPEED, DRIVE_ON_LEF
 import type { City } from "./city";
 import { Rng } from "./rng";
 import { NEIGHBOURS } from "./terrain";
+import type { Streets } from "./streets";
 
 export const CAR = 0;
 export const WALKER = 1;
@@ -78,6 +79,12 @@ export class Traffic {
   }
 
   /** Share of road tiles with 2 or more cars (smoothed), 0..1. */
+  /** Street rules (one-way, junctions, roadworks), set by the game (phase 4, S2). */
+  streets: Streets | null = null;
+
+  /** Share of trips made by car (set from the transit lines each frame by the game). */
+  carShare = 1;
+
   congestion(): number {
     if (!this.roadTiles.length) return 0;
     let busy = 0;
@@ -91,7 +98,8 @@ export class Traffic {
     const caps = AGENT_CAPS[this.quality];
     // A few walkers and cars even in an empty town, so new roads feel alive.
     const walkers = Math.min(caps.pedestrians, Math.round(8 + s.residents * PEDESTRIANS_PER_RESIDENT + s.visitors * 0.2));
-    const cars = Math.min(caps.cars, Math.round(4 + s.buildings * CARS_PER_BUILDING), Math.floor(this.roadTiles.length * 0.6));
+    // Transit riders and a congestion charge take trips off the roads (phase 4, S).
+    const cars = Math.min(caps.cars, Math.round((4 + s.buildings * CARS_PER_BUILDING) * this.carShare), Math.floor(this.roadTiles.length * 0.6));
     const buses = this.stopTiles.length >= 2 ? Math.min(MAX_BUSES, this.stopTiles.length) : 0;
     const cyclists = Math.round(walkers * CYCLIST_SHARE);
     return { cars, walkers: walkers - cyclists, buses, cyclists };
@@ -124,7 +132,7 @@ export class Traffic {
       const per = new Map<number, number>();
       for (const [k, n] of occ) per.set(k >> 2, (per.get(k >> 2) ?? 0) + n);
       for (const i of this.roadTiles) {
-        const target = Math.min(255, (per.get(i) ?? 0) * 30);
+        const target = Math.min(255, (per.get(i) ?? 0) * 30 * (this.streets ? this.streets.weight(i) : 1));
         this.density[i] = Math.round(this.density[i] * 0.8 + target * 0.2);
       }
     }
@@ -281,8 +289,11 @@ export class Traffic {
     }
     const back = (a.inDir + 2) % 4;
     const options: { d: number; w: number }[] = [];
+    const rules = this.streets;
     for (let d = 0; d < 4; d++) {
       if (d === back || !(mask & (1 << d))) continue;
+      // One-way streets (phase 4, S2): cars keep to the direction; buses on a planned route are handled above.
+      if (rules && a.kind === CAR && !rules.allows(a.tx, a.tz, d, a.tx + NEIGHBOURS[d][0], a.tz + NEIGHBOURS[d][1])) continue;
       options.push({ d, w: d === a.inDir ? 2 : 1 });
     }
     if (!options.length) return back;

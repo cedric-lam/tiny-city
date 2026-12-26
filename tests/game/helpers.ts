@@ -12,7 +12,7 @@ export function findGrass(city: City, w: number, d: number, x0 = 140, z0 = 90): 
     for (let x = x0; x < city.size - w; x++) {
       let ok = true;
       for (let dz = 0; dz < d && ok; dz++)
-        for (let dx = 0; dx < w && ok; dx++) ok = city.tile(x + dx, z + dz) === Tile.Grass && !city.trees[city.index(x + dx, z + dz)];
+        for (let dx = 0; dx < w && ok; dx++) ok = city.tile(x + dx, z + dz) === Tile.Grass && !city.trees[city.index(x + dx, z + dz)] && !city.buildingAt(x + dx, z + dz);
       if (ok) return { x, z };
     }
   }

@@ -766,7 +766,7 @@ Also re-run: `input.mjs` 10 PASS, `padtouch.mjs` (simulated gamepad and touch) 1
   Downtown on land, and that a Large map builds, grows, saves and loads. A save from another size or type is
   refused, and a Small islands map grows. A tunnel through the ridge is priced as one, and a road ending inside
   the mountain is refused. The port must be by water, and there is one airport per city. In the browser
-  (`r1shot.mjs`, 4 PASS) a new islands map starts from the generator, and a tunnel, a port and an airport are
+  (`r1shot.mjs`, 3 PASS) a new islands map starts from the generator, and a tunnel, a port and an airport are
   built.
 - Screenshots: `docs/phase4/r1-islands.png`, `r1-tunnel.png`, `r1-airport.png`, `r1-port.png`, `r1-large.png`.
 
@@ -820,3 +820,72 @@ Also re-run: `input.mjs` 10 PASS, `padtouch.mjs` (simulated gamepad and touch) 1
   - there is no rent model beyond land value and the rent index.
 
 The QA sweep (`qa.mjs`) now includes the Region sheet: 11 PASS, 256 controls named. Unit tests: 207 pass.
+
+## Checkpoint S — transport depth
+
+### S1 Transit lines: modes, route editor, timetables, fares, transfers, crowding, delays, displays (done)
+- **New stops**: tram stop (1 × 1, 900), subway station (2 × 2, 20,000, from 3,000 residents), monorail
+  station (2 × 2, 16,000, from 2,500), cable-car station (2 × 2, 9,000, from 1,000) and **car park** (2 × 2,
+  2,500). Each has anime and classic models and is named in three languages. Bus stops and train stations
+  serve as stops too.
+- **Lines** (`src/game/lines.ts`, saved): the **Transit** sheet makes a line of one mode. You click its stops
+  on the map in order with the route tool (clicking the last stop again removes it). Each line has a colour
+  (8), a **timetable** (every 5, 10, 15 or 30 minutes, 5:00–23:00) and a **fare** (0–300). Up to 24 lines of up
+  to 16 stops.
+- **Every morning, per line**:
+  - **riders**: from residents and jobs within 8 tiles of each stop, more with short waits and low fares, and
+    split between lines sharing a stop;
+  - **transfers**: at shared stops;
+  - **vehicles**: the round trip at the mode's speed divided by the interval;
+  - **crowding**: riders against seats;
+  - **delay**: buses and trams lose time in traffic unless bus and tram lanes are on, and every mode is late
+    when crowded;
+  - **money**: fare income and running costs.
+
+  City-wide, riders take trips off the roads, so the traffic model draws fewer cars (down to 40 % of trips by
+  car). They add up to 4 % happiness, and fares and costs go into the budget.
+- **Park and ride**: a car park within 3 tiles of a subway, monorail, train or cable-car station adds 250
+  riders a day.
+- **In the view** (`src/render/transit-lines-layer.ts`): monorails run on a beam on pillars, and cable cars on a
+  cable with masts. Trams, monorail cars and gondolas move along their routes in the line colour. Trams and
+  buses follow the roads; buses and trams refuse stops not beside a road. Subways run unseen underground.
+  While the Transit sheet is open every route is drawn as a coloured ribbon. One merged mesh and three
+  instanced meshes, so the cost does not grow with the number of lines.
+- **Station display**: hovering a stop shows its next three departures per line (late by the line's delay).
+  The Transit sheet shows a departure board for any stop on a line.
+- Tests (`tests/game/transit-lines.test.ts`):
+  - a line needs two stops of its own kind, then has riders, vehicles, income and fewer car trips;
+  - shorter waits and lower fares bring at least twice the riders, and shared stops give transfers;
+  - trams are delayed in traffic but not with bus lanes, and trams follow the roads;
+  - the departure board counts in the interval and is empty at night;
+  - a car park adds riders, and lines and policies are saved.
+- In the browser (`sshot.mjs`, 2 PASS) a monorail line runs and the sheet lists it: 125 draw calls, 741k
+  triangles with the lines on.
+
+### S2 Street rules, road policies, freight (done)
+- **One-way streets** (One-way tool) work on straight road pieces only. Clicking cycles one way, the other way,
+  and two-way. White arrows are drawn. Cars never enter or leave a one-way tile against it (test: 0 of all car
+  moves in 30 s). Buses on a planned route may use it as contraflow.
+- **Junctions** (Junction tool) cycle plain, **traffic signals** and **roundabout**, on junctions only.
+  Roundabouts count 40 % less towards congestion and signals 20 % less. Drawn as a planted island or signal
+  posts.
+- **Roadworks**: during the phase-3 "roadworks" incident, three road tiles get cones and count 50 % more
+  congestion.
+- **Policies** (Transit sheet):
+  - **bus and tram lanes**: no traffic delays for those modes;
+  - **congestion charge**: 20 % fewer car trips, and a little income growing with congestion;
+  - **emergency priority**: fire and police reach 15 % further.
+- **Freight**: a railway line that touches a container port or harbour runs cargo trains. Their wagons have
+  container colours; with stations on the line, passenger and cargo trips alternate. Port trade itself is in R2.
+- Street rules are saved as run-length layers in `ext.streets`. Tests are in the same file: one-way only on
+  straight pieces and obeyed by cars, junction cycling and weights, roadworks, emergency priority, the
+  congestion charge, and freight wagons on a harbour railway.
+- **Not done in S**:
+  - delivery vans are not drawn differently from cars;
+  - parking is only the car park building, with no on-street parking;
+  - elevated rail is the monorail, and cargo rail is the freight train above, with no separate track type;
+  - timetables are an interval, not per-trip schedules;
+  - vehicles do not stop at the line's stops (they glide along).
+
+The QA sweep now includes the Transit sheet: 11 PASS, 274 controls named. Unit tests: 215 pass.
+Screenshots: `docs/phase4/s1-transit-sheet.png`, `s1-monorail.png`.

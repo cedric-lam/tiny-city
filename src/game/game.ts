@@ -27,6 +27,8 @@ import { DIFFICULTIES, isDifficulty, type DifficultyId } from "./difficulty";
 import { Goals } from "./goals";
 import type { MapStyle } from "./terrain";
 import { Region } from "./region";
+import { Lines } from "./lines";
+import { Streets } from "./streets";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -72,6 +74,9 @@ export class Game {
   readonly ferries: Ferries;
   readonly goals: Goals;
   readonly region: Region;
+  readonly lines: Lines;
+  readonly streets: Streets;
+  private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
   readonly activities: Activities;
@@ -122,6 +127,9 @@ export class Game {
     this.sim.onRecompute = () => this.civics.derive();
     this.goals = new Goals();
     this.region = new Region(this.city, this.sim);
+    this.lines = new Lines(this.city, this.sim, () => this.traffic.congestion());
+    this.streets = new Streets(this.city);
+    this.traffic.streets = this.streets;
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
     this.story.pay = (amount, wallet) => {
@@ -130,7 +138,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets);
   }
 
   update(dt: number): void {
@@ -176,6 +184,14 @@ export class Game {
     if (!this.autoGrowing) this.goals.update(this, this.lastHours);
     if (!this.autoGrowing) {
       this.region.update(c.day);
+      if (c.day !== this.streetsDay) {
+        this.streetsDay = c.day;
+        this.streets.tidy();
+        this.streets.daily(c.day, this.sim.incident === "roadworks");
+      }
+      this.lines.update(c.day);
+      this.traffic.carShare = this.sim.carShare;
+      this.sim.emergencyPriority = this.lines.emergencyPriority;
       for (const n of this.region.takeNews()) this.sim.post(n.key, n.vars);
     }
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
@@ -383,6 +399,18 @@ export class Game {
       if (b) this.networks.clearUnder(b);
     }
     return this.report(r);
+  }
+
+  /** One-way street tool (phase 4, S2). */
+  toggleOneWay(x: number, z: number): Result {
+    const r = this.streets.toggleOneWay(x, z);
+    return this.say(r.ok, r.message);
+  }
+
+  /** Junction tool: plain, signals, roundabout (phase 4, S2). */
+  cycleJunction(x: number, z: number): Result {
+    const r = this.streets.cycleJunction(x, z);
+    return this.say(r.ok, r.message);
   }
 
   /** Price of a road path: new tiles at the road price, tunnel tiles through the mountains at the tunnel price. */

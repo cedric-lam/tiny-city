@@ -10,6 +10,8 @@ export interface TrainCar {
   heading: number;
   /** True on a rail bridge (the view lifts it to the deck). */
   bridge: boolean;
+  /** A freight wagon (phase 4, S2): lines that reach a container port or harbour run cargo trains. */
+  freight?: boolean;
 }
 
 interface Line {
@@ -17,9 +19,13 @@ interface Line {
   tiles: number[];
   /** Positions along `tiles` where a station touches the line. */
   stations: number[];
+  /** The line touches a container port or harbour: its train carries cargo. */
+  freight: boolean;
 }
 
 interface Train {
+  /** Trips made (freight lines with stations alternate passenger and cargo trips). */
+  trip: number;
   line: Line;
   /** Position along the line in tiles (0 .. tiles.length - 1), at the front car. */
   s: number;
@@ -62,7 +68,10 @@ export class Transit {
     for (const t of this.trains) {
       for (let k = 0; k < t.cars; k++) {
         const s = Math.max(0, Math.min(t.line.tiles.length - 1, t.s - t.dir * k * SPACING));
-        this.cars.push(this.sample(t.line, s, t.dir));
+        const car = this.sample(t.line, s, t.dir);
+        // A cargo train has a locomotive and wagons; a line with stations and a port alternates passenger trips.
+        if (t.line.freight && k > 0 && (!t.line.stations.length || t.trip % 2 === 1)) car.freight = true;
+        this.cars.push(car);
       }
     }
     if (this.crossings.length && this.cars.length) {
@@ -108,14 +117,14 @@ export class Transit {
       const b = second.order[second.order.length - 1];
       const tiles: number[] = [];
       for (let k = b; k !== -1; k = second.parent.get(k) ?? -1) tiles.push(k);
-      lines.push({ tiles, stations: this.stationsOn(tiles) });
+      lines.push({ tiles, stations: this.stationsOn(tiles), freight: this.touchesPort(tiles) });
     }
     // Keep running trains where their line still exists (only buildings changed); otherwise start afresh.
     const old = this.trains;
     this.trains = lines.map((line) => {
       const prev = !waysChanged ? old.find((t) => t.line.tiles[0] === line.tiles[0] && t.line.tiles.length === line.tiles.length) : undefined;
       const cars = Math.max(1, Math.min(3, Math.floor(line.tiles.length / 3)));
-      const t: Train = prev ? { ...prev, line } : { line, s: Math.min(line.tiles.length - 1, (cars - 1) * SPACING), dir: 1, speed: 0, wait: 1, cars, stopAt: 0 };
+      const t: Train = prev ? { ...prev, line } : { line, s: Math.min(line.tiles.length - 1, (cars - 1) * SPACING), dir: 1, speed: 0, wait: 1, cars, stopAt: 0, trip: 0 };
       t.stopAt = this.nextStop(t);
       return t;
     });
@@ -140,6 +149,17 @@ export class Transit {
       }
     }
     return { order, parent };
+  }
+
+  private touchesPort(tiles: number[]): boolean {
+    const c = this.city, size = c.size;
+    return tiles.some((i) => {
+      const x = i % size, z = (i - x) / size;
+      return NEIGHBOURS.some(([dx, dz]) => {
+        const k = c.buildingAt(x + dx, z + dz)?.kind;
+        return k === "port" || k === "harbour";
+      });
+    });
   }
 
   private stationsOn(tiles: number[]): number[] {
@@ -178,6 +198,7 @@ export class Transit {
         // Reverse: the last car becomes the front.
         t.s = Math.max(0, Math.min(t.line.tiles.length - 1, t.s - t.dir * (t.cars - 1) * SPACING));
         t.dir = t.dir > 0 ? -1 : 1;
+        t.trip++;
       }
       t.stopAt = this.nextStop(t);
     }

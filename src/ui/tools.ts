@@ -21,6 +21,9 @@ export type Tool =
   | { type: "terrain"; mode: TerraMode }
   | { type: "line"; kind: "power" | "water" }
   | { type: "unline" }
+  | { type: "route"; line: number }
+  | { type: "oneway" }
+  | { type: "junction" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {
@@ -49,6 +52,8 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
       { id: "bridge", label: "tool.bridge", icon: "🌉", key: "2", tool: { type: "bridge" }, hint: "hint.bridge" },
       { id: "path", label: "tool.path", icon: "🚶", key: "P", tool: { type: "path" }, hint: "hint.path" },
       { id: "rail", label: "tool.rail", icon: "🛤", key: "L", tool: { type: "rail" }, hint: "hint.rail" },
+      { id: "oneway", label: "tool.oneway", icon: "⬆", tool: { type: "oneway" }, hint: "hint.oneway" },
+      { id: "junction", label: "tool.junction", icon: "⭕", tool: { type: "junction" }, hint: "hint.junction" },
     ],
   },
   {
@@ -92,7 +97,7 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     title: "pal.services",
     buttons: [
       build("school", "🏫"), build("clinic", "🏥"), build("fire", "🚒"), build("police", "👮"), build("library", "📖"),
-      build("power", "☀"), build("water", "💧"), build("recycling", "♻"), build("busstop", "🚏"), build("station", "🚉"), build("pier", "⛴"), build("harbour", "⚓"), build("port", "🚢"), build("airport", "✈"),
+      build("power", "☀"), build("water", "💧"), build("recycling", "♻"), build("busstop", "🚏"), build("tramstop", "🚋"), build("station", "🚉"), build("subway", "🚇"), build("monorail", "🚝"), build("cablecar", "🚡"), build("carpark", "🅿"), build("pier", "⛴"), build("harbour", "⚓"), build("port", "🚢"), build("airport", "✈"),
     ],
   },
   {
