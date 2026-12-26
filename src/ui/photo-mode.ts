@@ -1,0 +1,119 @@
+// Photo mode (phase 3, I): hides the interface, offers looks (filters) and saves a PNG of the view.
+// The capture is taken straight after a frame is drawn (the renderer keeps no drawing buffer).
+import { el } from "./hud";
+import { t } from "./i18n";
+import { codeBox } from "./share-ui";
+
+export const FILTERS: Record<string, string> = {
+  none: "none",
+  warm: "sepia(0.22) saturate(1.2) brightness(1.03)",
+  film: "contrast(1.08) saturate(0.85) sepia(0.15)",
+  mono: "grayscale(1) contrast(1.1)",
+  dreamy: "brightness(1.08) saturate(1.3) contrast(0.95)",
+};
+
+export class PhotoMode {
+  private bar: HTMLElement;
+  private filter = "none";
+  active = false;
+  private wantShot = false;
+  /** Set by main: count photos for the album. */
+  onShot: () => void = () => {};
+  /** Set by main: the postcard caption and a share code for the view with a message. */
+  caption: () => string = () => "Tiny City";
+  viewCode: (message: string) => Promise<string> = async () => "";
+  private wantCard = false;
+  private message = "";
+
+  constructor(private canvas: HTMLCanvasElement) {
+    this.bar = el("div", { id: "photo-bar", class: "panel", role: "toolbar" });
+    this.bar.style.display = "none";
+    document.body.append(this.bar);
+  }
+
+  private render(): void {
+    this.bar.replaceChildren();
+    const sel = el("select", { id: "photo-filter", "aria-label": t("photo.filter") }) as HTMLSelectElement;
+    for (const k of Object.keys(FILTERS)) sel.append(el("option", { value: k }, t(`photo.f.${k}` as never)));
+    sel.value = this.filter;
+    sel.addEventListener("change", () => {
+      this.filter = sel.value;
+      this.canvas.style.filter = FILTERS[this.filter];
+    });
+    const shot = el("button", { id: "photo-shot" }, t("photo.shot"));
+    shot.addEventListener("click", () => (this.wantShot = true));
+    const msg = el("input", { type: "text", id: "postcard-message", maxlength: "120", placeholder: t("photo.message"), "aria-label": t("photo.message"), value: this.message }) as HTMLInputElement;
+    msg.addEventListener("input", () => (this.message = msg.value.slice(0, 120)));
+    const card = el("button", { id: "photo-postcard" }, t("photo.postcard"));
+    card.addEventListener("click", () => (this.wantCard = true));
+    const exit = el("button", { id: "photo-exit" }, t("photo.exit"));
+    exit.addEventListener("click", () => this.toggle(false));
+    this.bar.append(el("span", { class: "dim" }, t("photo.hint")), sel, shot, msg, card, exit);
+  }
+
+  toggle(on = !this.active): void {
+    this.active = on;
+    document.body.classList.toggle("photo-mode", on);
+    this.bar.style.display = on ? "flex" : "none";
+    this.canvas.style.filter = on ? FILTERS[this.filter] : "none";
+    if (on) this.render();
+  }
+
+  /** Call right after the frame is drawn. */
+  afterRender(): void {
+    if (this.wantCard) {
+      this.wantCard = false;
+      this.postcard();
+    }
+    if (!this.wantShot) return;
+    this.wantShot = false;
+    const out = document.createElement("canvas");
+    out.width = this.canvas.width;
+    out.height = this.canvas.height;
+    const ctx = out.getContext("2d")!;
+    ctx.filter = FILTERS[this.filter];
+    ctx.drawImage(this.canvas, 0, 0);
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const a = el("a", { href: URL.createObjectURL(blob), download: `tiny-city-photo-${Date.now()}.png` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, "image/png");
+    this.onShot();
+  }
+
+  /** A postcard: the view in a cream frame with a caption and the message, as a PNG, plus a code for the view. */
+  private postcard(): void {
+    const src = this.canvas;
+    const w = 1200, ph = Math.round((w - 80) * (src.height / src.width));
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = ph + 150;
+    const ctx = out.getContext("2d")!;
+    ctx.fillStyle = "#f6efe0";
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.filter = FILTERS[this.filter];
+    ctx.drawImage(src, 40, 40, w - 80, ph);
+    ctx.filter = "none";
+    ctx.fillStyle = "#3a2e22";
+    ctx.font = "600 34px sans-serif";
+    ctx.fillText(this.caption(), 40, ph + 88);
+    ctx.font = "26px sans-serif";
+    ctx.fillStyle = "#5a4a3a";
+    if (this.message) ctx.fillText(this.message, 40, ph + 126);
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const a = el("a", { href: URL.createObjectURL(blob), download: `tiny-city-postcard-${Date.now()}.png` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+    }, "image/png");
+    void this.viewCode(this.message).then((code) => {
+      this.bar.querySelector(".share-box")?.remove();
+      if (code) this.bar.append(codeBox(code));
+    });
+    this.onShot();
+  }
+}

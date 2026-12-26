@@ -1,0 +1,29 @@
+# Phase 4: tasks
+
+Brief of 2026-12-25 (checkpoints L–Z). `[x]` done, `[~]` partial (what is missing is named), `[ ]` not started.
+Details, numbers and screenshots: `docs/phase4.md`.
+
+- [x] L1 Hills, walls, ramps, slope-aware building and ways (f0f3168), water flowing down hills partial
+- [x] L2 Per-building lights and neon in the anime look (58a30f9); classic keeps city-wide windows
+- [x] L3 Utility networks, simple and detailed modes, overlays (93fabc0, 33c6b2e)
+- [x] L4 Tours over towers, ferry routes, icon fallbacks (e8b3323)
+- [x] L5 Sound mixer, offline level analysis (f91dd91), unheard
+- [x] L6 Gamepad remapping and prompts, touch gestures, phone layout (cf6ad6b), untested on hardware
+- [x] M1 Balance harness, difficulty presets, tuned economy, regression tests (23519eb)
+- [x] M2 Difficulty choice, sandbox clarity, goals, advisor, tutorial, empty states, messages (857048e)
+- [x] N1 New building looks (b2230b6)
+- [x] N2 District kits, shrine, night market (914c02e, db2562f)
+- [~] N3 Story, festivals, items, recipes, wildlife, radio, paper, mail (d4c3da9); resident looks, interiors, new pets not attempted
+- [x] N4 Scenarios, generator presets, sample packs (d4c3da9)
+- [x] O1 Profiling, save format 3, storage handling, adaptive explained, hot paths (2facc13, cd08da1)
+- [x] P1–P2 Fuzz/property tests, old-save fixtures, browser QA, bug fixes, known issues (c406a23)
+- [x] Q Interim report, player and developer guides (9a55d06)
+- [ ] R Regions
+- [ ] S Transport depth
+- [ ] T Economy and work
+- [ ] U Resident life
+- [ ] V Seasons, weather and nature
+- [ ] W Culture, sport and events
+- [ ] X Gentle challenges and governance
+- [ ] Y Creator tools
+- [ ] Z Final hardening and report

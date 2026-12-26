@@ -1,0 +1,54 @@
+# Content packs
+
+A content pack is one JSON file (at most 200,000 bytes) that adds items and neighbour chat lines. Load it in
+**⚙ Settings → Content packs**. Packs are data only: nothing in them runs as code, and all text is shown as plain
+text. A pack with any problem is refused as a whole, with a list of errors naming the JSON path (for example
+`pack.items[2].price: whole number 1 to 100000`). Loaded packs are kept in this browser and can be removed.
+
+Example: [`example-pack.json`](example-pack.json).
+
+## Fields
+
+| Field | Type | Rules |
+|---|---|---|
+| `format` | text | must be `"tiny-city-pack"` |
+| `version` | number | must be `1` |
+| `id` | text | `a-z`, `0-9`, `_`, starts with a letter, max 32. Item ids become `<pack id>.<item id>` |
+| `name` | text | 1–60 characters |
+| `author` | text, optional | 1–60 characters |
+| `items` | list, optional | at most 200 |
+| `dialogue` | list of text, optional | at most 300 lines, 1–140 characters each |
+
+Item fields:
+
+| Field | Type | Rules |
+|---|---|---|
+| `id` | text | as pack id; unique in the pack |
+| `kind` | text | `furniture`, `clothing`, `food`, `fish`, `insect`, `fossil` or `art` |
+| `name` | text | 1–40 characters (shown as written; not translated) |
+| `price` | number | whole number 1–100,000 |
+| `seasons` | list, optional | `spring`, `summer`, `autumn`, `winter` (fish and insects: when they can be caught) |
+| `night` | true/false, optional | only caught at night |
+| `deco` | number, optional | furniture only, 0–20 decoration points |
+| `museum` | true/false, optional | the museum accepts it |
+
+Unknown fields, control characters, wrong types or out-of-range numbers reject the pack.
+
+## Not in version 1
+
+Buildings, residents, events and clothing looks need models, schedules or art; they are not part of pack
+version 1. The validator is written so these can be added as new optional lists in a version 2.
+
+## Format 2 (phase 3): versions and dependencies
+
+Set `"version": 2` to use three more optional fields:
+
+| Field | Meaning |
+|---|---|
+| `packVersion` | Your pack's own version, like `"1.2.0"` (three numbers). Format 1 packs count as `1.0.0`. |
+| `requires` | Up to 10 packs this one needs: `[{ "id": "base_pack", "min": "1.1.0" }]`. `min` defaults to `1.0.0`. |
+| `minGame` | The lowest game pack level that works (this game is level 2). |
+
+The game installs any valid pack, but uses one only when its `minGame` is met and every pack it needs is installed, at least `min`, and usable itself. Settings → Content packs shows the reason next to a pack that is not in use: game too old, missing pack, pack too old, or a loop of packs needing each other. Format 1 packs load as before. A pack from a newer format is refused with "made for a newer Tiny City".
+
+The **pack editor** (Settings → Content packs → New pack, or Edit on an installed pack) builds the same JSON in a form, checks it live with these rules, and can install it or download it.

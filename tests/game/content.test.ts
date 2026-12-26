@@ -1,0 +1,71 @@
+// Phase 4, N3: the new chapters, events, items, recipes, wildlife and radio/news/mail lines are wired up and
+// translated (keys built at run time are not covered by the literal-key check in hardening.test.ts).
+import { describe, expect, it } from "vitest";
+import { RECIPES, SPECIES } from "../../src/game/activities";
+import { EVENTS, SEASONS, eventsOn } from "../../src/game/calendar";
+import { Game } from "../../src/game/game";
+import { KIT_IDS } from "../../src/game/kits";
+import { ITEMS } from "../../src/game/life";
+import { radioLines } from "../../src/game/radio";
+import { CHAPTERS } from "../../src/game/story";
+import { STRINGS, itemName } from "../../src/ui/i18n";
+import { findGrass } from "./helpers";
+
+const has = (k: string) => k in STRINGS;
+const LANGS = ["en", "zh-Hant", "ja"] as const;
+
+describe("content (phase 4, N3)", () => {
+  it("every dynamic text key exists in all three languages", () => {
+    const keys: string[] = [];
+    for (const c of CHAPTERS) keys.push(`story.${c.id}.title`, `story.${c.id}.intro`, `story.${c.id}.done`);
+    for (const e of EVENTS) keys.push(`event.${e.id}`, `news.event.${e.id}`);
+    for (const s of SPECIES) keys.push(`sp.${s}`);
+    for (const s of SEASONS) keys.push(`radio.season.${s}`, `mail.season.${s}`);
+    for (let i = 0; i < 10; i++) keys.push(`radio.song.${i}`);
+    for (let i = 0; i < 6; i++) keys.push(`news.feature.${i}`);
+    for (const k of KIT_IDS) keys.push(`kit.${k}`, `kit.${k}.desc`);
+    for (const r of Object.keys(RECIPES)) keys.push(`life.make.${r}`);
+    for (const k of keys) {
+      expect(has(k), k).toBe(true);
+      for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();
+    }
+    expect(CHAPTERS.length).toBe(11);
+  });
+
+  it("new items have names in every language; recipes use real items", () => {
+    const ids = new Set(ITEMS.map((i) => i.id));
+    for (const id of ["tatami", "screen", "aquarium", "bonsai", "records", "ricecooker", "happi", "strawhat", "sneakers", "kimono", "onigiri", "mochi", "ramenbowl", "fan", "vase", "eel", "cricket"]) {
+      expect(ids.has(id), id).toBe(true);
+      expect(itemName(id, "?")).not.toBe("?");
+    }
+    for (const [out, r] of Object.entries(RECIPES)) {
+      expect(ids.has(out), out).toBe(true);
+      for (const need of Object.keys(r.needs)) expect(ids.has(need), `${out} needs ${need}`).toBe(true);
+    }
+  });
+
+  it("the new festivals fall on their dates", () => {
+    // Day of year from 1 January (0): 5 May = 124, 7 July = 187, 16 September = 258.
+    expect(eventsOn(124).map((e) => e.id)).toContain("shrineFestival");
+    expect(eventsOn(187).map((e) => e.id)).toContain("tanabata");
+    expect(eventsOn(258).map((e) => e.id)).toContain("moonViewing");
+  });
+
+  it("foxes live by shrines; the radio talks about the night market and the season; seasonal letters arrive", () => {
+    const g = new Game();
+    g.setDifficulty("sandbox");
+    const s = findGrass(g.city, 6, 6);
+    expect(g.city.place("shrine", s.x, s.z, 0).ok).toBe(true);
+    const n = findGrass(g.city, 5, 4, s.x + 8, s.z);
+    expect(g.city.place("nightmarket", n.x, n.z, 0).ok).toBe(true);
+    const habitat = (g.activities as unknown as { habitat(x: number, z: number, night: boolean, r: number): string | null }).habitat.bind(g.activities);
+    expect(habitat(s.x - 1, s.z + 1, false, 0.1)).toBe("fox");
+    const keys = radioLines(g).map((l) => l.key);
+    expect(keys.some((k) => k.startsWith("radio.nightmarket."))).toBe(true);
+    expect(keys).toContain("radio.shrine");
+    expect(keys.some((k) => k.startsWith("radio.season."))).toBe(true);
+    g.story.update(1, "spring");
+    g.story.update(2, "summer");
+    expect(g.story.mail.some((m) => m.key === "mail.season.summer")).toBe(true);
+  });
+});

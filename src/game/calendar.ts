@@ -1,0 +1,192 @@
+// Calendar, seasons, weather and the yearly events (phase 2, D1, F1, F2). Pure logic; the view reads it.
+// Weather is chosen per day from a seeded hash and the season, so the same city has the same weather on the same
+// day. Test controls can force a weather, a season look, or jump to any date.
+import { hash2 } from "./rng";
+
+export type Season = "spring" | "summer" | "autumn" | "winter";
+export type Weather = "clear" | "cloudy" | "rain" | "snow";
+export const WEATHERS: Weather[] = ["clear", "cloudy", "rain", "snow"];
+export const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
+
+/** Month lengths (no leap years). */
+const MONTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Month (1..12) and day (1..31) of a day of the year (0..364). */
+export function monthDay(dayOfYear: number): { month: number; day: number } {
+  let d = ((Math.floor(dayOfYear) % 365) + 365) % 365;
+  for (let m = 0; m < 12; m++) {
+    if (d < MONTHS[m]) return { month: m + 1, day: d + 1 };
+    d -= MONTHS[m];
+  }
+  return { month: 12, day: 31 };
+}
+
+/** Day of the year (0..364) of a month and day. */
+export function dayOfYearOf(month: number, day: number): number {
+  let d = 0;
+  for (let m = 0; m < month - 1; m++) d += MONTHS[m];
+  return d + day - 1;
+}
+
+export function seasonOf(dayOfYear: number): Season {
+  const { month } = monthDay(dayOfYear);
+  return month >= 3 && month <= 5 ? "spring" : month >= 6 && month <= 8 ? "summer" : month >= 9 && month <= 11 ? "autumn" : "winter";
+}
+
+export type EventId =
+  | "newYear" | "snowFestival" | "hanami" | "summerFestival" | "fireworks" | "schoolFestival" | "halloween" | "autumnMarket"
+  | "christmasMarket" | "nightMarket" | "shrineFestival" | "tanabata" | "moonViewing";
+
+export interface CityEvent {
+  id: EventId;
+  /** Inclusive [month, day] ranges. */
+  from: [number, number];
+  to: [number, number];
+  /** Shop income multiplier while it runs. */
+  shops: number;
+  /** Fireworks at night. */
+  fireworks?: boolean;
+  /** Stall-and-lantern decorations. */
+  stalls?: boolean;
+}
+
+export const EVENTS: CityEvent[] = [
+  { id: "newYear", from: [1, 1], to: [1, 3], shops: 1.2, fireworks: true },
+  { id: "snowFestival", from: [2, 5], to: [2, 11], shops: 1.15, stalls: true },
+  { id: "hanami", from: [3, 25], to: [4, 10], shops: 1.15, stalls: true },
+  // Phase 4, N3: a spring shrine festival, the star festival and autumn moon viewing.
+  { id: "shrineFestival", from: [5, 3], to: [5, 5], shops: 1.15, stalls: true },
+  { id: "tanabata", from: [7, 6], to: [7, 7], shops: 1.1, stalls: true },
+  { id: "summerFestival", from: [8, 10], to: [8, 16], shops: 1.25, stalls: true },
+  { id: "moonViewing", from: [9, 15], to: [9, 17], shops: 1.1 },
+  { id: "fireworks", from: [8, 15], to: [8, 15], shops: 1.1, fireworks: true },
+  { id: "schoolFestival", from: [10, 20], to: [10, 22], shops: 1.1, stalls: true },
+  { id: "halloween", from: [10, 31], to: [10, 31], shops: 1.15, stalls: true },
+  { id: "autumnMarket", from: [11, 1], to: [11, 10], shops: 1.15, stalls: true },
+  { id: "christmasMarket", from: [12, 15], to: [12, 25], shops: 1.25, stalls: true },
+];
+
+/** The night market runs every Saturday (day of year counted from a Monday, 1 January). */
+export const NIGHT_MARKET: CityEvent = { id: "nightMarket", from: [0, 0], to: [0, 0], shops: 1.1, stalls: true };
+
+export function eventsOn(dayOfYear: number): CityEvent[] {
+  const d = ((Math.floor(dayOfYear) % 365) + 365) % 365;
+  const out = EVENTS.filter((e) => d >= dayOfYearOf(...e.from) && d <= dayOfYearOf(...e.to));
+  if (d % 7 === 5) out.push(NIGHT_MARKET);
+  return out;
+}
+
+/** First day of the year (0..364) of an event, for the "jump to event" test control. */
+export function eventStart(id: EventId): number {
+  if (id === "nightMarket") return 5;
+  const e = EVENTS.find((x) => x.id === id)!;
+  return dayOfYearOf(...e.from);
+}
+
+/** Chance of each weather by season: clear, cloudy, rain, snow. */
+const CHANCES: Record<Season, [number, number, number, number]> = {
+  spring: [0.5, 0.3, 0.2, 0],
+  summer: [0.6, 0.2, 0.2, 0],
+  autumn: [0.45, 0.35, 0.2, 0],
+  winter: [0.35, 0.3, 0.1, 0.25],
+};
+
+export function weatherOn(seed: number, day: number, dayOfYear: number): Weather {
+  const c = CHANCES[seasonOf(dayOfYear)];
+  let r = hash2(day, seed & 0xffff, 77);
+  for (let i = 0; i < 4; i++) {
+    if (r < c[i]) return WEATHERS[i];
+    r -= c[i];
+  }
+  return "clear";
+}
+
+/** What the view needs, all 0..1, eased over the day so weather never switches in one frame. */
+export interface WorldLook {
+  season: Season;
+  weather: Weather;
+  /** Overcast amount (rain and snow are overcast too). */
+  cloud: number;
+  rain: number;
+  snow: number;
+  /** Autumn leaf colour, winter bareness, spring blossom. */
+  autumn: number;
+  winter: number;
+  /** Snow lying on roofs and ground. */
+  snowCover: number;
+  fireworks: boolean;
+  stalls: boolean;
+}
+
+const TARGET: Record<Weather, [number, number, number]> = { clear: [0, 0, 0], cloudy: [0.6, 0, 0], rain: [0.9, 1, 0], snow: [0.8, 0, 1] };
+
+export class Calendar {
+  readonly id = "cal";
+  /** Test controls (saved): force a weather or a season look; null = follow the calendar. */
+  weatherOverride: Weather | null = null;
+  seasonOverride: Season | null = null;
+  private look: WorldLook = { season: "spring", weather: "clear", cloud: 0, rain: 0, snow: 0, autumn: 0, winter: 0, snowCover: 0, fireworks: false, stalls: false };
+
+  constructor(private seed: number) {}
+
+  season(dayOfYear: number): Season {
+    return this.seasonOverride ?? seasonOf(dayOfYear);
+  }
+
+  weather(day: number, dayOfYear: number): Weather {
+    const w = this.weatherOverride ?? weatherOn(this.seed, day, dayOfYear);
+    // No snow outside winter unless forced.
+    return w === "snow" && this.season(dayOfYear) !== "winter" && !this.weatherOverride ? "rain" : w;
+  }
+
+  /** Advance the eased look by `hours` of game time. */
+  update(hours: number, day: number, dayOfYear: number, hour: number): WorldLook {
+    const L = this.look;
+    const season = this.season(dayOfYear);
+    const weather = this.weather(day, dayOfYear);
+    const [c, r, s] = TARGET[weather];
+    // About 40 game minutes to change weather; snow cover builds over a few hours and melts slowly.
+    const k = Math.min(1, hours * 1.5);
+    L.cloud += (c - L.cloud) * k;
+    L.rain += (r - L.rain) * k;
+    L.snow += (s - L.snow) * k;
+    const coverTarget = season === "winter" && (weather === "snow" || L.snowCover > 0.3) ? 1 : weather === "snow" ? 1 : 0;
+    L.snowCover += (coverTarget - L.snowCover) * Math.min(1, hours * (coverTarget > L.snowCover ? 0.4 : 0.15));
+    const ak = Math.min(1, hours * 0.5);
+    L.autumn += ((season === "autumn" ? 1 : 0) - L.autumn) * ak;
+    L.winter += ((season === "winter" ? 1 : 0) - L.winter) * ak;
+    L.season = season;
+    L.weather = weather;
+    const ev = eventsOn(dayOfYear);
+    L.fireworks = ev.some((e) => e.fireworks) && (hour >= 19.5 || hour < 0.5);
+    L.stalls = ev.some((e) => e.stalls);
+    return L;
+  }
+
+  /** Jump the eased values straight to their targets (after a test-control change or a load). */
+  settle(day: number, dayOfYear: number, hour: number): WorldLook {
+    for (let i = 0; i < 40; i++) this.update(1, day, dayOfYear, hour);
+    return this.look;
+  }
+
+  get current(): WorldLook {
+    return this.look;
+  }
+
+  save(): unknown {
+    return { weather: this.weatherOverride, season: this.seasonOverride };
+  }
+
+  load(data: unknown): void {
+    this.reset();
+    if (!data || typeof data !== "object") return;
+    const d = data as Record<string, unknown>;
+    if (WEATHERS.includes(d.weather as Weather)) this.weatherOverride = d.weather as Weather;
+    if (SEASONS.includes(d.season as Season)) this.seasonOverride = d.season as Season;
+  }
+
+  reset(): void {
+    this.weatherOverride = null;
+    this.seasonOverride = null;
+  }
+}
