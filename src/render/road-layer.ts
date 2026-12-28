@@ -4,7 +4,7 @@ import { LodInstances } from "./lod-instances";
 import * as THREE from "three";
 import { BRIDGE, CHUNK, WAY_PATH, WAY_RAIL_BRIDGE, type City } from "../game/city";
 import { hash2 } from "../game/rng";
-import { NEIGHBOURS, isWater } from "../game/terrain";
+import { NEIGHBOURS, Tile, isWater } from "../game/terrain";
 import { LAMP, ROAD_COLOURS as RC } from "./config";
 import { GLOW_LIGHT, Shape } from "./shape";
 import { glowTexture } from "./textures";
@@ -221,7 +221,10 @@ export class RoadLayer {
         if (city.ways[i] === WAY_PATH) pathTile(s, city, x, z);
         else if (city.ways[i]) railTile(s, city, x, z);
         // Hills (phase 4): the tile's geometry follows its ground, so a road over a step becomes a ramp.
-        if (relief.hasRelief && s.vertexCount > v0 && relief.inBox(x, z)) s.lift(v0, s.vertexCount, (px, pz) => relief.surfaceIn(x, z, px - x, pz - z));
+        if (city.ways[i] === WAY_PATH && !city.roads[i] && city.terrain.tiles[i] === Tile.Mountain) {
+          // A hiking trail (phase 4, V2) lies on the mountain itself.
+          s.lift(v0, s.vertexCount, (px, pz) => city.groundY(Math.min(x + 0.999, Math.max(x, px)), Math.min(z + 0.999, Math.max(z, pz))) + 0.03);
+        } else if (relief.hasRelief && s.vertexCount > v0 && relief.inBox(x, z)) s.lift(v0, s.vertexCount, (px, pz) => relief.surfaceIn(x, z, px - x, pz - z));
       }
     if (!s.vertexCount) return;
     const mesh = new THREE.Mesh(s.toGeometry(), this.material);

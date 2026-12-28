@@ -14,7 +14,7 @@ import {
 } from "./props";
 import { SignList, type SignName } from "./signs";
 import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
-import { airport, containerPort, floodWall, gasPlant, windTurbine, transitStop, crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, nightMarket, playground, rowHouses, shopDecor, shrine, terraceTower } from "./variants";
+import { airport, campsite, containerPort, floodWall, gasPlant, onsen, reserve, windTurbine, transitStop, crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, nightMarket, playground, rowHouses, shopDecor, shrine, terraceTower } from "./variants";
 
 /** Palettes and habits per district style. */
 interface StyleSpec {
@@ -371,6 +371,15 @@ function serviceModel(c: Ctx, kind: BuildingKind): void {
       break;
     case "floodwall":
       floodWall(c);
+      break;
+    case "onsen":
+      onsen(c);
+      break;
+    case "reserve":
+      reserve(c);
+      break;
+    case "campsite":
+      campsite(c);
       break;
     case "nightmarket":
       nightMarket(c);

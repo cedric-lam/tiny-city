@@ -60,8 +60,8 @@ function riverPolyline(seed: number): { x: number; z: number; w: number }[] {
 }
 
 /** Map styles (phase 4, R): the mainland coast and bay, or an archipelago of islands. */
-export type MapStyle = "mainland" | "islands";
-export const MAP_STYLES: readonly MapStyle[] = ["mainland", "islands"];
+export type MapStyle = "mainland" | "islands" | "lakes";
+export const MAP_STYLES: readonly MapStyle[] = ["mainland", "islands", "lakes"];
 /** Map sizes offered by the generator (tiles per side). */
 export const MAP_SIZES = [192, 256, 384] as const;
 
@@ -115,6 +115,24 @@ export function generateTerrain(seed: number, size = MAP_SIZE, style: MapStyle =
       } else {
         tiles[i] = Tile.Grass;
       }
+    }
+  }
+
+  // 1b. Lakeland (phase 4, V2): the mainland with five lakes, the first at the foot of the northern mountains.
+  if (style === "lakes") {
+    for (let k = 0; k < 5; k++) {
+      const cx = (k === 0 ? 70 : 40 + hash2(k, seed, 61) * 140) * s, cz = (k === 0 ? 26 : 50 + hash2(seed, k, 62) * 140) * s;
+      const r = (k === 0 ? 11 : 6 + hash2(k, k + seed, 63) * 6) * s;
+      for (let z = Math.floor(cz - r * 1.6); z <= Math.ceil(cz + r * 1.6); z++)
+        for (let x = Math.floor(cx - r * 1.6); x <= Math.ceil(cx + r * 1.6); x++) {
+          if (x < 0 || z < 0 || x >= size || z >= size) continue;
+          const i = z * size + x;
+          if (tiles[i] === Tile.Sea) continue;
+          if (Math.hypot(x - cx, (z - cz) * 1.25) < r * (0.75 + fbm(x, z, seed + 64 + k, 8) * 0.5)) {
+            tiles[i] = Tile.River;
+            tileHeight[i] = -1.4;
+          }
+        }
     }
   }
 
@@ -206,6 +224,32 @@ export function generateTerrain(seed: number, size = MAP_SIZE, style: MapStyle =
   }
 
   return { size, tiles, district, heights, startTrees };
+}
+
+/**
+ * Waterfalls (phase 4, V2): where water meets a high mountain face. Up to `max` spots, at least 16 tiles apart:
+ * the water tile, the direction of the cliff, and the height of its top.
+ */
+export function waterfallSpots(t: Terrain, max = 6): { x: number; z: number; dir: number; top: number }[] {
+  const size = t.size, out: { x: number; z: number; dir: number; top: number }[] = [];
+  const corner = (i: number, j: number) => t.heights[j * (size + 1) + i];
+  for (let z = 1; z < size - 1 && out.length < max; z += 2)
+    for (let x = 1; x < size - 1 && out.length < max; x += 2) {
+      if (t.tiles[z * size + x] !== Tile.River) continue;
+      for (let d = 0; d < 4; d++) {
+        const [dx, dz] = NEIGHBOURS[d];
+        if (t.tiles[(z + dz) * size + x + dx] !== Tile.Mountain) continue;
+        // The two corners on the shared edge.
+        const e = d === 0 ? [corner(x, z), corner(x + 1, z)] : d === 1 ? [corner(x + 1, z), corner(x + 1, z + 1)] : d === 2 ? [corner(x, z + 1), corner(x + 1, z + 1)] : [corner(x, z), corner(x, z + 1)];
+        const far = d === 0 ? [corner(x, z - 1), corner(x + 1, z - 1)] : d === 1 ? [corner(x + 2, z), corner(x + 2, z + 1)] : d === 2 ? [corner(x, z + 2), corner(x + 1, z + 2)] : [corner(x - 1, z), corner(x - 1, z + 1)];
+        const top = Math.min(...far);
+        if (top < 4 || Math.max(...e) > top) continue;
+        if (out.some((o) => Math.abs(o.x - x) + Math.abs(o.z - z) < 16)) continue;
+        out.push({ x, z, dir: d, top });
+        break;
+      }
+    }
+  return out;
 }
 
 export const NEIGHBOURS: readonly [number, number][] = [

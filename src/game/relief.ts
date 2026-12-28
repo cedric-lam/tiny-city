@@ -218,9 +218,14 @@ export class Relief {
    * over water or beach keep the generated heights of their own (0 for the deck).
    */
   surfaceY(x: number, z: number): number {
-    if (!this.marked) return 0;
     const tx = Math.floor(x), tz = Math.floor(z);
     const c = this.city;
+    // A hiking trail (a footpath, way 1, on a mountain tile; phase 4, V2) follows the mountain.
+    if (c.inBounds(tx, tz)) {
+      const i = c.index(tx, tz);
+      if (c.terrain.tiles[i] === Tile.Mountain && c.ways[i] === 1 && !c.roads[i]) return this.heightIn(tx, tz, x - tx, z - tz);
+    }
+    if (!this.marked) return 0;
     if (!c.inBounds(tx, tz) || !this.inBox(tx, tz) || c.terrain.tiles[c.index(tx, tz)] !== Tile.Grass) return 0;
     return this.heightIn(tx, tz, x - tx, z - tz);
   }

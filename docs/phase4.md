@@ -1166,3 +1166,59 @@ says so. A new side button opens it: **Nature and climate**.
   - the classic look shows flood water but not the storm darkening or the heat haze (those are in the
     anime atmosphere);
   - snow and ice do not block roads.
+
+### V2 Lakes, waterfalls, hot springs, reserves, trails, camping, stargazing, aurora (done; waterfalls are still)
+- **Lakeland**: a new map style in New city → Map style. It is the mainland with five lakes, the first at the
+  foot of the northern mountains. Existing mainland and island maps are unchanged (tested tile for tile), and
+  a save stays tied to its map style.
+- **Waterfalls**: wherever water meets a high mountain face, white water runs down the slope and cliff into a
+  foam pool. There are up to six, at least 16 tiles apart, on any map. They are one merged mesh and do not
+  animate.
+- **Hot spring** (2×2, 9,000):
+  - it must stand within 3 tiles of a mountain;
+  - it gives parks coverage (radius 8) and 25 visitors;
+  - in walk mode, Space takes a bath (200, once a day, 6:00–23:00); friends you meet there may gain
+    friendship;
+  - three baths unlock "Hot-spring lover".
+- **Nature reserve** (4×4, 6,000): a fenced meadow with a pond, woodland and a bird hide. It gives parks
+  coverage (radius 14) and 15 visitors, and raises biodiversity by up to 0.3 (with the V1 score).
+- **Campsite** (2×2, 2,500):
+  - after 19:00 in walk mode, Space camps for the night and you wake at 6:00;
+  - on a clear night you watch the stars ("Stargazer" after three nights);
+  - on an aurora night you see the aurora ("Aurora hunter").
+- **Hiking trails**: the footpath tool now also climbs mountains.
+  - Trail tiles lie on the mountain surface, and walkers and the player follow them.
+  - The sheet counts trail tiles: paths on mountains or beside forest.
+- **Aurora**: about one clear night in fourteen from late November to February, the same every time.
+  - It is a curtain of green-to-violet rays in the northern sky, behind the hills and the town.
+  - In the anime look it also tints the night sky a little green.
+  - You only see the curtain itself when the camera looks towards the northern horizon; the default
+    top-down view shows only the tint.
+  - It costs one draw call, on those nights only.
+- **Nature and climate → Nature places** lists the counts of reserves, hot springs, campsites and trail tiles,
+  the nature visitors (about 40 a reserve, 60 a hot spring, 25 a campsite and 1 a trail tile, scaled by
+  biodiversity), and tonight's sky (aurora likely, clear for stars, or cloudy).
+- **Tests**: `tests/game/nature.test.ts` (5 tests):
+  - Lakeland's lakes and waterfall spacing, the unchanged mainland, and the save tied to the map style;
+  - the hot-spring rule, the bath price, once a day, and the achievement;
+  - trails on a mountain: walkable, at mountain height, counted;
+  - camping: woken at 6:00, stars and an aurora on a found night, auroras only in the winter months and
+    fewer than 15 a year;
+  - a reserve raising biodiversity and visitors.
+
+  `placement.test.ts` now leaves the hot spring to `nature.test.ts`. The browser check (`v2shot.mjs`, 10 PASS)
+  started a Lakeland map, placed all three kinds and a trail, camped on an aurora night, read the sheet, and
+  checked Chinese and Japanese. QA sweep: 11 PASS with 297 named controls.
+- Screenshots: `docs/phase4/v2-lakes-falls.png`, `v2-onsen-reserve.png`, `v2-trail.png` and `v2-aurora.png`.
+- **Not done in V2**:
+  - waterfalls and water do not move;
+  - the classic look has the aurora curtain but not the sky tint;
+  - there is no light-pollution model, so stars are the same everywhere on a clear night;
+  - campers and bathers are not drawn as people;
+  - lakes are at sea level (there is one water height in the game), so there are no raised mountain lakes.
+
+### Checkpoint V summary
+Both parts are done: V1 (climate, energy, floods, heat and nature) and V2 (nature places, Lakeland,
+waterfalls, trails, camping, stars and the aurora). The view costs only appear on the days that need them: the
+flood layer (storm days) and the aurora (aurora nights) are hidden otherwise. Waterfalls are one small static
+mesh. Unit tests: 256 pass, 1 skipped.

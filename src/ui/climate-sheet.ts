@@ -123,6 +123,14 @@ export class ClimateSheet {
     na.append(el("div", { class: "dim" }, seen.length ? t("climate.seenThisYear", { list: seen.map((k) => t(`climate.note.${k}` as StringKey)).join(", ") }) : t("climate.seenNone")));
     na.append(el("div", { class: "note" }, t("climate.natureNote")));
 
+    // Nature places (phase 4, V2).
+    const pl = section("climate.places", "climate-places");
+    pl.append(el("div", {}, t("climate.placesRow", { ...C.places, trails: C.trails })));
+    pl.append(el("div", { class: "dim" }, t("climate.visitors", { n: fmt(C.natureVisitors) })));
+    const tonight = g.clock.hour < 12 ? day - 1 : day;
+    pl.append(el("div", {}, t("climate.tonight", { sky: t(C.auroraOn(tonight) ? "climate.sky.aurora" : C.clearNight(tonight) ? "climate.sky.clear" : "climate.sky.cloudy") })));
+    pl.append(el("div", { class: "note" }, t("climate.placesNote")));
+
     for (const f of this.extra) f(b);
 
     // History.

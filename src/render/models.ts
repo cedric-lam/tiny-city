@@ -558,6 +558,23 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       for (const x of [0.95, 1.25]) s.box(x, 0.02, -0.8, 0.22, 2.3, 0.22, 0xd8d8d4, { top: 0xd84a3a });
       s.box(0.9, 0.02, 0.75, 0.6, 0.5, 0.6, 0xc8c8c0);
       break;
+    case "onsen":
+      lot(s, 2, 2, C.paving);
+      s.box(-0.45, 0.02, -0.35, 0.95, 0.55, 1.2, 0x8a6a4a, { glow: GLOW_HOUSE });
+      s.gable(-0.45, 0.57, -0.35, 1.15, 1.4, 0.3, 0x4a4e5a, true);
+      s.box(0.5, 0.02, -0.05, 0.7, 0.05, 1.1, 0x6ac0c8);
+      break;
+    case "reserve":
+      lot(s, 4, 4, 0x7aa860);
+      s.box(0.6, 0.02, 0.4, 1.6, 0.02, 1.4, 0x4a8ab8);
+      if (detail) for (const [x, z] of [[-1.3, -1.2], [-0.8, -1.5], [-1.5, -0.4], [-1.1, 0.6], [0.4, -1.4], [1.3, -1.1]] as const) smallTree(s, x, z);
+      s.box(-0.6, 0.02, 0.9, 0.5, 0.35, 0.4, 0x8a6a4a);
+      break;
+    case "campsite":
+      lot(s, 2, 2, 0x86a86a);
+      for (const [x, z, col] of [[-0.5, -0.5, 0xe86a3a], [0.5, -0.45, 0x3a8ad8], [-0.45, 0.45, 0xf0c030]] as const) s.pyramid(x, 0.02, z, 0.6, 0.55, 0.45, col);
+      s.box(0.35, 0.02, 0.35, 0.2, 0.12, 0.2, 0xffa040, { glow: GLOW_LIGHT });
+      break;
     case "floodwall":
       lot(s, 1, 1, C.paving);
       s.box(0, 0.02, -0.15, 0.98, 0.42, 0.22, 0xc8c8c0, { top: 0xd8d8d0 });
@@ -613,7 +630,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark", "wind", "gasplant", "floodwall"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark", "wind", "gasplant", "floodwall", "onsen", "reserve", "campsite"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 /** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */

@@ -1,5 +1,5 @@
 // City state and the placement rules: buildings, roads, bridges, trees, Cedric's house.
-import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, TREE_VARIANTS, UNIQUE, WATERFRONT, footprint, type BuildingKind } from "./catalog";
+import { BUILDING_KINDS, CATALOG, MY_HOUSE_LEVELS, MY_HOUSE_MAX_LEVEL, NEAR_MOUNTAIN, NEAR_MOUNTAIN_REACH, TREE_VARIANTS, UNIQUE, WATERFRONT, footprint, type BuildingKind } from "./catalog";
 import { DISTRICTS } from "./districts";
 import { Rng } from "./rng";
 import { Relief } from "./relief";
@@ -281,6 +281,12 @@ export class City {
         }
       if (!shore) return { ok: false, message: `A ${CATALOG[kind].label} has to stand by the water.` };
     }
+    if (NEAR_MOUNTAIN.has(kind)) {
+      const r = NEAR_MOUNTAIN_REACH;
+      let hills = false;
+      for (let dz = -r; dz < d + r && !hills; dz++) for (let dx = -r; dx < w + r && !hills; dx++) if (this.inBounds(x + dx, z + dz) && this.tile(x + dx, z + dz) === Tile.Mountain) hills = true;
+      if (!hills) return { ok: false, message: `A ${CATALOG[kind].label} has to be near the mountains.` };
+    }
     return area;
   }
 
@@ -547,7 +553,8 @@ export class City {
       if (kind === WAY_PATH ? this.ways[i] === WAY_PATH : this.ways[i] >= WAY_RAIL) continue;
       const t = this.terrain.tiles[i];
       if (kind === WAY_PATH) {
-        if (t !== Tile.Grass) return { ok: false, message: `Can't lay a path on ${TILE_NAMES[t]}.` };
+        // Phase 4, V2: footpaths also climb the mountains as hiking trails.
+        if (t !== Tile.Grass && t !== Tile.Mountain) return { ok: false, message: `Can't lay a path on ${TILE_NAMES[t]}.` };
         if (this.roads[i]) return { ok: false, message: "A road is in the way at " + x + ", " + z + "." };
         if (this.ways[i]) return { ok: false, message: "The railway is in the way at " + x + ", " + z + "." };
       } else {

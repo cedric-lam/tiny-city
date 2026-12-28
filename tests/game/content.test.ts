@@ -1,7 +1,8 @@
 // Phase 4, N3: the new chapters, events, items, recipes, wildlife and radio/news/mail lines are wired up and
 // translated (keys built at run time are not covered by the literal-key check in hardening.test.ts).
 import { describe, expect, it } from "vitest";
-import { RECIPES, SPECIES } from "../../src/game/activities";
+import { ACHIEVEMENTS, RECIPES, SPECIES } from "../../src/game/activities";
+import { MAP_STYLES } from "../../src/game/terrain";
 import { EVENTS, SEASONS, eventsOn } from "../../src/game/calendar";
 import { BRAND_NAMES, CAREERS, MARKETS, SECTORS, UPGRADES } from "../../src/game/economy";
 import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
@@ -56,7 +57,11 @@ describe("content (phase 4, N3)", () => {
     for (const e of EXTREMES) keys.push(`climate.spell.${e}`, `climate.name.${e}`, `climate.rec.${e}`, `news.extreme.${e}`);
     for (const w of ["clear", "cloudy", "rain", "snow"]) keys.push(`climate.weather.${w}`);
     for (const n of ["blossom", "fireflies", "geese", "leaves", "swans", "quiet"]) keys.push(`climate.note.${n}`, `news.nature.${n}`);
-    for (const k of ["wind", "gasplant", "floodwall"]) keys.push(`kind.${k}`);
+    for (const k of ["wind", "gasplant", "floodwall", "onsen", "reserve", "campsite"]) keys.push(`kind.${k}`);
+    // Phase 4, V2: map styles, walk actions, achievements.
+    for (const m of MAP_STYLES) keys.push(`gen.mapStyle.${m}`);
+    keys.push("act.onsen", "act.camp");
+    for (const a of ACHIEVEMENTS) keys.push(`ach.${a.id}`);
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();

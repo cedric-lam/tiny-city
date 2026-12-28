@@ -145,6 +145,9 @@ export class Game {
     this.climate.dayOfYear = (day) => this.dayOfYearOn(day);
     this.climate.carShare = () => this.sim.carShare;
     this.calendar.spellOn = (day) => this.climate.extremeOn(day);
+    this.activities.clearNight = (day) => this.climate.clearNight(day);
+    this.activities.auroraOn = (day) => this.climate.auroraOn(day);
+    this.calendar.auroraOn = (day) => this.climate.auroraOn(day);
     this.homeplan = new HomePlan(this.city, this.life);
     this.homeplan.growing = () => !!this.activities.garden;
     this.activities.floorCount = () => this.homeplan.floors;
@@ -265,7 +268,15 @@ export class Game {
       this.life.wallet += help.reward;
       return this.report(help);
     }
-    return this.report(this.activities.interact(this.player.x, this.player.z, this.clock.hour, this.clock.day));
+    const r = this.activities.interact(this.player.x, this.player.z, this.clock.hour, this.clock.day);
+    // A night at the campsite (phase 4, V2): wake at 6:00.
+    if (this.activities.slept) {
+      this.activities.slept = false;
+      if (this.clock.hour >= 6) this.clock.day++;
+      this.clock.setHour(6);
+      this.calendar.settle(this.clock.day, this.clock.dayOfYear, this.clock.hour);
+    }
+    return this.report(r);
   }
 
   /** Numbers the story and quests read. */

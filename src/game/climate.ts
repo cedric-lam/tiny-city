@@ -66,6 +66,11 @@ export class Climate implements GameSystem {
   saved = 0;
   /** How well the town is cooled in a heatwave (0–1). */
   cooling = 0;
+  /** Nature places (phase 4, V2): counts, hiking-trail tiles (footpaths on mountains or beside forest), and the
+   *  visitors they bring a day (shown in the sheet; the buildings' own visitors feed tourism as before). */
+  places = { reserve: 0, onsen: 0, campsite: 0 };
+  trails = 0;
+  natureVisitors = 0;
   records: ClimateRecord[] = [];
   /** Year (day / 365) each nature note was last posted. */
   notes: Partial<Record<NatureNote, number>> = {};
@@ -152,6 +157,7 @@ export class Climate implements GameSystem {
     this.stress = Math.min(1, Math.max(0, this.stress + this.emissions * 0.001 - 0.004));
     // Nature.
     this.biodiversity = this.nature();
+    this.countPlaces();
     this.seasonNotes(day);
     // Today's spell.
     const sp = this.spellOn(day), e = sp?.kind ?? null;
@@ -216,6 +222,41 @@ export class Climate implements GameSystem {
     s.climateHappiness = -0.04 * (1 - this.cooling);
     s.climateCost = Math.round(s.population * 0.01);
     if (this.spellOn(day)?.start === day) this.records.push({ day, kind: "heatwave", flooded: 0, protectedBy: 0 });
+  }
+
+  /**
+   * An aurora tonight (the night that starts on `day`)? Rare: clear nights from late November to February, about
+   * one in fourteen, the same every time.
+   */
+  auroraOn(day: number): boolean {
+    const doy = this.dayOfYear(day);
+    const winterish = doy >= 325 || doy < 60;
+    if (!winterish || this.extremeOn(day) === "storm") return false;
+    const w = this.baseWeather(day);
+    return (w === "clear" || this.extremeOn(day) === "coldsnap") && hash2(day, 77, 1511) < 0.07;
+  }
+
+  /** A clear night for stars (no rain, snow or heavy cloud). */
+  clearNight(day: number): boolean {
+    const e = this.extremeOn(day);
+    if (e === "storm") return false;
+    return e === "heatwave" || this.baseWeather(day) === "clear";
+  }
+
+  private countPlaces(): void {
+    const c = this.city, size = c.size;
+    this.places = { reserve: 0, onsen: 0, campsite: 0 };
+    for (const b of c.buildings.values()) if (b.kind === "reserve" || b.kind === "onsen" || b.kind === "campsite") this.places[b.kind]++;
+    let trails = 0;
+    for (let i = 0; i < size * size; i++) {
+      if (c.ways[i] !== 1 || c.roads[i]) continue;
+      const x = i % size, z = (i - x) / size;
+      if (c.terrain.tiles[i] === Tile.Mountain) trails++;
+      else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => c.inBounds(x + dx, z + dz) && c.trees[(z + dz) * size + x + dx] > 0)) trails++;
+    }
+    this.trails = trails;
+    const p = this.places;
+    this.natureVisitors = Math.round((p.reserve * 40 + p.onsen * 60 + p.campsite * 25 + Math.min(300, trails)) * (0.5 + this.biodiversity));
   }
 
   /** Biodiversity 0–1. */
@@ -302,6 +343,8 @@ export class Climate implements GameSystem {
     this.floodTiles = [];
     this.saved = 0;
     this.cooling = 0;
+    this.places = { reserve: 0, onsen: 0, campsite: 0 };
+    this.trails = this.natureVisitors = 0;
     this.records = [];
     this.notes = {};
     this.decided = -1;

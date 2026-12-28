@@ -486,3 +486,56 @@ export function floodWall(c: Ctx): void {
   s.box(0, 0.02, 0.12, 0.98, 0.08, 0.3, 0xa8a8a0);
   if (detail) s.box(0.4, 0.44, -0.15, 0.06, 0.14, 0.24, 0x3a6aa8);
 }
+
+/** Hot spring (phase 4, V2): a wooden bathhouse with a noren curtain, and a steaming rock pool in a garden. */
+export function onsen(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xc8bca4);
+  s.box(-0.45, 0.02, -0.35, 0.95, 0.55, 1.2, 0x8a6a4a, { top: 0x5a4636 });
+  s.gable(-0.45, 0.57, -0.35, 1.15, 1.4, 0.32, 0x4a4e5a, true, 0x8a6a4a);
+  faceQuad(f, 0, -0.45, 0.251, -0.25, 0.25, 0.05, 0.42, 0x2a4a8a, 0, 0.006);
+  faceQuad(f, 0, -0.45, 0.255, -0.15, 0.15, 0.3, 0.42, 0xf4f0e8, A_GLOW_LIGHT, 0.008);
+  // Rock pool with hot water.
+  flat(f, 0.12, -0.75, 0.9, 0.6, 0.04, 0x7a7a72);
+  flat(f, 0.2, -0.65, 0.82, 0.5, 0.05, 0x6ac0c8, A_GLOW_LIGHT);
+  if (detail) {
+    for (const [x, z] of [[0.15, -0.7], [0.85, -0.3], [0.2, 0.45], [0.8, 0.55]] as const) s.ball(x, 0.06, z, 0.08, 0x8a8a80, { rings: 3, segments: 6, sy: 0.6 });
+    for (const [x, y, z] of [[0.4, 0.3, -0.2], [0.6, 0.45, 0.1], [0.5, 0.62, -0.05]] as const) s.ball(x, y, z, 0.09, 0xf4f4f4, { rings: 3, segments: 6 });
+    s.box(0.85, 0.02, 0.85, 0.03, 0.3, 0.03, 0x5a4636);
+    lantern(c, 0.85, 0.34, 0.85, 0.04);
+  }
+  glow(c, 0.5, 0.2, -0.1, 0.5, 0xffe8c0);
+}
+
+/** Nature reserve (phase 4, V2): a fenced meadow with a pond, woodland, a bird hide and a sign. */
+export function reserve(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.99, -1.99, 1.99, 1.99, 0.02, 0x7aa860);
+  flat(f, -0.2, -0.3, 1.4, 1.1, 0.03, 0x4a8ab8);
+  // Fence posts around the edge.
+  const posts = detail ? 9 : 4;
+  for (let i = 0; i < posts; i++) {
+    const t = -1.9 + (i * 3.8) / (posts - 1);
+    for (const [x, z] of [[t, -1.92], [t, 1.92], [-1.92, t], [1.92, t]] as const) s.box(x, 0.02, z, 0.05, 0.22, 0.05, 0x6a4a34);
+  }
+  for (const [x, z, k] of [[-1.3, -1.2, 1], [-0.8, -1.5, 0.9], [-1.5, -0.4, 1.1], [-1.1, 0.6, 0.85], [0.4, -1.4, 1], [1.3, -1.1, 0.9], [-1.4, 1.4, 1]] as const) roundTree(c, x, z, k);
+  s.box(-0.6, 0.02, 0.9, 0.5, 0.35, 0.4, 0x8a6a4a);
+  s.gable(-0.6, 0.37, 0.9, 0.6, 0.5, 0.18, 0x5a4636);
+  s.box(1.6, 0.02, 1.75, 0.04, 0.4, 0.04, 0x6a4a34);
+  s.box(1.6, 0.32, 1.76, 0.36, 0.2, 0.03, 0x3a7a4a);
+}
+
+/** Campsite (phase 4, V2): tents round a campfire, a picnic table and a lantern post. */
+export function campsite(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0x86a86a);
+  for (const [x, z, col] of [[-0.5, -0.5, 0xe86a3a], [0.5, -0.45, 0x3a8ad8], [-0.45, 0.45, 0xf0c030]] as const) s.pyramid(x, 0.02, z, 0.6, 0.55, 0.45, col);
+  s.cylinder(0.35, 0.02, 0.35, 0.16, 0.16, 0.04, 8, 0x5a5a52);
+  s.cone(0.35, 0.06, 0.35, 0.09, 0.18, 6, 0xffa040, A_GLOW_LIGHT);
+  glow(c, 0.35, 0.2, 0.35, 0.6, 0xffa050);
+  if (detail) {
+    s.box(0.65, 0.02, 0.75, 0.4, 0.14, 0.2, 0x8a6a4a);
+    s.box(-0.85, 0.02, 0.85, 0.03, 0.4, 0.03, 0x5a4636);
+    lantern(c, -0.85, 0.44, 0.85, 0.04);
+  }
+}

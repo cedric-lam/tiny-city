@@ -41,7 +41,10 @@ export type Action =
   | { type: "deliveryEnd"; building: number }
   | { type: "shift"; building: number }
   | { type: "garden" }
-  | { type: "stall"; stall: Stall };
+  | { type: "stall"; stall: Stall }
+  // Phase 4, V2: a bath at the hot spring; a night at the campsite (stars, sometimes an aurora).
+  | { type: "onsen"; building: number }
+  | { type: "camp"; building: number };
 
 export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: number; workshop?: boolean }> = {
   bento: { needs: { turnip: 1, dango: 1 } },
@@ -81,6 +84,9 @@ interface Stats {
   wishes: number;
   pet: number;
   stalls: number;
+  baths: number;
+  stars: number;
+  auroras: number;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -102,7 +108,13 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "goodNeighbour", stat: "wishes", target: 5 },
   { id: "bestFriend", stat: "pet", target: 1 },
   { id: "festivalGoer", stat: "stalls", target: 5 },
+  // Phase 4, V2.
+  { id: "onsenLover", stat: "baths", target: 3 },
+  { id: "stargazer", stat: "stars", target: 3 },
+  { id: "auroraHunter", stat: "auroras", target: 1 },
 ];
+/** A hot-spring bath (once a day). */
+export const BATH_PRICE = 200;
 
 const PHOTO_KINDS = new Set<BuildingKind>(["park", "plaza", "museum", "station", "library", "school", "bank"]);
 const DELIVERY_FROM = new Set<BuildingKind>(["bakery", "grocery", "cafe", "bookshop", "shop_clothing", "shop_furniture", "shop_appliance"]);
@@ -147,6 +159,12 @@ export class Activities implements GameSystem {
   floorCount: () => number = () => 1;
   hasRoom: (kind: "kitchen" | "workshop" | "tearoom") => boolean = () => false;
   gardenBeds: () => number = () => 1;
+  /** Nature (phase 4, V2), set by the game: clear sky and aurora on the night that starts on a day. */
+  clearNight: (day: number) => boolean = () => true;
+  auroraOn: (day: number) => boolean = () => false;
+  /** Set when a night at the campsite ends: the game moves the clock to the morning. */
+  slept = false;
+  private bathDay = -1;
   /** Day the last visitor was welcomed. */
   welcomedDay = -1;
   /** Newly unlocked since the last call to takeNews() (the UI shows them). */
@@ -155,7 +173,7 @@ export class Activities implements GameSystem {
   constructor(private city: City, private life: Life) {}
 
   static zero(): Stats {
-    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0, stalls: 0 };
+    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0, stalls: 0, baths: 0, stars: 0, auroras: 0 };
   }
 
   /** Where the hunt is centred: your house, or Downtown. */
@@ -314,6 +332,10 @@ export class Activities implements GameSystem {
     if (stall) return { type: "stall", stall };
     const g = this.gardenTile();
     if (g && Math.hypot(g[0] + 0.5 - px, g[1] + 0.5 - pz) < REACH) return { type: "garden" };
+    const spring = this.nearBuilding(px, pz, (k) => k === "onsen");
+    if (spring >= 0 && hour >= 6 && hour < 23) return { type: "onsen", building: spring };
+    const camp = this.nearBuilding(px, pz, (k) => k === "campsite");
+    if (camp >= 0 && (hour >= 19 || hour < 4)) return { type: "camp", building: camp };
     // A career's own workplace offers a shift first (phase 4, T), even at a shop that also sends deliveries.
     if (!this.shift) {
       const places = this.careerPlaces();
@@ -421,6 +443,28 @@ export class Activities implements GameSystem {
         const prize = PRIZES[Math.floor(hash2(this.stats.stalls, day, 612) * PRIZES.length)];
         this.life.give(prize);
         return { ok: true, message: `You won a prize: ${prize}!` };
+      }
+      case "onsen": {
+        if (this.bathDay === day) return { ok: false, message: "You already had a bath today." };
+        if (this.life.wallet < BATH_PRICE) return { ok: false, message: `A bath costs ${BATH_PRICE}.` };
+        this.life.wallet -= BATH_PRICE;
+        this.bathDay = day;
+        this.stats.baths++;
+        // Friends you meet in the bath.
+        for (const r of this.life.residents) if (r.friendship >= 10 && hash2(r.id, day, 1521) < 0.15) r.friendship = Math.min(100, r.friendship + 2);
+        return { ok: true, message: "A long soak in the hot spring. Lovely." };
+      }
+      case "camp": {
+        // The night that started this evening (after midnight: yesterday's).
+        const night = hour < 12 ? day - 1 : day;
+        this.slept = true;
+        if (!this.clearNight(night)) return { ok: true, message: "A cosy night in the tent, listening to the rain. Good morning!" };
+        this.stats.stars++;
+        if (this.auroraOn(night)) {
+          this.stats.auroras++;
+          return { ok: true, message: "You watched the stars, and then an aurora lit up the northern sky! Good morning!" };
+        }
+        return { ok: true, message: "You watched the stars by the campfire. Good morning!" };
       }
       case "garden": {
         const now = day * 24 + hour;

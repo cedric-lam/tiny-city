@@ -22,7 +22,7 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] S Transit lines, route editor, timetables, street rules, road policies, freight (b641d93)
 - [x] T Sectors, trade, markets, brands, rents and wages, careers, player business (38ce85b)
 - [x] U Resident life: ages, families, school, romance, clubs, birthdays, retirement, moving, memories, gossip, rivals, stories (da6847f); home floors, rooms, garden, workshop, contests (U2); extra floors not drawn in 3D
-- [ ] V Seasons, weather and nature
+- [x] V Storms, heatwaves, cold snaps, floods, flood walls, clean energy, climate stress, ecology (97e4c50); Lakeland, waterfalls, hot springs, reserves, trails, camping, stars, aurora (V2)
 - [ ] W Culture, sport and events
 - [ ] X Gentle challenges and governance
 - [ ] Y Creator tools

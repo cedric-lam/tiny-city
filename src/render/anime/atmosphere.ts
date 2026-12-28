@@ -267,6 +267,7 @@ export interface WeatherLook {
   /** Phase 4, V1: storm (darker sky, lightning) and heatwave (warm haze); missing means none. */
   storm?: number;
   heat?: number;
+  aurora?: number;
 }
 
 export interface AtmosphereOptions {
@@ -530,6 +531,13 @@ export class AnimeAtmosphere {
         L.fog.lerp(warm, ht * 0.28);
         L.skyHorizon.lerp(warm, ht * 0.2);
         L.fogFar *= 1 - 0.15 * ht;
+      }
+      // Phase 4, V2: an aurora tints the night sky and the far haze green.
+      const au = weather.aurora ?? 0;
+      if (au > 0.01) {
+        const green = ca.setRGB(0.25, 0.75, 0.5);
+        L.skyHorizon.lerp(green, au * 0.12);
+        L.fog.lerp(green, au * 0.05);
       }
       toonUniforms.uAutumn.value = weather.autumn;
       toonUniforms.uWinter.value = weather.winter;

@@ -45,7 +45,10 @@ export type BuildingKind =
   // Phase 4, V: energy, flood defences and nature.
   | "wind"
   | "gasplant"
-  | "floodwall";
+  | "floodwall"
+  | "onsen"
+  | "reserve"
+  | "campsite";
 
 export type Category = "homes" | "work" | "shops" | "civic" | "services";
 
@@ -130,12 +133,19 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   wind: { kind: "wind", label: "Wind turbine", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 5000, upkeep: 6, jobs: 1, service: { type: "power", radius: 0, capacity: 2200 } },
   gasplant: { kind: "gasplant", label: "Gas power station", category: "services", w: 3, d: 3, variants: 1, residents: 0, visitors: 0, cost: 8000, upkeep: 26, jobs: 15, service: { type: "power", radius: 0, capacity: 20000 } },
   floodwall: { kind: "floodwall", label: "Flood wall", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 400, upkeep: 1, jobs: 0 },
+  // Phase 4, V2: nature places. The hot spring stands near the mountains.
+  onsen: { kind: "onsen", label: "Hot spring", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 25, cost: 9000, upkeep: 10, jobs: 6, service: { type: "parks", radius: 8 }, unlock: 300 },
+  reserve: { kind: "reserve", label: "Nature reserve", category: "civic", w: 4, d: 4, variants: 1, residents: 0, visitors: 15, cost: 6000, upkeep: 6, jobs: 2, service: { type: "parks", radius: 14 }, unlock: 200 },
+  campsite: { kind: "campsite", label: "Campsite", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 2500, upkeep: 3, jobs: 1 },
 };
 
 export const BUILDING_KINDS = Object.keys(CATALOG) as BuildingKind[];
 
 /** Kinds that must stand on the shore: at least one tile beside the footprint is water. */
 export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour", "port", "floodwall"]);
+/** Kinds that need a mountain tile within NEAR_MOUNTAIN_REACH of the footprint (phase 4, V2). */
+export const NEAR_MOUNTAIN = new Set<BuildingKind>(["onsen"]);
+export const NEAR_MOUNTAIN_REACH = 3;
 /** Landmarks: one of each per city. */
 export const UNIQUE = new Set<BuildingKind>(["tvtower", "airport"]);
 

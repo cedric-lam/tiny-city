@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILDING_KINDS, WATERFRONT, footprint } from "../../src/game/catalog";
+import { BUILDING_KINDS, WATERFRONT, NEAR_MOUNTAIN, footprint } from "../../src/game/catalog";
 import { Tile } from "../../src/game/terrain";
 import { findGrass, newCity } from "./helpers";
 
@@ -7,7 +7,8 @@ describe("placement", () => {
   it("places every kind on empty grass and fills its footprint", () => {
     const city = newCity();
     let z = 60, x0 = 100;
-    const inland = BUILDING_KINDS.filter((k) => !WATERFRONT.has(k)); // waterfront kinds: waterfront.test.ts
+    // Waterfront kinds: waterfront.test.ts; kinds that need the mountains (the hot spring): nature.test.ts.
+    const inland = BUILDING_KINDS.filter((k) => !WATERFRONT.has(k) && !NEAR_MOUNTAIN.has(k));
     for (const kind of inland) {
       // A new column of spots when the last one reaches the south of the map (more kinds than fit in one).
       if (z > 200) (z = 60), (x0 += 12);
