@@ -40,6 +40,18 @@ src/main.ts  Wires everything and runs the frame loop.
 | `scenario.ts`, `blueprint.ts`, `kits.ts`, `content-pack.ts`, `share.ts` | data files the player can load or share |
 | `balance.ts` | scripted play styles for long balance runs (tests and the balance report) |
 | `save.ts` | save format 3, migration from 1 and 2, packing of buildings and map layers |
+| `region.ts`, `lines.ts`, `streets.ts` | (R, S) neighbouring towns and links; transit lines and timetables; one-way streets, junctions, road policies |
+| `economy.ts` | (T) sectors, goods trade, markets, brands, rents and wages, careers, the player's business |
+| `folk.ts`, `homeplan.ts` | (U) residents' ages, families, romance, clubs, rivals, moving, memories, gossip, stories; home floors, rooms, garden beds, contests |
+| `climate.ts` | (V) energy mix, emissions and climate stress, storms, heatwaves, cold snaps, floods, biodiversity, nature notes, the aurora |
+| `culture.ts`, `media.ts` | (W) shows, the league, the marathon, town festivals, beds, reviews, overtourism; paper, TV, feed, forecasts |
+| `governance.ts`, `challenge.ts` | (X) budget crises, strikes, referendums, petitions, disasters, flu, blackouts; challenge mode, rankings, campaign |
+| `creator.ts`, `records.ts` | (Y) pack building looks painted onto buildings; the build log, long history, hot-seat co-op |
+
+Every phase-4 system implements `GameSystem` (save, load, reset), keeps its state in its own `ext` block, runs
+once a morning from `Game.update`, and talks to the simulation only through named fields such as
+`economyIncome`, `climateHappiness`, `cultureIncome`, `govCost` and `serviceCut`. That keeps each one easy to
+test on its own: each has a test file under `tests/game/`.
 
 ## Rendering
 

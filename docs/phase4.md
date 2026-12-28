@@ -4,6 +4,173 @@ Brief of 2026-12-25 (checkpoints L–Z). Every item is labelled **done** (built,
 (what exists is listed), **not attempted**, or **untested on hardware** where it needs a real device. Headless
 numbers come from Chromium with SwiftShader (no GPU, no meaningful fps) and are claims to check on the Surface.
 
+## Final report (checkpoint Z, after L–Y)
+
+Checkpoints L–Y are in. All of it builds, runs and is playable. Saves from phases 2–4 load, and every new string
+exists in English, 繁體中文 and 日本語. The anime look, the classic fallback and the shadow behaviour are kept.
+Hardware testing is still to do: fps, sound, real touch and real gamepads have only been checked headless or
+with simulated input.
+
+### Status
+| Item | Status | Commits |
+|---|---|---|
+| L1 Hills, walls, ramps | done; water flow downhill partial | f0f3168 |
+| L2 Per-building lights | done (anime look) | 58a30f9 |
+| L3 Utility networks | done | 93fabc0, 33c6b2e |
+| L4 Tours, ferries, icon fallbacks | done | e8b3323 |
+| L5 Sound mixer | done, **unheard** | f91dd91 |
+| L6 Gamepad, touch, phone layout | done, **untested on hardware** | cf6ad6b |
+| M1–M2 Balance, difficulty, goals, advisor | done | 23519eb, 857048e |
+| N1–N4 Looks, kits, landmarks, story content, scenarios | done; resident looks, interiors, new pets not attempted | b2230b6, 914c02e, db2562f, d4c3da9 |
+| O1 Performance, save format 3 | done | 2facc13, cd08da1 |
+| P Fuzz and property tests, browser QA | done | c406a23 |
+| Q Interim report and guides | done | 9a55d06, 9bf4e7b |
+| R Map sizes, islands, tunnels, port, airport, region, districts | done | 4a2ff97 |
+| S Transit lines, street rules, freight | done; vehicles do not stop at stops | b641d93 |
+| T Economy and work | done; one goods pool, no trucks | 38ce85b |
+| U1 Resident life | done; families not drawn in 3D | da6847f |
+| U2 Home floors, rooms, garden, contests | done; extra floors not drawn in 3D | a14c2e9 |
+| V1 Climate, extreme weather, floods, energy, ecology | done; turbines do not spin | 97e4c50 |
+| V2 Lakeland, waterfalls, hot springs, reserves, trails, camping, aurora | done; water does not move | 7f265de |
+| W Culture, sport, tourism, media | done; no crowds drawn | d573907 |
+| X Governance, challenges, challenge mode, rankings, campaign, New Game Plus | done | c13ad89 |
+| Y1 Creator studio and share codes | done; building looks anime only | e355122 |
+| Y2 Statistics, replay, exports, printable guide | done | e355122 |
+| Y2 Local co-op | **partial**: hot-seat turns only, no split screen, no network | e355122 |
+| Z Hardening and this report | done (this commit) | |
+
+### Performance (headless, same grown demo city and views as phase 3)
+Render JS time is for `view.render` only. SwiftShader has no GPU, so fps must be measured on the Surface.
+
+| Config, view, 14:00 still | Draw calls | Triangles | Render JS (mean / worst) |
+|---|---|---|---|
+| Phase 3 K, Balanced default | 112 | 907k | — |
+| **Phase 4, Balanced default** | **112** | **880k** | 2.30 / 2.50 ms |
+| Phase 3 K, Balanced closer | 119 | 887k | — |
+| **Phase 4, Balanced closer** | **119** | **892k (+0.6 %)** | 2.31 / 2.70 ms |
+| Low default | 81 | 684k | 1.86 / 2.00 ms |
+| High default | 185 | 1,275k | 7.37 / 13.4 ms (first view; later views 3.1–4.0) |
+| Classic default | 75 | 478k | 1.70 / 2.10 ms |
+
+- Balanced dusk and night are 116–117 calls and 900k triangles (default), and 129–130 calls and 933k (closer).
+- Panning adds 4–12 calls.
+- **Verdict: Balanced is no worse than phase 3.** The default view has the same draw calls and 3 % fewer
+  triangles. The closer view has the same calls and 0.6 % more triangles (5k: the new kinds' details in that
+  view), which is within the run-to-run spread.
+- The phase-4 extras cost nothing on an ordinary day:
+  - the flood water is one draw call on storm days;
+  - the aurora is one draw call on aurora nights;
+  - waterfalls are one small static mesh;
+  - building looks replace the models they paint;
+  - storm, heat and blackout effects only change colours and uniforms.
+
+  If a heavy city is slow, the quality buttons still recover it: Low is 81 calls and 684k triangles.
+- **Shadows** (dusk motion sweep, default view):
+  - at 1×, 17:30 and 18:20 show 0 ticks in 120 frames;
+  - at 4×, 17:30 shows 64 ticks with the worst at 122 ppm (118 after P) and 18:20 shows 1 tick;
+  - shadow passes are 1 a real minute at 1× and 2 at 4×.
+
+  This is the same behaviour as phase 3.
+- **Startup and saves**:
+  - ready in 0.61 s and first frame at 0.62 s (headless);
+  - a 4,200-building demo city saves at 92 KB (export 4.4 ms, import 17 ms);
+  - simulation 0.3–0.6 ms a frame at 4×–20×;
+  - heap 42 MB at start, steady at 194 MB in a long session with a 4,200-building city (the geometry is
+    135 MB of that).
+
+### Checks run for Z
+- `npx tsc --noEmit`: clean.
+- `npx vitest run`: 280 pass, 1 skipped.
+- `FUZZ_ROUNDS=800 npx vitest run tests/qa`: 13 pass.
+- `npm run build`: OK.
+- The rule check (no Three.js, DOM or `Math.random` in `src/game`): clean.
+- The balance report was refreshed after each economy-touching checkpoint (T, V, W, X), with no new
+  soft-locks.
+- Browser:
+  - QA sweep: 11 PASS, every sheet in three languages, 376 named controls;
+  - mouse input: 10 PASS;
+  - simulated gamepad and touch: 14 PASS;
+  - responsive: phone, tablet and desktop, nothing off-screen;
+  - checkpoint checks: T 12, U1 11, U2 11, V1 10, V2 10, W 10, X 12 plus the blackout check, Y1 15, Y2 10.
+
+### Surface checklist (what Cedric must test)
+1. **fps**:
+   - Balanced on the grown demo city (Auto-grow): default and closer views, at 14:00, dusk and night;
+   - then Low, High and the classic look;
+   - read the profiler (fps, cpu, draw calls, triangles).
+2. **Dusk shadows**: at 4×, watch 17:00–19:00. Shadows should slide, not flicker.
+3. **Saving**:
+   - reload and check the city is the same;
+   - load a phase-3 save;
+   - use a slot and export / import;
+   - try New Game Plus (Council) and check your wallet and achievements carry over.
+4. **Walk mode** (G):
+   - hills and ramps;
+   - a hiking trail up a mountain (Path tool on a mountain);
+   - a hot-spring bath;
+   - a night at a campsite.
+5. **Sound**: on, then the sliders, rain and night. Say if anything is too quiet, loud or harsh.
+6. **Touch and gamepad**: tap, drag, pinch, twist, hold to cancel; the pad's sticks, triggers, A / B / Y and a
+   remap.
+7. **Terrain and network tools**: raise, lower, level, smooth, a retaining wall, a road up a slope, and
+   detailed utilities.
+8. **New in R–Y**:
+   - Region and Transit sheets: a tram line, a one-way street;
+   - My life: a career, buying a shop, neighbourhood clubs and a story answer;
+   - Inside my home: a second floor and a kitchen;
+   - Nature and climate: a flood wall by the river, Lakeland in New city, an aurora night looking north;
+   - Culture and tourism, and Media;
+   - Council: a petition, a referendum, a blackout on a hot day with little power;
+   - Creator studio: make a look and paint a shop;
+   - Statistics: play the replay and print the guide.
+
+PowerShell 5.1, in the `tiny-city` folder, one line at a time:
+
+```powershell
+git fetch origin
+```
+Downloads the latest commits from GitHub.
+
+```powershell
+git checkout feat/item-1-foundation
+```
+Switches to the phase-4 branch.
+
+```powershell
+git pull
+```
+Brings your copy of the branch up to date.
+
+```powershell
+npm install
+```
+Installs or updates the libraries the game needs.
+
+```powershell
+npm run dev
+```
+Starts the game. Open http://localhost:5173 in Edge or Chrome, and press Ctrl+C here to stop it.
+
+```powershell
+npx vitest run
+```
+Optional: runs the 281 automatic tests (about 30 seconds).
+
+### Known limits (honest list)
+- **Untested on hardware**: fps on the Surface, sound on real speakers, touch on a real screen, real gamepads.
+- **Partial**:
+  - local co-op is hot-seat turns only;
+  - water does not flow downhill (L1);
+  - building looks show in the anime look only;
+  - extra home floors are not drawn on the 3D house.
+- **Not drawn in the 3D town**: residents' families, crowds at matches, shows and the marathon, campers and
+  bathers, strikes and flu.
+- **Simplified models** (described in each checkpoint): one goods pool with no trucks; storms flood a fixed
+  reach from the water; the climate is a gentle game model; rankings are against invented neighbours; no
+  online features at all (by design: no accounts, backend, payments or external APIs).
+- **Not attempted**: resident looks, new pets and walk-in interiors (N3); an in-game terrain or map-pack
+  editor; a 3D replay.
+
 ## Interim report (checkpoint Q, after L–P)
 
 **Where things stand.** Checkpoints L–P are done and pushed, and R–Z come next.

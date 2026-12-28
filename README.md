@@ -3,6 +3,12 @@
 A big, relaxing 3D city builder in the browser, in a Japanese-anime look. Build a whole city, run its budget,
 decorate your home, fish, fill the museum, make friends, and watch the seasons and festivals go by. No fail
 state: money never locks you out (a community grant refills the budget every morning), nothing breaks down.
+Only the optional challenge mode (Council) can be lost, and then only the challenge ends, never the city.
+
+Phase 4 added the region and transit lines, an economy with careers and a business of your own, resident lives
+and stories, a bigger home, seasons with storms, floods, hot springs and the aurora, culture, sport, tourism and
+local media, gentle governance (crises, strikes, referendums, petitions), and a creator studio with share codes,
+statistics, replays and a printable town guide. The status of every item is in [`docs/phase4.md`](docs/phase4.md).
 
 Local only: no accounts, no server, no payments, no outside services. Everything saves in your browser.
 
@@ -100,7 +106,8 @@ claims until checked on the Surface.
 
 ## Content packs
 
-Packs add items and neighbour chat lines; they are data only and checked field by field. See
+Packs add items, neighbour chat lines and (format 3) building looks, radio lines, outfit colours and furniture
+pictures. They are data only and checked field by field. Make one without writing JSON in the Creator studio. See
 [`docs/content-packs.md`](docs/content-packs.md) and [`docs/example-pack.json`](docs/example-pack.json).
 
 ## Tests
@@ -127,5 +134,6 @@ runs **only when started by hand** from the Actions tab (it never runs on push o
 
 ## Known limitations
 
-The current prioritised list is in [`docs/phase4.md`](docs/phase4.md#known-issues-prioritised). Older limits:
+The final phase-4 list is in [`docs/phase4.md`](docs/phase4.md#known-limits-honest-list); the earlier
+prioritised list is in [`docs/phase4.md`](docs/phase4.md#known-issues-prioritised). Older limits:
 [`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done), [`docs/phase3.md`](docs/phase3.md).

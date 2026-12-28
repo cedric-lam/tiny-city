@@ -112,3 +112,34 @@ limit.
 - Settings has three save slots, city files to export and import, and content packs.
 - When browser storage is full, spare backup copies are removed first so your city still saves.
 - Cities from older versions of Tiny City load as they were.
+
+## Phase 4 sheets at a glance
+The buttons on the right open these sheets. Esc closes the one on top.
+- **Region** and **Transit**: neighbouring towns and links; bus, tram, subway, monorail, cable-car and train
+  lines with timetables and fares.
+- **My life**:
+  - work and career, and a shop of your own to buy, upgrade and sell;
+  - neighbourhood life: birthdays, events, clubs to join;
+  - residents' ages, families, memories and stories, where you choose the answer and see the ending the next
+    day.
+- **Inside my home**: floors, rooms (a kitchen makes two of each dish, a workshop has its own recipes, a study
+  pays more, a tea room brings friends round), garden beds, and the monthly home and garden contest.
+- **Nature and climate**:
+  - today's weather and tomorrow's forecast, the energy mix and climate stress;
+  - flood walls, storm drains and cooling centres;
+  - biodiversity and nature places: hot springs, reserves, campsites and trails.
+
+  On a clear winter night, camp and look north for the aurora.
+- **Culture and tourism**: this week's play and film, the league table, the marathon (sign up and walk 100 tiles
+  on the day), beds, reviews and overtourism.
+- **Media**: the paper, tonight's TV, the town feed and the forecast.
+- **Council**:
+  - what needs deciding today: a budget crisis, a strike, the flu;
+  - referendums and petitions;
+  - every policy with its plus and minus;
+  - challenge mode (the only way to lose), rankings, the campaign, records and New Game Plus.
+- **Creator studio**: design building looks and paint them onto homes, shops and offices (anime look); make
+  outfits, furniture, radio lines, quests and campaigns; the photo studio; share codes.
+- **Statistics**: long-term charts, the replay map, CSV, replay and map downloads, a printable town guide, and
+  hot-seat co-op for two players on one device.
+
