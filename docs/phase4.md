@@ -1096,3 +1096,73 @@ Everything is paid from your wallet.
 ### Checkpoint U summary
 Both parts are done: U1 resident life and U2 home expansion. No new buildings or meshes were added, so the
 Balanced draw calls and triangles are unchanged. Unit tests: 243 pass, 1 skipped.
+
+## Checkpoint V — seasons, weather and nature
+
+### V1 Storms, heatwaves, cold snaps, floods and flood defences, clean energy, climate stress, seasonal ecology (done)
+`src/game/climate.ts` (saved in `ext.climate`) is a **gentle game model, not a climate forecast**, and the sheet
+says so. A new side button opens it: **Nature and climate**.
+- **Energy**: two new kinds.
+  - Wind turbine (1×1, 5,000, 2,200 residents of power, clean, a little noise).
+  - Gas power station (3×3, 8,000, 20,000 residents of power, pollutes). It is the cheap option.
+
+  Clean power (solar farms, wind, bought regional power) is used first, and gas fills the rest. The sheet shows
+  the clean share and the mix.
+- **Emissions** are 1 a day per 1,000 residents on gas power, plus 0.6 per 1,000 residents at today's car
+  share. They raise **climate stress** (0–100 %) slowly above 4 a day and lower it below. A clean town of 5,000
+  stays at 0. A gas-powered one reaches 50 % in about four months. Stress makes spells a little more likely.
+- **Spells** are decided day by day from the seed, the same every time, and checking tomorrow (the forecast)
+  never changes today:
+  - **storm**: on summer or autumn rain days, base 12 % of them, up to 37 % at full stress. The sky is darker,
+    with lightning flashes. Low buildings (not on a raised terrace) within two tiles of a river or the sea
+    flood for the day: 40 repairs each and up to −5 points of happiness. Flood water is drawn on their tiles.
+    Nothing is destroyed;
+  - **heatwave**: three summer days, with a warm haze in the view. It costs up to −4 points of happiness,
+    reduced by cooling: parks coverage, trees, green roofs, and cooling centres (needs a library);
+  - **cold snap**: two winter days of snow, with extra heating costs.
+
+  The calendar, radio and civics see the spell's weather (storm → rain, heatwave → clear, cold snap → snow).
+- **Adaptation**:
+  - the **Flood wall** kind (1×1, 400, must stand by the water) keeps buildings within 6 tiles dry;
+  - **Storm drains** (new policy, +3 % upkeep): only buildings right by the water flood;
+  - **Cooling centres** (new policy, +2 % upkeep): needed together with a library;
+  - green roofs (phase 3) now also cool.
+
+  Both new policies are in the sheet and in Report → Policies.
+- **Seasonal ecology**: a biodiversity score from forest cover, parks, temples and shrines, nature reserves
+  (V2) and the river, against pollution and built-up land. Nature news comes once a year each:
+  - cherry blossom;
+  - a quiet spring when biodiversity is under 20 %;
+  - fireflies by the river (35 %+);
+  - migrating geese (30 %+);
+  - peak autumn colour;
+  - winter swans (river and 25 %+).
+- **Balance**: the 60-day harness runs start in spring and see no spells, so its numbers are identical to T.
+  A full year (zoner, seed 7, Normal) with the climate on versus off gave the same population (4,627) and
+  happiness (0.711). Money was 190,652 against 192,768, so repairs and heating cost about 1 %. No soft-lock.
+- **Save size**: the folk block from U1 was 24 KB in a grown city, which pushed the demo-city save over the P1
+  storage limit. Folk now saves compact rows (8.5 KB). The U1 object format still loads, with a test.
+- **Tests**:
+  - `tests/game/climate.test.ts` (7 tests):
+    - the energy merit order, emissions, and stress rising and falling;
+    - spells the same every time, more of them under stress, and the forecast not changing today;
+    - storm floods, a flood wall, storm drains, and the dry day after;
+    - a flood wall must stand by the water;
+    - heatwave cooling and the cold snap cost;
+    - biodiversity, with nature news once a year each;
+    - the save, damaged blocks and an old save.
+  - `content.test.ts` covers every spell, weather, note and kind key.
+  - The browser check (`v1shot.mjs`, 10 PASS) placed a wind turbine, a gas plant and a flood wall, forced a
+    storm (143 buildings flooded in a 1,500-building demo city and drawn as water), opened the sheet, toggled
+    storm drains, checked three languages, and forced a heatwave (flood water gone, haze on).
+  - The QA sweep now includes the sheet: 11 PASS, 294 named controls.
+- **Cost in the view**: the flood layer is one instanced draw call, and only on a storm day. Storm and heat
+  only change colours. The new kinds are ordinary building meshes (anime and classic models).
+- Screenshots: `docs/phase4/v1-storm.png`, `v1-heatwave.png` and `v1-climate-sheet.png`.
+- **Not done in V1**:
+  - turbine blades do not turn;
+  - wind does not bend trees;
+  - floods do not spread along the ground; they are a fixed reach from the water;
+  - the classic look shows flood water but not the storm darkening or the heat haze (those are in the
+    anime atmosphere);
+  - snow and ice do not block roads.

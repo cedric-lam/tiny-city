@@ -24,7 +24,7 @@
    "blockedDays": 48,
    "softLock": false,
    "stalled": false,
-   "ms": 4348
+   "ms": 4543
   },
   "days": [
    {
@@ -314,7 +314,7 @@
    "blockedDays": 83,
    "softLock": false,
    "stalled": false,
-   "ms": 2455
+   "ms": 2565
   },
   "days": [
    {
@@ -604,7 +604,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 1881
+   "ms": 1929
   },
   "days": [
    {
@@ -894,7 +894,7 @@
    "blockedDays": 240,
    "softLock": false,
    "stalled": false,
-   "ms": 3621
+   "ms": 3758
   },
   "days": [
    {
@@ -1184,7 +1184,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 8022
+   "ms": 8274
   },
   "days": [
    {
@@ -1474,7 +1474,7 @@
    "blockedDays": 38,
    "softLock": false,
    "stalled": false,
-   "ms": 3709
+   "ms": 3911
   },
   "days": [
    {
@@ -1764,7 +1764,7 @@
    "blockedDays": 81,
    "softLock": false,
    "stalled": false,
-   "ms": 2335
+   "ms": 2450
   },
   "days": [
    {
@@ -2054,7 +2054,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 1855
+   "ms": 1944
   },
   "days": [
    {
@@ -2344,7 +2344,7 @@
    "blockedDays": 240,
    "softLock": false,
    "stalled": false,
-   "ms": 3537
+   "ms": 3774
   },
   "days": [
    {
@@ -2634,7 +2634,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 7978
+   "ms": 8311
   },
   "days": [
    {
@@ -2924,7 +2924,7 @@
    "blockedDays": 49,
    "softLock": false,
    "stalled": false,
-   "ms": 3981
+   "ms": 4166
   },
   "days": [
    {
@@ -3214,7 +3214,7 @@
    "blockedDays": 83,
    "softLock": false,
    "stalled": false,
-   "ms": 2699
+   "ms": 2819
   },
   "days": [
    {
@@ -3504,7 +3504,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 1834
+   "ms": 1901
   },
   "days": [
    {
@@ -3794,7 +3794,7 @@
    "blockedDays": 252,
    "softLock": false,
    "stalled": false,
-   "ms": 3457
+   "ms": 3612
   },
   "days": [
    {
@@ -4084,7 +4084,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 7905
+   "ms": 8205
   },
   "days": [
    {
@@ -4374,7 +4374,7 @@
    "blockedDays": 1,
    "softLock": false,
    "stalled": false,
-   "ms": 3936
+   "ms": 4125
   },
   "days": [
    {
@@ -4664,7 +4664,7 @@
    "blockedDays": 83,
    "softLock": false,
    "stalled": false,
-   "ms": 3257
+   "ms": 3333
   },
   "days": [
    {
@@ -4954,7 +4954,7 @@
    "blockedDays": 192,
    "softLock": false,
    "stalled": false,
-   "ms": 4039
+   "ms": 4188
   },
   "days": [
    {
@@ -5244,7 +5244,7 @@
    "blockedDays": 136,
    "softLock": false,
    "stalled": false,
-   "ms": 4159
+   "ms": 4361
   },
   "days": [
    {
@@ -5534,7 +5534,7 @@
    "blockedDays": 58,
    "softLock": false,
    "stalled": true,
-   "ms": 2231
+   "ms": 2288
   },
   "days": [
    {
@@ -5824,7 +5824,7 @@
    "blockedDays": 162,
    "softLock": false,
    "stalled": true,
-   "ms": 2302
+   "ms": 2424
   },
   "days": [
    {
@@ -6114,7 +6114,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 3904
+   "ms": 4072
   },
   "days": [
    {
@@ -6404,7 +6404,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 3290
+   "ms": 3411
   },
   "days": [
    {
@@ -6694,7 +6694,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 4225
+   "ms": 4410
   },
   "days": [
    {
@@ -6984,7 +6984,7 @@
    "blockedDays": 0,
    "softLock": false,
    "stalled": false,
-   "ms": 4615
+   "ms": 4939
   },
   "days": [
    {
@@ -7394,7 +7394,7 @@
    "blockedDays": 292,
    "softLock": false,
    "stalled": false,
-   "ms": 6677
+   "ms": 6812
   },
   "days": [
    {

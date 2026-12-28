@@ -435,3 +435,54 @@ export function transitStop(c: Ctx, kind: string): void {
   if (detail) for (let i = 0; i < 6; i++) if (c.dr.next() < 0.7) s.box(-0.6 + (i % 3) * 0.4, 0.025, i < 3 ? -0.35 : 0.55, 0.22, 0.12, 0.42, pick(c.dr, [0xd84a3a, 0x2a64c8, 0xe8e8e8, 0x2a2a2a, 0xf0c030]));
   s.box(0.85, 0.02, -0.85, 0.08, 0.2, 0.06, 0x3a7ad8);
 }
+
+/** Three blades round a hub in the x–y plane at depth z (both faces, so they show from behind too). */
+function blades(c: Ctx, hx: number, hy: number, hz: number, len: number, phase: number, colour: number): void {
+  for (let k = 0; k < 3; k++) {
+    const a = phase + (k * Math.PI * 2) / 3;
+    const dx = Math.cos(a), dy = Math.sin(a), px = -dy, py = dx;
+    const w0 = 0.07, w1 = 0.025;
+    const p0 = [hx + px * w0, hy + py * w0, hz], p1 = [hx - px * w0, hy - py * w0, hz];
+    const p2 = [hx + dx * len - px * w1, hy + dy * len - py * w1, hz], p3 = [hx + dx * len + px * w1, hy + dy * len + py * w1, hz];
+    c.s.quad(p1, p2, p3, p0, colour);
+    c.s.quad(p0, p3, p2, p1, colour);
+  }
+}
+
+/** Wind turbine (phase 4, V1): a tall white tower, a nacelle and three blades (still; the view does not spin them). */
+export function windTurbine(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, 0xc8c4b8);
+  s.cylinder(0, 0.02, 0, 0.11, 0.06, 3.0, detail ? 10 : 6, 0xf2f2f0);
+  s.box(0, 3.0, -0.05, 0.16, 0.16, 0.42, 0xe8e8e6);
+  s.ball(0, 3.08, 0.18, 0.07, 0xf2f2f0, { rings: 3, segments: 6 });
+  blades(c, 0, 3.08, 0.2, 1.05, Math.PI / 2 + (c.dr.next() - 0.5), 0xf6f6f4);
+  if (detail) s.box(0, 3.05, -0.3, 0.05, 0.05, 0.05, 0xd84a3a, { glow: A_GLOW_LIGHT });
+}
+
+/** Gas power station (phase 4, V1): a turbine hall, two stacks with a red band, pipes and a fenced yard. */
+export function gasPlant(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.49, -1.49, 1.49, 1.49, 0.02, 0xa8a49a);
+  s.box(-0.35, 0.02, -0.2, 1.8, 0.85, 1.6, 0xb8bcc0, { top: 0x6a7078 });
+  faceQuad(f, 0, -0.35, 0.6, -0.7, 0.7, 0.35, 0.6, 0xffe8b0, A_GLOW_LIGHT, 0.006);
+  for (const x of [0.95, 1.25]) {
+    s.cylinder(x, 0.02, -0.8, 0.14, 0.11, 2.4, detail ? 10 : 6, 0xd8d8d4);
+    s.cylinder(x, 1.9, -0.8, 0.115, 0.112, 0.18, detail ? 10 : 6, 0xd84a3a);
+  }
+  s.cylinder(0.9, 0.02, 0.75, 0.32, 0.32, 0.5, detail ? 12 : 8, 0xc8c8c0);
+  if (detail) {
+    s.box(0.25, 0.5, 0.75, 0.9, 0.06, 0.06, 0x8a8a84);
+    s.box(-1.3, 0.02, 1.2, 0.04, 0.3, 0.04, 0x6a6a6a);
+    glow(c, 1.1, 2.5, -0.8, 0.3, 0xff6a5a);
+  }
+}
+
+/** Flood wall (phase 4, V1): a low concrete wall with a walkway and a gate post. */
+export function floodWall(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.49, -0.49, 0.49, 0.49, 0.02, 0xb8b4a8);
+  s.box(0, 0.02, -0.15, 0.98, 0.42, 0.22, 0xc8c8c0, { top: 0xd8d8d0 });
+  s.box(0, 0.02, 0.12, 0.98, 0.08, 0.3, 0xa8a8a0);
+  if (detail) s.box(0.4, 0.44, -0.15, 0.06, 0.14, 0.24, 0x3a6aa8);
+}

@@ -203,6 +203,17 @@ describe("resident life (phase 4, U1)", () => {
     expect(F.events.length).toBeLessThanOrEqual(30);
   }, 60_000);
 
+  it("the first save format (objects, U1) still loads", () => {
+    const g = town();
+    const id = g.life.residents[0].id;
+    g.folk.load({ v: 1, people: [{ id, age: 40, birthday: 3, partner: 0, dating: -1, married: -1, kids: [{ name: "Aki", born: -100 }], club: "books", rival: 0, memories: [{ day: 2, key: "mem.birthday", vars: { age: 40 } }], arc: { id: "cafe", step: 1, choice: null, day: 2, other: 0 }, arcsDone: ["exam"], unhappy: 0 }], events: [{ day: 2, type: "wedding", a: "A", b: "B", ids: [] }], lastDay: 5 });
+    const p = g.folk.get(id)!;
+    expect(p).toMatchObject({ age: 40, birthday: 3, club: "books", kids: [{ name: "Aki", born: -100 }], arcsDone: ["exam"] });
+    expect(p.memories[0]).toEqual({ day: 2, key: "mem.birthday", vars: { age: 40 } });
+    expect(p.arc?.id).toBe("cafe");
+    expect(g.folk.events[0].type).toBe("wedding");
+  }, 60_000);
+
   it("survives a save (newcomer names too); damaged blocks and old saves load", () => {
     const g = town();
     const F = g.folk;

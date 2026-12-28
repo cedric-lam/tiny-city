@@ -116,6 +116,9 @@ export interface WorldLook {
   snowCover: number;
   fireworks: boolean;
   stalls: boolean;
+  /** Phase 4, V1: a storm (darker, wilder rain) and a heatwave (warm haze), eased like the rest. */
+  storm: number;
+  heat: number;
 }
 
 const TARGET: Record<Weather, [number, number, number]> = { clear: [0, 0, 0], cloudy: [0.6, 0, 0], rain: [0.9, 1, 0], snow: [0.8, 0, 1] };
@@ -125,7 +128,9 @@ export class Calendar {
   /** Test controls (saved): force a weather or a season look; null = follow the calendar. */
   weatherOverride: Weather | null = null;
   seasonOverride: Season | null = null;
-  private look: WorldLook = { season: "spring", weather: "clear", cloud: 0, rain: 0, snow: 0, autumn: 0, winter: 0, snowCover: 0, fireworks: false, stalls: false };
+  private look: WorldLook = { season: "spring", weather: "clear", cloud: 0, rain: 0, snow: 0, autumn: 0, winter: 0, snowCover: 0, fireworks: false, stalls: false, storm: 0, heat: 0 };
+  /** Set by the game (phase 4, V1): the climate's spells change the day's weather. */
+  spellOn: (day: number) => "storm" | "heatwave" | "coldsnap" | null = () => null;
 
   constructor(private seed: number) {}
 
@@ -133,7 +138,17 @@ export class Calendar {
     return this.seasonOverride ?? seasonOf(dayOfYear);
   }
 
+  /** The day's weather before any climate spell (phase 3 rules). */
+  baseWeather(day: number, dayOfYear: number): Weather {
+    const w = weatherOn(this.seed, day, dayOfYear);
+    return w === "snow" && this.season(dayOfYear) !== "winter" ? "rain" : w;
+  }
+
   weather(day: number, dayOfYear: number): Weather {
+    if (!this.weatherOverride) {
+      const e = this.spellOn(day);
+      if (e) return e === "storm" ? "rain" : e === "heatwave" ? "clear" : "snow";
+    }
     const w = this.weatherOverride ?? weatherOn(this.seed, day, dayOfYear);
     // No snow outside winter unless forced.
     return w === "snow" && this.season(dayOfYear) !== "winter" && !this.weatherOverride ? "rain" : w;
@@ -150,6 +165,9 @@ export class Calendar {
     L.cloud += (c - L.cloud) * k;
     L.rain += (r - L.rain) * k;
     L.snow += (s - L.snow) * k;
+    const spell = this.weatherOverride ? null : this.spellOn(day);
+    L.storm += ((spell === "storm" ? 1 : 0) - L.storm) * k;
+    L.heat += ((spell === "heatwave" && hour > 9 && hour < 19 ? 1 : 0) - L.heat) * Math.min(1, hours * 0.6);
     const coverTarget = season === "winter" && (weather === "snow" || L.snowCover > 0.3) ? 1 : weather === "snow" ? 1 : 0;
     L.snowCover += (coverTarget - L.snowCover) * Math.min(1, hours * (coverTarget > L.snowCover ? 0.4 : 0.15));
     const ak = Math.min(1, hours * 0.5);

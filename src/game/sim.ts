@@ -23,8 +23,8 @@ const UTILITIES: ServiceType[] = ["power", "water", "waste"];
 /** Without any plant, the region's grid still supplies this share (so a new city is never dark or dry). */
 const REGIONAL_SHARE = 0.65;
 
-export type PolicyId = "greenRoofs" | "quietNights" | "shopLocal" | "cycling" | "freeBuilding";
-export const POLICIES: PolicyId[] = ["greenRoofs", "quietNights", "shopLocal", "cycling", "freeBuilding"];
+export type PolicyId = "greenRoofs" | "quietNights" | "shopLocal" | "cycling" | "freeBuilding" | "stormDrains" | "coolingCentres";
+export const POLICIES: PolicyId[] = ["greenRoofs", "quietNights", "shopLocal", "cycling", "freeBuilding", "stormDrains", "coolingCentres"];
 
 export interface NewsItem {
   day: number;
@@ -68,7 +68,7 @@ export class Simulation {
   taxRate = 0.09;
   /** Service funding 0.5..1.5 (1 = 100 %). Below 1 saves money, coverage shrinks a little. */
   funding = 1;
-  policies: Record<PolicyId, boolean> = { greenRoofs: false, quietNights: false, shopLocal: false, cycling: false, freeBuilding: false };
+  policies: Record<PolicyId, boolean> = { greenRoofs: false, quietNights: false, shopLocal: false, cycling: false, freeBuilding: false, stormDrains: false, coolingCentres: false };
   milestonesReached: number[] = [];
   news: NewsItem[] = [];
   history: DaySnapshot[] = [];
@@ -100,6 +100,9 @@ export class Simulation {
   /** Set by the economy each morning (phase 4, T): market and trade income, and happiness from jobs and rents. */
   economyIncome = 0;
   economyHappiness = 0;
+  /** Set by the climate each morning (phase 4, V1): today's happiness from storms and heat, and repairs or heating. */
+  climateHappiness = 0;
+  climateCost = 0;
   /** Difficulty preset (phase 4, M); saves from before phase 4 load as normal. */
   difficulty: DifficultyId = "normal";
 
@@ -266,6 +269,12 @@ export class Simulation {
       if (b.kind === "station") this.noise[cell] += 0.2;
       if (b.kind === "airport") this.noise[cell] += 0.6;
       if (b.kind === "port") this.pollution[cell] += 0.15;
+      // Phase 4, V1: a gas power station pollutes; wind turbines hum a little.
+      if (b.kind === "gasplant") {
+        this.pollution[cell] += 0.5;
+        this.noise[cell] += 0.15;
+      }
+      if (b.kind === "wind") this.noise[cell] += 0.05;
       const sv = spec.service;
       if (!sv) continue;
       if (UTILITIES.includes(sv.type)) {
@@ -390,7 +399,7 @@ export class Simulation {
       const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + this.climateHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -447,8 +456,11 @@ export class Simulation {
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
-    upkeep += this.regionFees + this.transitCost;
+    upkeep += this.regionFees + this.transitCost + this.climateCost;
     if (this.policies.greenRoofs) upkeep *= 1.05;
+    // Phase 4, V1: storm drains and cooling centres cost a little, every day.
+    if (this.policies.stormDrains) upkeep *= 1.03;
+    if (this.policies.coolingCentres) upkeep *= 1.02;
     this.upkeep = Math.round(upkeep * this.funding * this.diff.upkeep);
   }
 

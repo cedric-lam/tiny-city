@@ -6,6 +6,7 @@ import { EVENTS, SEASONS, eventsOn } from "../../src/game/calendar";
 import { BRAND_NAMES, CAREERS, MARKETS, SECTORS, UPGRADES } from "../../src/game/economy";
 import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
 import { ROOM_KINDS } from "../../src/game/homeplan";
+import { EXTREMES } from "../../src/game/climate";
 
 // Node's fs, loaded at run time (the project's type settings are for the browser).
 const fsName = "node:fs";
@@ -51,6 +52,11 @@ describe("content (phase 4, N3)", () => {
     for (let i = 0; i < 7; i++) keys.push(`folk.wd.${i}`);
     // Phase 4, U2: rooms and what they do.
     for (const k of ROOM_KINDS) keys.push(`room.${k}`, `room.fx.${k}`);
+    // Phase 4, V1: spells, weather, nature notes.
+    for (const e of EXTREMES) keys.push(`climate.spell.${e}`, `climate.name.${e}`, `climate.rec.${e}`, `news.extreme.${e}`);
+    for (const w of ["clear", "cloudy", "rain", "snow"]) keys.push(`climate.weather.${w}`);
+    for (const n of ["blossom", "fireflies", "geese", "leaves", "swans", "quiet"]) keys.push(`climate.note.${n}`, `news.nature.${n}`);
+    for (const k of ["wind", "gasplant", "floodwall"]) keys.push(`kind.${k}`);
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();

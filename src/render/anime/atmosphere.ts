@@ -264,6 +264,9 @@ export interface WeatherLook {
   autumn: number;
   winter: number;
   snowCover: number;
+  /** Phase 4, V1: storm (darker sky, lightning) and heatwave (warm haze); missing means none. */
+  storm?: number;
+  heat?: number;
 }
 
 export interface AtmosphereOptions {
@@ -488,6 +491,9 @@ export class AnimeAtmosphere {
    * the sun and greys the sky with cloud, pulls the haze in with rain and snow, and sets the season colours.
    * Returns the light of this hour.
    */
+  /** Lightning flash left (seconds), phase 4 V1. */
+  private flash = 0;
+
   update(hour: number, dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, renderer: THREE.WebGLRenderer, extraFade = 1, weather?: WeatherLook): Light {
     this.time += dt * this.timeScale;
     const L = lightAt(hour, this.light);
@@ -504,6 +510,27 @@ export class AnimeAtmosphere {
       L.fogNear *= 1 - 0.4 * weather.rain - 0.3 * weather.snow;
       L.fogFar *= 1 - 0.35 * weather.rain - 0.3 * weather.snow;
       extraFade *= 1 - 0.85 * c;
+      // Phase 4, V1. A storm darkens the sky further and flashes now and then; a heatwave warms the haze.
+      const st = weather.storm ?? 0, ht = weather.heat ?? 0;
+      if (st > 0.01) {
+        const dark = ca.setRGB(0.3, 0.33, 0.4);
+        L.skyTop.lerp(dark, st * 0.45);
+        L.skyHorizon.lerp(dark, st * 0.35);
+        L.fog.lerp(dark, st * 0.3);
+        L.sunIntensity *= 1 - 0.3 * st;
+        L.fogNear *= 1 - 0.2 * st;
+        if (st > 0.6 && this.flash <= 0 && Math.random() < dt * 0.25) this.flash = 0.25;
+      }
+      if (this.flash > 0) {
+        this.flash = Math.max(0, this.flash - dt);
+        L.hemiIntensity *= 1 + this.flash * 4;
+      }
+      if (ht > 0.01) {
+        const warm = ca.setRGB(1.0, 0.88, 0.72);
+        L.fog.lerp(warm, ht * 0.28);
+        L.skyHorizon.lerp(warm, ht * 0.2);
+        L.fogFar *= 1 - 0.15 * ht;
+      }
       toonUniforms.uAutumn.value = weather.autumn;
       toonUniforms.uWinter.value = weather.winter;
       toonUniforms.uSnowCover.value = weather.snowCover;

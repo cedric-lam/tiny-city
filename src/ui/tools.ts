@@ -97,7 +97,7 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     title: "pal.services",
     buttons: [
       build("school", "🏫"), build("clinic", "🏥"), build("fire", "🚒"), build("police", "👮"), build("library", "📖"),
-      build("power", "☀"), build("water", "💧"), build("recycling", "♻"), build("busstop", "🚏"), build("tramstop", "🚋"), build("station", "🚉"), build("subway", "🚇"), build("monorail", "🚝"), build("cablecar", "🚡"), build("carpark", "🅿"), build("pier", "⛴"), build("harbour", "⚓"), build("port", "🚢"), build("airport", "✈"),
+      build("power", "☀"), build("wind", "🌬"), build("gasplant", "🏭"), build("water", "💧"), build("floodwall", "🧱"), build("recycling", "♻"), build("busstop", "🚏"), build("tramstop", "🚋"), build("station", "🚉"), build("subway", "🚇"), build("monorail", "🚝"), build("cablecar", "🚡"), build("carpark", "🅿"), build("pier", "⛴"), build("harbour", "⚓"), build("port", "🚢"), build("airport", "✈"),
     ],
   },
   {

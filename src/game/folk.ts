@@ -22,7 +22,7 @@ export const DATING_DAYS = 14;
 export const RETIRE_AGE = 65;
 export const SCHOOL_AGE = 6;
 export const GROWN_AGE = 18;
-const MEMORIES = 6;
+const MEMORIES = 5;
 const EVENTS = 30;
 const UNHAPPY_DAYS = 10;
 const MAX_ARCS = 3;
@@ -615,6 +615,9 @@ export class Folk implements GameSystem {
   // ---- helpers ----------------------------------------------------------------------
 
   private remember(p: Person, day: number, key: string, vars?: Record<string, string | number>): void {
+    // Weekly club nights replace the last club night instead of pushing older memories out.
+    const last = p.memories[p.memories.length - 1];
+    if (last && (key === "mem.club" || key === "mem.clubWithYou") && (last.key === "mem.club" || last.key === "mem.clubWithYou")) p.memories.pop();
     p.memories.push(vars ? { day, key, vars } : { day, key });
     if (p.memories.length > MEMORIES) p.memories.splice(0, p.memories.length - MEMORIES);
   }
@@ -633,10 +636,13 @@ export class Folk implements GameSystem {
   // ---- save ------------------------------------------------------------------------
 
   save(): unknown {
+    // Compact rows (v2): [id, age, birthday, partner, dating, married, kids, club, rival, memories, arc, arcsDone,
+    // unhappy, name, personality]; memories are [day, key without "mem.", vars]. Version 1 (objects) still loads.
+    const mem = (m: Memory) => (m.vars ? [m.day, m.key.slice(4), m.vars] : [m.day, m.key.slice(4)]);
     return {
-      v: 1,
-      people: [...this.people.values()].map((p) => ({ ...p, kids: p.kids.map((k) => ({ ...k })), memories: p.memories.slice(), arc: p.arc ? { ...p.arc } : null, arcsDone: p.arcsDone.slice() })),
-      events: this.events.slice(),
+      v: 2,
+      people: [...this.people.values()].map((p) => [p.id, p.age, p.birthday, p.partner, p.dating, p.married, p.kids.map((k) => [k.name, k.born]), p.club ?? 0, p.rival, p.memories.map(mem), p.arc ? [p.arc.id, p.arc.step, p.arc.choice ?? 0, p.arc.day, p.arc.other] : 0, p.arcsDone.join(","), p.unhappy, p.name ?? 0, p.personality ?? 0]),
+      events: this.events.map((e) => [e.day, e.type, e.a, e.b, e.ids]),
       clubs: this.playerClubs.slice(),
       movers: this.movers.slice(),
       nights: this.clubNights,
@@ -658,8 +664,22 @@ export class Folk implements GameSystem {
       return o;
     };
     const here = new Set(this.life.residents.map((r) => r.id));
+    // Version 2 rows back to the object form version 1 used.
+    const fromRow = (r: unknown): unknown => {
+      if (!Array.isArray(r)) return r;
+      const a = r[10];
+      return {
+        id: r[0], age: r[1], birthday: r[2], partner: r[3], dating: r[4], married: r[5],
+        kids: Array.isArray(r[6]) ? (r[6] as unknown[]).map((k) => (Array.isArray(k) ? { name: k[0], born: k[1] } : null)) : [],
+        club: r[7], rival: r[8],
+        memories: Array.isArray(r[9]) ? (r[9] as unknown[]).map((m) => (Array.isArray(m) ? { day: m[0], key: typeof m[1] === "string" ? `mem.${m[1]}` : "", vars: m[2] } : null)) : [],
+        arc: Array.isArray(a) ? { id: a[0], step: a[1], choice: a[2], day: a[3], other: a[4] } : null,
+        arcsDone: typeof r[11] === "string" ? r[11].split(",") : [],
+        unhappy: r[12], name: r[13], personality: r[14],
+      };
+    };
     if (Array.isArray(d.people)) {
-      for (const raw of d.people.slice(0, 200) as Record<string, unknown>[]) {
+      for (const raw of d.people.slice(0, 200).map(fromRow) as Record<string, unknown>[]) {
         if (!raw || typeof raw !== "object" || !Number.isInteger(raw.id) || !here.has(raw.id as number)) continue;
         const id = raw.id as number;
         const p: Person = {
@@ -700,7 +720,7 @@ export class Folk implements GameSystem {
       }
     }
     const types: TownEventType[] = ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school"];
-    if (Array.isArray(d.events)) this.events = (d.events as Record<string, unknown>[]).slice(-EVENTS).filter((e) => e && types.includes(e.type as TownEventType)).map((e) => ({ day: num(e.day, 0, 1e7, 0), type: e.type as TownEventType, a: str(e.a), b: str(e.b), ids: Array.isArray(e.ids) ? (e.ids as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, 2) : [] }));
+    if (Array.isArray(d.events)) this.events = (d.events as unknown[]).map((e) => (Array.isArray(e) ? { day: e[0], type: e[1], a: e[2], b: e[3], ids: e[4] } : e) as Record<string, unknown>).slice(-EVENTS).filter((e) => e && types.includes(e.type as TownEventType)).map((e) => ({ day: num(e.day, 0, 1e7, 0), type: e.type as TownEventType, a: str(e.a), b: str(e.b), ids: Array.isArray(e.ids) ? (e.ids as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, 2) : [] }));
     if (Array.isArray(d.clubs)) this.playerClubs = [...new Set((d.clubs as unknown[]).filter((c): c is ClubId => CLUB_IDS.includes(c as ClubId)))].slice(0, PLAYER_CLUBS);
     if (Array.isArray(d.movers)) this.movers = (d.movers as unknown[]).map((m) => str(m, 40)).filter(Boolean).slice(0, 4);
     this.clubNights = num(d.nights, 0, 1e7, 0);

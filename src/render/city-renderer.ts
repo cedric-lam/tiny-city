@@ -27,6 +27,7 @@ import { buildSurroundings, buildTerrainMesh } from "./terrain-mesh";
 import { TrafficLayer } from "./traffic-layer";
 import { TreeLayer } from "./tree-layer";
 import { TransitLinesLayer } from "./transit-lines-layer";
+import { NatureLayer } from "./nature-layer";
 
 export interface ViewState {
   target: [number, number, number];
@@ -70,6 +71,7 @@ export class CityRenderer {
   readonly networkLayer = new NetworkLayer(new THREE.MeshLambertMaterial());
   /** Transit lines: beams, cables, route ribbons and vehicles (phase 4, S). */
   transitLayer!: TransitLinesLayer;
+  natureLayer!: NatureLayer;
   private walkSaved: { left: number; min: number; max: number; view: ViewState } | null = null;
   private sky: Sky;
   private buildings: BuildingLayer;
@@ -154,6 +156,8 @@ export class CityRenderer {
     this.preview.group.add(this.overlay.mesh, this.playerLayer.group, this.activityLayer.group, this.festivalLayer.group, this.decorLayer.group, this.networkLayer.group);
     this.transitLayer = new TransitLinesLayer(game, new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.preview.group.add(this.transitLayer.group);
+    this.natureLayer = new NatureLayer(game);
+    this.preview.group.add(this.natureLayer.group);
     this.scene.add(this.roads.group, this.buildings.group, this.trees.group, this.traffic.group, this.preview.group);
     this.setQuality("balanced");
 
@@ -462,6 +466,7 @@ export class CityRenderer {
     this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
     this.networkLayer.update(game.city, game.networks);
     this.transitLayer.update(dt);
+    this.natureLayer.update();
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());
     this.overlay.update(dt);

@@ -41,7 +41,11 @@ export type BuildingKind =
   | "harbour"
   | "tvtower"
   | "temple"
-  | "telecom";
+  | "telecom"
+  // Phase 4, V: energy, flood defences and nature.
+  | "wind"
+  | "gasplant"
+  | "floodwall";
 
 export type Category = "homes" | "work" | "shops" | "civic" | "services";
 
@@ -122,12 +126,16 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   shrine: { kind: "shrine", label: "Neighbourhood shrine", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 4000, upkeep: 5, jobs: 1, service: { type: "parks", radius: 9 }, unlock: 200 },
   nightmarket: { kind: "nightmarket", label: "Night market", category: "shops", w: 3, d: 2, variants: 1, residents: 0, visitors: 30, cost: 7000, upkeep: 3, jobs: 16, unlock: 600 },
   plaza: { kind: "plaza", label: "Plaza", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 14, cost: 3000, upkeep: 6, jobs: 2, service: { type: "parks", radius: 12 }, unlock: 500 },
+  // Phase 4, V1: clean and cheap power, and flood walls by the water.
+  wind: { kind: "wind", label: "Wind turbine", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 5000, upkeep: 6, jobs: 1, service: { type: "power", radius: 0, capacity: 2200 } },
+  gasplant: { kind: "gasplant", label: "Gas power station", category: "services", w: 3, d: 3, variants: 1, residents: 0, visitors: 0, cost: 8000, upkeep: 26, jobs: 15, service: { type: "power", radius: 0, capacity: 20000 } },
+  floodwall: { kind: "floodwall", label: "Flood wall", category: "services", w: 1, d: 1, variants: 1, residents: 0, visitors: 0, cost: 400, upkeep: 1, jobs: 0 },
 };
 
 export const BUILDING_KINDS = Object.keys(CATALOG) as BuildingKind[];
 
 /** Kinds that must stand on the shore: at least one tile beside the footprint is water. */
-export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour", "port"]);
+export const WATERFRONT = new Set<BuildingKind>(["pier", "harbour", "port", "floodwall"]);
 /** Landmarks: one of each per city. */
 export const UNIQUE = new Set<BuildingKind>(["tvtower", "airport"]);
 

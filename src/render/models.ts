@@ -538,6 +538,30 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       s.gable(0, 0.52, 0, 1.4, 1.2, 0.3, 0x3a3a40);
       s.box(0, 0.02, 0.8, 0.1, 1.4, 0.1, 0x8a8a8a);
       break;
+    case "wind": {
+      // Phase 4, V1: tower, nacelle and three blades (quads, both faces).
+      lot(s, 1, 1, C.paving);
+      s.box(0, 0.02, 0, 0.14, 2.9, 0.14, 0xf0f0ee);
+      s.box(0, 2.9, -0.05, 0.16, 0.16, 0.4, 0xe4e4e2);
+      for (let k = 0; k < 3; k++) {
+        const a = Math.PI / 2 + (k * Math.PI * 2) / 3, dx = Math.cos(a), dy = Math.sin(a);
+        const p0 = [-dy * 0.06, 2.98 + dx * 0.06, 0.18], p1 = [dy * 0.06, 2.98 - dx * 0.06, 0.18];
+        const p2 = [dx - dy * 0.02, 2.98 + dy + dx * 0.02, 0.18], p3 = [dx + dy * 0.02, 2.98 + dy - dx * 0.02, 0.18];
+        s.quad(p1, p3, p2, p0, 0xf4f4f2);
+        s.quad(p0, p2, p3, p1, 0xf4f4f2);
+      }
+      break;
+    }
+    case "gasplant":
+      lot(s, 3, 3, C.paving);
+      s.box(-0.35, 0.02, -0.2, 1.8, 0.8, 1.6, 0xb8bcc0, { glow: GLOW_FLATS, top: 0x6a7078 });
+      for (const x of [0.95, 1.25]) s.box(x, 0.02, -0.8, 0.22, 2.3, 0.22, 0xd8d8d4, { top: 0xd84a3a });
+      s.box(0.9, 0.02, 0.75, 0.6, 0.5, 0.6, 0xc8c8c0);
+      break;
+    case "floodwall":
+      lot(s, 1, 1, C.paving);
+      s.box(0, 0.02, -0.15, 0.98, 0.42, 0.22, 0xc8c8c0, { top: 0xd8d8d0 });
+      break;
     case "carpark":
       lot(s, 2, 2, 0x5a5e64);
       for (const x of [-0.55, -0.2, 0.15, 0.5]) s.box(x, 0.025, 0.3, 0.02, 0.005, 0.5, 0xf4f4f0);
@@ -589,7 +613,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark", "wind", "gasplant", "floodwall"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 /** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */

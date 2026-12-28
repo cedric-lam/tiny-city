@@ -34,6 +34,7 @@ import { icon, onIconChange, plainText, setIconStyle } from "./ui/icons";
 import { DIFFICULTY_IDS } from "./game/difficulty";
 import { advise } from "./game/advice";
 import { RegionSheet } from "./ui/region-sheet";
+import { ClimateSheet } from "./ui/climate-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
@@ -524,6 +525,8 @@ hud.addSideButton("transit.open", () => transitSheet.toggle(), "open-transit");
 // Region view (phase 4, R).
 const regionSheet = new RegionSheet(game);
 hud.addSideButton("region.open", () => regionSheet.toggle(), "open-region");
+const climateSheet = new ClimateSheet(game);
+hud.addSideButton("climate.open", () => climateSheet.toggle(), "open-climate");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -643,6 +646,7 @@ function frame(now: number): void {
   scenarios.update(dt);
   townHall.update(dt);
   regionSheet.update(dt);
+  climateSheet.update(dt);
   transitSheet.update(dt);
   updateTownLife(dt);
   minimap.update(dt);

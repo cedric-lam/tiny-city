@@ -32,6 +32,7 @@ import { Streets } from "./streets";
 import { CAREER_PLACES, Economy } from "./economy";
 import { Folk, roleOf } from "./folk";
 import { HomePlan } from "./homeplan";
+import { Climate } from "./climate";
 import type { Line } from "./life";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -83,6 +84,7 @@ export class Game {
   readonly economy: Economy;
   readonly folk: Folk;
   readonly homeplan: HomePlan;
+  readonly climate: Climate;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -138,6 +140,11 @@ export class Game {
     this.streets = new Streets(this.city);
     this.economy = new Economy(this.city, this.sim, { get: () => this.life.wallet, add: (n) => (this.life.wallet += n) }, () => ({ goodsSupply: this.civics.goodsSupply, educated: this.civics.educated, tourists: this.civics.tourists, internet: this.sim.serviceShare.internet }));
     this.activities.careerPlaces = () => (this.economy.career ? CAREER_PLACES[this.economy.career] : []);
+    this.climate = new Climate(this.city, this.sim);
+    this.climate.baseWeather = (day) => this.calendar.baseWeather(day, this.dayOfYearOn(day));
+    this.climate.dayOfYear = (day) => this.dayOfYearOn(day);
+    this.climate.carShare = () => this.sim.carShare;
+    this.calendar.spellOn = (day) => this.climate.extremeOn(day);
     this.homeplan = new HomePlan(this.city, this.life);
     this.homeplan.growing = () => !!this.activities.garden;
     this.activities.floorCount = () => this.homeplan.floors;
@@ -165,7 +172,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate);
   }
 
   update(dt: number): void {
@@ -221,6 +228,8 @@ export class Game {
       for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
       this.folk.update(c.day);
       for (const n of this.folk.takeNews()) this.sim.post(n.key, n.vars);
+      this.climate.update(c.day);
+      for (const n of this.climate.takeNews()) this.sim.post(n.key, n.vars);
       this.homeplan.update(c.day);
       for (const n of this.homeplan.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;
@@ -315,6 +324,11 @@ export class Game {
     const now = this.residentInfo(id)?.now ?? "home";
     const lines = this.life.dialogue(id, now, this.clock.hour).map((ln) => (ln.key.startsWith("talk.req.") && p.request ? { key: ln.key, vars: { ...ln.vars, days: Math.max(0, p.request.until - day) } } : ln));
     return { ok: res.ok, message: res.message, lines: [...lines, ...this.folk.chat(id, day, first)] };
+  }
+
+  /** Day of the year of any day (the clock's rule). */
+  dayOfYearOn(day: number): number {
+    return (((day + CLOCK.startDayOfYear) % 365) + 365) % 365;
   }
 
   /** Test control: jump to the first day of an event (keeps the hour). */
