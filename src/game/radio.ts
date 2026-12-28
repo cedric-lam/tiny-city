@@ -14,6 +14,9 @@ export function radioLines(g: Game): RadioLine[] {
   const part = c.hour < 5 ? "night" : c.hour < 11 ? "morning" : c.hour < 17 ? "afternoon" : c.hour < 21 ? "evening" : "night";
   out.push({ key: `radio.hello.${part}`, vars: { time: c.label() } });
   out.push({ key: `radio.weather.${g.calendar.weather(c.day, c.dayOfYear)}` });
+  // A line from an installed pack (phase 4, Y1), different every hour.
+  const extra = g.creator.radio;
+  if (extra.length) out.push({ key: "radio.custom", vars: { text: extra[(c.day * 24 + Math.floor(c.hour)) % extra.length] } });
   for (const e of eventsOn(c.dayOfYear)) out.push({ key: "radio.event", vars: { event: e.id } });
   const jam = g.traffic.congestion();
   out.push({ key: jam > 0.15 ? "radio.traffic.busy" : jam > 0.05 ? "radio.traffic.some" : "radio.traffic.clear" });

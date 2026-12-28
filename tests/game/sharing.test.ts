@@ -16,7 +16,8 @@ describe("pack versions and dependencies", () => {
     expect(parsePack(JSON.stringify({ format: "tiny-city-pack", version: 1, id: "old", name: "Old" })).ok).toBe(true);
     expect(validatePack({ format: "tiny-city-pack", version: 1, id: "a", name: "A", packVersion: "1.0.0" }).ok).toBe(false);
     expect(validatePack({ format: "tiny-city-pack", version: 2, id: "a", name: "A", packVersion: "one" }).ok).toBe(false);
-    const future = validatePack({ format: "tiny-city-pack", version: 3, id: "a", name: "A" });
+    // Format 3 is current since phase 4 (Y1); 4 is from the future.
+    const future = validatePack({ format: "tiny-city-pack", version: 4, id: "a", name: "A" });
     expect(!future.ok && future.errors[0]).toMatch(/newer Tiny City/);
     expect(validatePack({ format: "tiny-city-pack", version: 2, id: "a", name: "A", requires: [{ id: "a" }] }).ok).toBe(false);
     expect(compareVersions("1.10.0", "1.9.9")).toBe(1);

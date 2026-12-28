@@ -47,13 +47,14 @@ export class PlayerLayer {
     this.group.visible = false;
   }
 
-  update(p: Player, outfit: string | null, dt: number, ground: number): void {
+  /** `colour`: a pack outfit's colour (phase 4, Y1), used when the outfit is not a built-in one. */
+  update(p: Player, outfit: string | null, dt: number, ground: number, colour?: string): void {
     this.group.visible = p.active;
     if (!p.active) return;
-    const key = outfit ?? "default";
+    const key = (outfit ?? "default") + (colour ?? "");
     if (key !== this.outfit) {
       this.outfit = key;
-      const o = OUTFITS[key] ?? OUTFITS.default;
+      const o = OUTFITS[outfit ?? "default"] ?? (colour ? { body: parseInt(colour.slice(1), 16), legs: 0x2e3440 } : OUTFITS.default);
       (this.body.material as THREE.MeshLambertMaterial).color.set(o.body);
       (this.legs.material as THREE.MeshLambertMaterial).color.set(o.legs ?? o.body);
       this.body.scale.set(1, o.long ? 1.73 : 1, 1);

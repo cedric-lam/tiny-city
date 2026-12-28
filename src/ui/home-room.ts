@@ -263,7 +263,7 @@ export class HomeRoom {
       ctx.fillRect(-CELL * 0.4, -CELL * 0.4, CELL * 0.8, CELL * 0.8);
       ctx.fillStyle = "#5a4630";
       ctx.fillRect(-CELL * 0.4, -CELL * 0.4, CELL * 0.8, 5); // back edge shows which way it faces
-      const glyph = ICONS[p.id] ?? "◼";
+      const glyph = ICONS[p.id] ?? itemSpec(p.id, this.game.life.extraItems)?.glyph ?? "◼";
       const name = itemName(p.id, itemSpec(p.id, this.game.life.extraItems)?.name ?? p.id);
       if (useBadge(glyph)) {
         // No emoji font: the item's initial on a coloured tile.

@@ -35,6 +35,8 @@ export function applyPacks(game: Game): ContentPack[] {
   const { active, problems } = resolvePacks(packs);
   packProblems = problems;
   game.life.extraItems = active.flatMap((p) => p.items);
+  // Phase 4, Y1: building looks and radio lines from packs.
+  game.creator.setPacks(active.flatMap((p) => p.looks ?? []), active.flatMap((p) => p.radio ?? []));
   return packs;
 }
 

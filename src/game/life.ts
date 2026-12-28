@@ -20,6 +20,9 @@ export interface ItemSpec {
   seasons?: Season[];
   /** Night only (some fish and insects). */
   night?: boolean;
+  /** Pack items (format 3): an outfit's colour and a furniture glyph. */
+  colour?: string;
+  glyph?: string;
   /** Only made at home, never in the shop (phase 4, U2 workshop furniture). */
   made?: boolean;
   /** Decoration points when placed at home (furniture). */

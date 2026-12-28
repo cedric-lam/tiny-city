@@ -24,6 +24,6 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] U Resident life: ages, families, school, romance, clubs, birthdays, retirement, moving, memories, gossip, rivals, stories (da6847f); home floors, rooms, garden, workshop, contests (U2); extra floors not drawn in 3D
 - [x] V Storms, heatwaves, cold snaps, floods, flood walls, clean energy, climate stress, ecology (97e4c50); Lakeland, waterfalls, hot springs, reserves, trails, camping, stars, aurora (V2)
 - [x] W Culture, sport and events: theatre, cinema, university, stadium and league, marathon, town festivals, hotels and ryokan, reviews, overtourism; paper, TV, town feed and forecasts (d573907)
-- [x] X Budget crises, strikes, referendums, petitions, earthquakes, flu, blackouts, policy trade-offs; challenge mode, rankings, campaign, New Game Plus (this commit)
-- [ ] Y Creator tools
+- [x] X Budget crises, strikes, referendums, petitions, earthquakes, flu, blackouts, policy trade-offs; challenge mode, rankings, campaign, New Game Plus (c13ad89)
+- [x] Y Creator studio (looks, outfits, furniture, radio, quests, campaigns, photo studio, pack and campaign share codes), statistics, replay, map export, printable guide, hot-seat co-op (partial) (this commit)
 - [ ] Z Final hardening and report

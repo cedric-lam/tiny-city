@@ -52,3 +52,15 @@ Set `"version": 2` to use three more optional fields:
 The game installs any valid pack, but uses one only when its `minGame` is met and every pack it needs is installed, at least `min`, and usable itself. Settings → Content packs shows the reason next to a pack that is not in use: game too old, missing pack, pack too old, or a loop of packs needing each other. Format 1 packs load as before. A pack from a newer format is refused with "made for a newer Tiny City".
 
 The **pack editor** (Settings → Content packs → New pack, or Edit on an installed pack) builds the same JSON in a form, checks it live with these rules, and can install it or download it.
+
+## Format 3 (phase 4, Y): building looks, radio lines, outfit colours, furniture glyphs
+Set `"version": 3`. Everything from format 2 still applies. All of it is data and is checked field by field;
+nothing is run as code, and text is always shown as text.
+- `looks` (up to 40): `{ "id", "name", "base": "home" | "shop" | "office", "floors": 1–8, "walls", "roof",
+  "trim": "#rrggbb", "roofStyle": "flat" | "gable" | "hip", "awning": "#rrggbb" | null, "sign": "#rrggbb" | null }`.
+  You paint a look onto a building of the same base in the Creator studio. The anime look draws it; the classic
+  look keeps the usual model.
+- `radio` (up to 100 lines of up to 140 characters): the town radio reads one an hour.
+- Items: `"colour": "#rrggbb"` on clothing (the player's outfit colour) and `"glyph"` on furniture. The glyph is
+  one of 20 allowed pictures (listed in `GLYPHS` in `src/game/content-pack.ts`) shown in the home sheet.
+- Packs and campaigns also travel as share codes (`TCP1.…` and `TCC1.…`).

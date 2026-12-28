@@ -14,7 +14,8 @@ import {
 } from "./props";
 import { SignList, type SignName } from "./signs";
 import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
-import { airport, campsite, cinema, containerPort, floodWall, gasPlant, hotel, onsen, reserve, ryokan, stadium, theatre, university, windTurbine, transitStop, crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, nightMarket, playground, rowHouses, shopDecor, shrine, terraceTower } from "./variants";
+import { airport, campsite, cinema, customLook, containerPort, floodWall, gasPlant, hotel, onsen, reserve, ryokan, stadium, theatre, university, windTurbine, transitStop, crownTower, danchi, farmhouse, machiya, mixedUse, modernHouse, nightMarket, playground, rowHouses, shopDecor, shrine, terraceTower } from "./variants";
+import type { BuildingLook } from "../../game/content-pack";
 
 /** Palettes and habits per district style. */
 interface StyleSpec {
@@ -544,9 +545,17 @@ export function modelKey(kind: BuildingKind, variant: number, style: DistrictSty
 }
 
 /** Build one anime model. `detail` false gives the far (LOD) version: same silhouette and signs, fewer parts. */
+/** Pack building looks (phase 4, Y1), set by the view: variant 1000 + n builds look n. */
+let customLooks: BuildingLook[] = [];
+export function setCustomLooks(looks: BuildingLook[]): void {
+  customLooks = looks;
+}
+
 export function buildAnimeModel(kind: BuildingKind, variant: number, style: DistrictStyle, detail: boolean): AnimeModel {
   const c = newCtx(hashKey(modelKey(kind, variant, style)), detail);
-  buildInto(c, kind, variant, style);
+  const look = variant >= 1000 ? customLooks[variant - 1000] : undefined;
+  if (look) customLook(c, look, CATALOG[kind].w, CATALOG[kind].d);
+  else buildInto(c, kind, variant, style);
   const all = new Shape().add(c.s).add(c.f);
   const body = all.toGeometry(false);
   const full = c.s.toGeometry(true);

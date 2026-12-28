@@ -39,6 +39,8 @@ import { ClimateSheet } from "./ui/climate-sheet";
 import { CultureSheet } from "./ui/culture-sheet";
 import { MediaSheet } from "./ui/media-sheet";
 import { CouncilSheet, NGPLUS_KEY } from "./ui/council-sheet";
+import { CreatorSheet } from "./ui/creator-sheet";
+import { StatsSheet } from "./ui/stats-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
@@ -373,7 +375,10 @@ photo.onShot = () => {
   game.message = { ok: true, message: t("photo.saved") };
 };
 hud.addSideButton("photo.open", () => photo.toggle(), "photo-open");
+/** A caption set in the photo studio (phase 4, Y1); empty: the place and day. */
+let photoCaption = "";
 photo.caption = () => {
+  if (photoCaption) return photoCaption;
   const tg = view.getView().target;
   return t("photo.caption", { place: districtName(game.city.districtName(Math.floor(tg[0]), Math.floor(tg[2]))), day: game.clock.day + 1 });
 };
@@ -549,6 +554,23 @@ const mediaSheet = new MediaSheet(game);
 hud.addSideButton("media.open", () => mediaSheet.toggle(), "open-media");
 const councilSheet = new CouncilSheet(game);
 hud.addSideButton("council.open", () => councilSheet.toggle(), "open-council");
+const creatorSheet = new CreatorSheet(game);
+creatorSheet.onPaint = (look) => {
+  const tool = { type: "look" as const, look };
+  input.setTool(tool);
+  hud.setTool(tool);
+  game.message = { ok: true, message: look ? "Click homes, shops or offices to give them the look. Esc to stop." : "Click a building to give it back its usual look. Esc to stop." };
+};
+creatorSheet.onPhoto = (caption) => {
+  photoCaption = caption;
+  if (!photo.active) photo.toggle();
+};
+game.onScenarioEnd = (o) => {
+  if (o === "won") CreatorSheet.chapterWon();
+};
+hud.addSideButton("creator.open", () => creatorSheet.toggle(), "open-creator");
+const statsSheet = new StatsSheet(game);
+hud.addSideButton("stats.open", () => statsSheet.toggle(), "open-stats");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;

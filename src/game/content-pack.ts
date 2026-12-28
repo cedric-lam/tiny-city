@@ -6,10 +6,34 @@ import type { ItemKind, ItemSpec } from "./life";
 import type { Season } from "./calendar";
 
 export const PACK_FORMAT = "tiny-city-pack";
-/** Newest pack format this game reads. Format 2 (phase 3) adds packVersion, requires and minGame. */
-export const PACK_VERSION = 2;
+/** Newest pack format this game reads. Format 2 (phase 3) adds packVersion, requires and minGame; format 3
+ *  (phase 4, Y) adds building looks, radio lines, outfit colours and furniture glyphs. */
+export const PACK_VERSION = 3;
 /** The game's pack API level; a pack can ask for at least this with minGame. */
-export const GAME_PACK_API = 2;
+export const GAME_PACK_API = 3;
+const COLOUR = /^#[0-9a-fA-F]{6}$/;
+/** Furniture glyphs a pack may use (one of these, shown in the home sheet). */
+export const GLYPHS = ["🪑", "🛋", "🛏", "🪴", "🌵", "🌸", "🏮", "📚", "🖼", "🎎", "🧸", "🎸", "🎹", "🕰", "🪞", "🧺", "🍵", "🎏", "🪁", "⛩"] as const;
+export const LOOK_BASES = ["home", "shop", "office"] as const;
+export type LookBase = (typeof LOOK_BASES)[number];
+export const ROOF_STYLES = ["flat", "gable", "hip"] as const;
+export type RoofStyle = (typeof ROOF_STYLES)[number];
+const MAX_LOOKS = 40;
+const MAX_RADIO = 100;
+
+/** A building look (format 3): a parametric facade a player can paint onto a building of the same base. */
+export interface BuildingLook {
+  id: string;
+  name: string;
+  base: LookBase;
+  floors: number;
+  walls: string;
+  roof: string;
+  trim: string;
+  roofStyle: RoofStyle;
+  awning: string | null;
+  sign: string | null;
+}
 const SEMVER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
 export const PACK_MAX_BYTES = 200_000;
 const MAX_ITEMS = 200;
@@ -35,6 +59,9 @@ export interface ContentPack {
   items: ItemSpec[];
   /** Extra chat lines neighbours may say. */
   dialogue: string[];
+  /** Format 3. */
+  looks: BuildingLook[];
+  radio: string[];
 }
 
 export type PackResult = { ok: true; pack: ContentPack } | { ok: false; errors: string[] };
@@ -73,11 +100,12 @@ export function validatePack(raw: unknown): PackResult {
   const errors: string[] = [];
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, errors: ["pack: must be a JSON object"] };
   const o = raw as Record<string, unknown>;
-  onlyKeys(o, ["format", "version", "id", "name", "author", "items", "dialogue", "packVersion", "requires", "minGame"], "pack", errors);
+  onlyKeys(o, ["format", "version", "id", "name", "author", "items", "dialogue", "packVersion", "requires", "minGame", "looks", "radio"], "pack", errors);
   if (o.format !== PACK_FORMAT) errors.push(`pack.format: must be "${PACK_FORMAT}"`);
-  if (o.version !== 1 && o.version !== 2) errors.push(o.version !== undefined && typeof o.version === "number" && o.version > PACK_VERSION ? `pack.version: made for a newer Tiny City (format ${o.version})` : "pack.version: must be 1 or 2");
-  const v2 = o.version === 2;
+  if (o.version !== 1 && o.version !== 2 && o.version !== 3) errors.push(o.version !== undefined && typeof o.version === "number" && o.version > PACK_VERSION ? `pack.version: made for a newer Tiny City (format ${o.version})` : "pack.version: must be 1, 2 or 3");
+  const v2 = o.version === 2 || o.version === 3, v3 = o.version === 3;
   if (!v2) for (const k of ["packVersion", "requires", "minGame"]) if (o[k] !== undefined) errors.push(`pack.${k}: needs version 2`);
+  if (!v3) for (const k of ["looks", "radio"]) if (o[k] !== undefined) errors.push(`pack.${k}: needs version 3`);
   let packVersion = "1.0.0";
   if (o.packVersion !== undefined) {
     if (typeof o.packVersion !== "string" || !SEMVER.test(o.packVersion)) errors.push("pack.packVersion: like 1.2.0");
@@ -116,7 +144,10 @@ export function validatePack(raw: unknown): PackResult {
         const p = `pack.items[${i}]`;
         if (!it || typeof it !== "object" || Array.isArray(it)) return errors.push(`${p}: must be an object`);
         const x = it as Record<string, unknown>;
-        onlyKeys(x, ["id", "kind", "name", "price", "seasons", "night", "deco", "museum"], p, errors);
+        onlyKeys(x, ["id", "kind", "name", "price", "seasons", "night", "deco", "museum", "colour", "glyph"], p, errors);
+        if (!v3 && (x.colour !== undefined || x.glyph !== undefined)) errors.push(`${p}: colour and glyph need version 3`);
+        if (x.colour !== undefined && (typeof x.colour !== "string" || !COLOUR.test(x.colour) || x.kind !== "clothing")) errors.push(`${p}.colour: like #3a6ad8, clothing only`);
+        if (x.glyph !== undefined && (!GLYPHS.includes(x.glyph as (typeof GLYPHS)[number]) || x.kind !== "furniture")) errors.push(`${p}.glyph: one of the furniture glyphs, furniture only`);
         if (typeof x.id !== "string" || !ID.test(x.id)) errors.push(`${p}.id: lower-case letters, digits and _ (max 32)`);
         else if (seen.has(x.id)) errors.push(`${p}.id: duplicate "${x.id}"`);
         else seen.add(x.id);
@@ -139,6 +170,8 @@ export function validatePack(raw: unknown): PackResult {
             night: x.night as boolean | undefined,
             deco: x.deco as number | undefined,
             museum: x.museum as boolean | undefined,
+            ...(typeof x.colour === "string" && COLOUR.test(x.colour) ? { colour: x.colour.toLowerCase() } : {}),
+            ...(GLYPHS.includes(x.glyph as (typeof GLYPHS)[number]) ? { glyph: x.glyph as string } : {}),
           });
         }
       });
@@ -155,9 +188,41 @@ export function validatePack(raw: unknown): PackResult {
       });
     }
   }
+  const looks: BuildingLook[] = [];
+  if (o.looks !== undefined) {
+    if (!Array.isArray(o.looks) || o.looks.length > MAX_LOOKS) errors.push(`pack.looks: list of at most ${MAX_LOOKS}`);
+    else {
+      const seen = new Set<string>();
+      o.looks.forEach((lk, i) => {
+        const p = `pack.looks[${i}]`;
+        if (!lk || typeof lk !== "object" || Array.isArray(lk)) return errors.push(`${p}: must be an object`);
+        const x = lk as Record<string, unknown>;
+        onlyKeys(x, ["id", "name", "base", "floors", "walls", "roof", "trim", "roofStyle", "awning", "sign"], p, errors);
+        if (typeof x.id !== "string" || !ID.test(x.id)) errors.push(`${p}.id: lower-case letters, digits and _ (max 32)`);
+        else if (seen.has(x.id)) errors.push(`${p}.id: duplicate "${x.id}"`);
+        else seen.add(x.id);
+        const nm = text(x.name, `${p}.name`, 40, errors);
+        if (!LOOK_BASES.includes(x.base as LookBase)) errors.push(`${p}.base: one of ${LOOK_BASES.join(", ")}`);
+        if (!Number.isInteger(x.floors) || (x.floors as number) < 1 || (x.floors as number) > 8) errors.push(`${p}.floors: whole number 1 to 8`);
+        for (const k of ["walls", "roof", "trim"]) if (typeof x[k] !== "string" || !COLOUR.test(x[k] as string)) errors.push(`${p}.${k}: a colour like #d8c8a8`);
+        for (const k of ["awning", "sign"]) if (x[k] !== undefined && x[k] !== null && (typeof x[k] !== "string" || !COLOUR.test(x[k] as string))) errors.push(`${p}.${k}: a colour or null`);
+        if (!ROOF_STYLES.includes(x.roofStyle as RoofStyle)) errors.push(`${p}.roofStyle: one of ${ROOF_STYLES.join(", ")}`);
+        if (typeof x.id === "string" && ID.test(x.id) && nm && LOOK_BASES.includes(x.base as LookBase) && ROOF_STYLES.includes(x.roofStyle as RoofStyle) && Number.isInteger(x.floors) && ["walls", "roof", "trim"].every((k) => typeof x[k] === "string" && COLOUR.test(x[k] as string)))
+          looks.push({ id: `${id}.${x.id}`, name: nm, base: x.base as LookBase, floors: Math.min(8, Math.max(1, x.floors as number)), walls: (x.walls as string).toLowerCase(), roof: (x.roof as string).toLowerCase(), trim: (x.trim as string).toLowerCase(), roofStyle: x.roofStyle as RoofStyle, awning: typeof x.awning === "string" && COLOUR.test(x.awning) ? x.awning.toLowerCase() : null, sign: typeof x.sign === "string" && COLOUR.test(x.sign) ? x.sign.toLowerCase() : null });
+      });
+    }
+  }
+  const radio: string[] = [];
+  if (o.radio !== undefined) {
+    if (!Array.isArray(o.radio) || o.radio.length > MAX_RADIO) errors.push(`pack.radio: list of at most ${MAX_RADIO} lines`);
+    else o.radio.forEach((l, i) => {
+      const v = text(l, `pack.radio[${i}]`, 140, errors);
+      if (v) radio.push(v);
+    });
+  }
   if (errors.length) return { ok: false, errors: errors.slice(0, 50) };
   if (requires.some((r) => r.id === id)) return { ok: false, errors: ["pack.requires: a pack cannot require itself"] };
-  return { ok: true, pack: { id, name, author, items, dialogue, packVersion, requires, minGame } };
+  return { ok: true, pack: { id, name, author, items, dialogue, packVersion, requires, minGame, looks, radio } };
 }
 
 /** -1, 0 or 1. */

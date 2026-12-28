@@ -24,6 +24,8 @@ export type Tool =
   | { type: "route"; line: number }
   | { type: "oneway" }
   | { type: "junction" }
+  // Phase 4, Y1: paint a pack building look onto buildings (null: back to the usual look).
+  | { type: "look"; look: string | null }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {

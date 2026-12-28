@@ -235,6 +235,9 @@ export class BoardInput {
       case "junction":
         game.message = game.cycleJunction(t.x, t.z);
         break;
+      case "look":
+        game.message = game.creator.apply(t.x, t.z, tool.look);
+        break;
       case "build":
         game.placeBuilding(tool.kind, t.x, t.z, this.rotation(tool.kind, t.x, t.z));
         // After placing your own house there is nothing more to place.

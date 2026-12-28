@@ -25,7 +25,7 @@ import { TreeLayer } from "../tree-layer";
 import { AmbientLife } from "../ambient";
 import { TerrainView } from "../terrain-view";
 import { AnimeAtmosphere, haloGeometry, type ShadowBudget } from "./atmosphere";
-import { buildAnimeModel, modelKey, type AnimeModel } from "./city-models";
+import { buildAnimeModel, modelKey, setCustomLooks, type AnimeModel } from "./city-models";
 import { CITY_SHADOWS } from "./config";
 import { signMaterial } from "./signs";
 import { createOutlineMaterial, createToonMaterial, toonUniforms, windUniforms } from "./toon";
@@ -293,6 +293,7 @@ export class AnimeCity {
   readonly fx = new WeatherFx();
   private casterGroup = new THREE.Group();
   private seenRevision = -1;
+  private seenLooks = -1;
   private seenHouseLevel = -1;
   private syncTimer = 0;
   private casterCentre = new THREE.Vector3(1e9, 0, 1e9);
@@ -410,13 +411,15 @@ export class AnimeCity {
       const list = lists[i];
       list.sort((a, b) => a.id - b.id);
       const level = city.myHouseLevel;
-      const sig = list.map((b) => `${b.id}.${b.kind}.${b.x}.${b.z}.${b.rot}.${b.variant}.${city.relief.level(b.x, b.z)}${b.kind === "myhouse" ? "." + level : ""}`).join("|");
+      const looks = this.game.creator;
+      const sig = list.map((b) => `${b.id}.${b.kind}.${b.x}.${b.z}.${b.rot}.${b.variant}.${city.relief.level(b.x, b.z)}${b.kind === "myhouse" ? "." + level : ""}${looks.applied.size ? "." + (looks.lookFor(b)?.index ?? "") : ""}`).join("|");
       if (sig === ch.signature) return;
       ch.signature = sig;
       ch.items = list.map((b) => {
         const t = city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))];
         const style = DISTRICTS[t]?.style ?? "suburb";
-        const variant = b.kind === "myhouse" ? level : b.variant % Math.max(1, CATALOG[b.kind].variants);
+        const custom = looks.applied.size ? looks.lookFor(b) : null;
+        const variant = custom ? 1000 + custom.index : b.kind === "myhouse" ? level : b.variant % Math.max(1, CATALOG[b.kind].variants);
         return { kind: b.kind, variant, style, x: b.x + b.w / 2, y: city.levelY(b.x, b.z), z: b.z + b.d / 2, rot: b.rot, hours: hoursCode(b.kind, b.id, b.x, b.z) };
       });
       this.dropSet(ch.near);
@@ -601,6 +604,14 @@ export class AnimeCity {
     const game = this.game;
     const t0 = performance.now();
     this.syncTimer -= dt;
+    // Pack building looks (phase 4, Y1): new looks rebuild their models; painted buildings resync their chunks.
+    if (game.creator.revision !== this.seenLooks) {
+      this.seenLooks = game.creator.revision;
+      setCustomLooks(game.creator.looks);
+      for (const k of [...this.models.keys()]) if (/^[a-z_]+:1\d{3}:/.test(k)) this.models.delete(k);
+      this.seenRevision = -1;
+      this.syncTimer = 0;
+    }
     if ((game.city.buildingsRevision !== this.seenRevision || game.city.myHouseLevel !== this.seenHouseLevel) && this.syncTimer <= 0) {
       this.seenRevision = game.city.buildingsRevision;
       this.seenHouseLevel = game.city.myHouseLevel;

@@ -1,8 +1,9 @@
 // Share codes (phase 3, J): blueprints, scenarios and postcard views as one line of text that can be pasted
 // into a chat or an e-mail. The JSON is compressed (deflate) and written in URL-safe base64 with a short
 // prefix for its kind. Decoding is bounded and the result is still checked by the usual parser for its kind.
-export type ShareKind = "blueprint" | "scenario" | "view";
-const PREFIX: Record<ShareKind, string> = { blueprint: "TCB1", scenario: "TCS1", view: "TCV1" };
+export type ShareKind = "blueprint" | "scenario" | "view" | "pack" | "campaign";
+/** Phase 4, Y2 adds content packs and campaigns. */
+const PREFIX: Record<ShareKind, string> = { blueprint: "TCB1", scenario: "TCS1", view: "TCV1", pack: "TCP1", campaign: "TCC1" };
 /** Longest code accepted, and largest unpacked text. */
 export const SHARE_MAX_CODE = 400_000;
 const SHARE_MAX_JSON = 2_000_000;

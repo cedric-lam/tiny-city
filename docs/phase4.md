@@ -1419,3 +1419,83 @@ the sheet says so. Every challenge passes, and each choice states its plus and m
 - Strikes and flu are not drawn in the town.
 - The classic look shows blackouts through the 4:00 window hours only; the glow dimming is in the anime
   atmosphere.
+
+## Checkpoint Y — creator tools and sharing
+
+### Y1 Creator studio: building, outfit, furniture, radio, quest and campaign editors, photo studio, packs and share codes (done; building looks are anime only)
+A new **Creator studio** sheet (side button). What you make goes into one content pack, "My creations". It uses
+the new **pack format 3**, data only, checked by the same validator as any pack (documented in
+`docs/content-packs.md`), and is installed in this browser.
+- **Buildings**: choose a base (homes, shops or offices), floors (1–8), wall, roof and trim colours, a flat,
+  gable or hipped roof, and an optional awning and lit sign board.
+  - **Paint** arms a tool: click buildings of that base to give them the look; another button gives them
+    back their usual look.
+  - The look is drawn by a new parametric model (`customLook` in `variants.ts`) in the anime city. The model
+    cache is rebuilt when looks change.
+  - Which building wears which look is saved by position in `ext.creator`, and dropped when the building goes.
+  - The classic look keeps the usual models.
+- **Outfits**: a name, a price and your own colour. The outfit goes into your bag; wearing it colours the
+  player figure.
+- **Furniture**: a name, a price, decoration points and one of 20 pictures. It goes into your bag and shows
+  in the home sheet.
+- **Radio**: up to 100 lines; the town radio reads one an hour.
+- **Quests**: a scenario editor with a name, description, days (or no limit), start money and up to ten goals
+  (residents, happiness, money, buildings, buildings of a kind, service coverage, land value). Play it now or
+  get its share code (`TCS1`).
+- **Campaigns**: paste up to ten quest codes to make a campaign. It is kept in this browser with a share code
+  (`TCC1`). "Play" starts the next chapter, and winning it opens the one after.
+- **Photo studio**: set the hour, weather and season and a caption, then photo mode opens. The postcard uses
+  the caption.
+- **Share**: a share code for the whole creations pack (`TCP1`) or the pack file. Pasting a pack or campaign
+  code installs it.
+
+### Y2 Statistics dashboard, replay, map export, printable guide, hot-seat co-op (done; co-op is partial)
+`src/game/records.ts` (saved in `ext.log`) and a new **Statistics** sheet.
+- **Long-term charts**: one sample a day for up to ten years across ten series:
+  - population, money, happiness, jobs;
+  - income, upkeep, buildings;
+  - visitors, biodiversity, emissions.
+
+  Up to three lines show at once, each on its own scale, with solid, dashed and dotted lines (colour is never
+  the only cue). The legend gives the range and today's value.
+- **Replay**:
+  - every building you place or remove is logged with its time, and the replay map shows the town at any
+    moment, with a slider and a play button;
+  - towns made in one go (generated or auto-grown) stand from the start rather than being logged building by
+    building, which keeps saves small;
+  - the newest 2,000 entries are saved at 12 bytes each, and an auto-grown 4,000-building demo city saves at
+    92 KB.
+- **Exports** (all made in the browser and saved as files; nothing is uploaded):
+  - statistics as CSV;
+  - a replay file (JSON: the map, the build log, the history);
+  - a map picture (PNG at 4 pixels a tile: terrain, roads, paths, trees, buildings by use).
+- **Printable town guide**: a new window with the map, the town in numbers, districts, sights, neighbours and
+  achievements, in the current language and with a Print button. Every name is set as text, never as HTML.
+- **Hot-seat co-op (partial)**: two named players share the city on one device and take turns of 1–30 days.
+  The turn passes by itself or with End turn, and a news line names who is next. Each building is credited to
+  the player whose turn it was, with counts in the sheet and colours in the replay. **There is no split screen
+  and no network play**; the sheet says so.
+
+### Y checks
+- **Tests**:
+  - `tests/game/creator.test.ts` (3 tests): format-3 validation (looks, radio, colours, glyphs, and what is
+    refused, including unknown fields, bad colours, a glyph that is not on the list, and v2 packs with looks);
+    painting a look, a wrong base, a save, a missing pack, removal and a damaged block; pack radio on the air;
+  - `tests/game/records.test.ts` (4 tests): the build log and the replay at three times; no double log after
+    a save; the history and CSV; a generated town not logged; co-op turns, credit and its save.
+
+  `sharing.test.ts` now treats format 4 as the future format. Unit tests: 281 (280 pass, 1 skipped).
+- **Browser checks**:
+  - `y1shot.mjs` (15 PASS): a look saved and painted onto a café by clicking it, outfit and furniture made,
+    radio lines, a quest played and shared, a campaign code, the pack code, Chinese and Japanese, the photo
+    studio opening photo mode, and a fresh browser installing the pack from its code;
+  - `y2shot.mjs` (10 PASS): charts from 31 days, the replay playing and scrubbing back, all three downloads,
+    the printable guide in a pop-up, co-op counts and End turn, and both languages.
+- QA sweep: 11 PASS with 376 named controls. Responsive check: nothing off-screen.
+- Screenshots: `docs/phase4/y1-look.png`, `y1-creator.png`, `y2-stats.png` and `y2-guide.png`.
+
+### Not done in Y
+- Building looks are not drawn in the classic look, and signs on looks have no text.
+- There is no in-game editor for terrain or map packs.
+- The replay is a 2D map, not a 3D playback.
+- Co-op is hot-seat only (see above).

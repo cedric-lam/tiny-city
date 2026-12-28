@@ -37,6 +37,8 @@ import { Culture } from "./culture";
 import { Media } from "./media";
 import { Governance } from "./governance";
 import { Challenge } from "./challenge";
+import { Creator } from "./creator";
+import { Records } from "./records";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -94,6 +96,8 @@ export class Game {
   readonly media: Media;
   readonly gov: Governance;
   readonly challenge: Challenge;
+  readonly creator: Creator;
+  readonly records: Records;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -174,6 +178,9 @@ export class Game {
     this.gov.addTrouble = (kind, id) => this.civics.addTrouble(kind, id, this.clock.day);
     this.gov.townNames = () => this.region.neighbours.map((n) => n.name);
     this.gov.reputation = (d) => (this.civics.reputation = Math.min(100, Math.max(0, this.civics.reputation + d)));
+    this.creator = new Creator(this.city);
+    this.records = new Records(this.city, this.sim);
+    this.records.extra = () => ({ tourists: this.culture.visitors, biodiversity: this.climate.biodiversity, emissions: this.climate.emissions });
     this.challenge = new Challenge(this.sim);
     this.challenge.read = () => ({ population: this.sim.population, happiness: this.sim.happiness, crisisDays: this.gov.crisisDays, reputation: this.civics.reputation, biodiversity: this.climate.biodiversity, culture: this.civics.culture });
     this.challenge.neighbours = () => this.region.neighbours.map((n) => ({ name: n.name, population: n.population, spec: n.spec }));
@@ -204,7 +211,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records);
   }
 
   update(dt: number): void {
@@ -221,6 +228,9 @@ export class Game {
         }
       }
     }
+    // Phase 4, Y2: log buildings as they appear and go, for replays (auto-grow is taken as it stands).
+    if (this.autoGrowing) this.records.rebase();
+    else this.records.watch(this.clock.day, this.clock.hour);
     this.transit.update(dt);
     this.ferries.update(dt);
     this.traffic.update(dt);
@@ -268,6 +278,9 @@ export class Game {
       this.gov.update(c.day);
       for (const n of this.gov.takeNews()) this.sim.post(n.key, n.vars);
       this.challenge.update(c.day);
+      this.creator.update(c.day);
+      this.records.update(c.day);
+      for (const n of this.records.takeNews()) this.sim.post(n.key, n.vars);
       for (const n of this.challenge.takeNews()) this.sim.post(n.key, n.vars);
       this.homeplan.update(c.day);
       for (const n of this.homeplan.takeNews()) this.sim.post(n.key, n.vars);
@@ -278,6 +291,7 @@ export class Game {
     this.activities.events = eventsOn(c.dayOfYear).filter((e) => e.stalls).map((e) => e.id);
     this.activities.update(this.lastHours, c.day, this.player.x, this.player.z, this.player.active);
     const outcome = this.scenario.check(c.day);
+    if (outcome) this.onScenarioEnd(outcome);
     if (outcome) this.message = { ok: outcome === "won", message: outcome === "won" ? `Scenario complete: ${this.scenario.active!.scenario.name}!` : `Time is up for ${this.scenario.active!.scenario.name}. Try again or keep building.` };
     if (this.activities.lastMessage) {
       this.message = this.activities.lastMessage;
@@ -403,6 +417,9 @@ export class Game {
     this.sim.money = Math.round(this.sim.money * (1 + Math.min(0.6, 0.2 * this.challenge.ngPlus)));
     return true;
   }
+
+  /** Set by the UI: a scenario was won or lost (phase 4, Y: custom campaigns move on). */
+  onScenarioEnd: (outcome: "won" | "lost") => void = () => {};
 
   /** Day of the year of any day (the clock's rule). */
   dayOfYearOn(day: number): number {

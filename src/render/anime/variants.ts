@@ -629,3 +629,22 @@ export function ryokan(c: Ctx): void {
     }
   }
 }
+
+/** A pack building look (phase 4, Y1): a body of `floors` storeys on the footprint, windows, a flat, gable or
+ *  hipped roof, an optional awning and sign board, in the look's colours. */
+export function customLook(c: Ctx, look: { floors: number; walls: string; roof: string; trim: string; roofStyle: string; awning: string | null; sign: string | null }, w: number, d: number): void {
+  const { s, f, detail } = c;
+  const col = (h: string) => parseInt(h.slice(1), 16);
+  const walls = col(look.walls), roof = col(look.roof), trim = col(look.trim);
+  flat(f, -w / 2 + 0.01, -d / 2 + 0.01, w / 2 - 0.01, d / 2 - 0.01, 0.02, 0xc8c4bc);
+  const bw = w - 0.2, bd = d - 0.3, fh = 0.32, h = look.floors * fh;
+  s.box(0, 0.02, -0.05, bw, h, bd, walls, { top: look.roofStyle === "flat" ? roof : walls });
+  if (detail) for (let k = 1; k < look.floors; k++) s.box(0, 0.02 + k * fh, -0.05, bw + 0.01, 0.025, bd + 0.01, trim);
+  bodyWindows(c, 0, -0.05, bw, bd, 0.02, look.floors, fh, lod(c, [Math.max(1, Math.round(bw * 2)), Math.max(1, Math.round(bd * 1.5)), Math.max(1, Math.round(bw * 2)), Math.max(1, Math.round(bd * 1.5))]), 0.5);
+  const top = 0.02 + h;
+  if (look.roofStyle === "gable") s.gable(0, top, -0.05, bw + 0.12, bd + 0.12, Math.min(0.5, bw * 0.3), roof, bw < bd, walls);
+  else if (look.roofStyle === "hip") hipRoof(s, 0, top, -0.05, bw + 0.12, bd + 0.12, Math.min(0.45, Math.min(bw, bd) * 0.35), roof);
+  else s.box(0, top, -0.05, bw + 0.04, 0.05, bd + 0.04, trim);
+  if (look.awning) s.box(0, 0.36, bd / 2 - 0.05 + 0.12, bw * 0.9, 0.04, 0.26, col(look.awning));
+  if (look.sign) faceQuad(f, 0, 0, bd / 2 - 0.05 + 0.005, -bw * 0.3, bw * 0.3, Math.min(h - 0.05, 0.42), Math.min(h, 0.62), col(look.sign), A_GLOW_LIGHT, 0.006);
+}

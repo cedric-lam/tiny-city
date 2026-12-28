@@ -438,7 +438,8 @@ export class CityRenderer {
     const c = this.game.city;
     const i = c.inBounds(Math.floor(p.x), Math.floor(p.z)) ? c.index(Math.floor(p.x), Math.floor(p.z)) : -1;
     const ground = (i < 0 ? 0 : c.roads[i] === BRIDGE ? 0.16 : c.roads[i] ? 0.03 : 0) + c.surfaceY(p.x, p.z);
-    this.playerLayer.update(p, this.game.life.outfit, dt, ground);
+    const out = this.game.life.outfit;
+    this.playerLayer.update(p, out, dt, ground, out ? this.game.life.extraItems.find((i) => i.id === out)?.colour : undefined);
     this.activityLayer.reducedMotion = this.reducedMotion;
     this.activityLayer.update(c, this.game.activities, p, dt);
     if (!this.walkSaved) return;
