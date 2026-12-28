@@ -33,6 +33,8 @@ import { CAREER_PLACES, Economy } from "./economy";
 import { Folk, roleOf } from "./folk";
 import { HomePlan } from "./homeplan";
 import { Climate } from "./climate";
+import { Culture } from "./culture";
+import { Media } from "./media";
 import type { Line } from "./life";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -85,6 +87,8 @@ export class Game {
   readonly folk: Folk;
   readonly homeplan: HomePlan;
   readonly climate: Climate;
+  readonly culture: Culture;
+  readonly media: Media;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -148,6 +152,17 @@ export class Game {
     this.activities.clearNight = (day) => this.climate.clearNight(day);
     this.activities.auroraOn = (day) => this.climate.auroraOn(day);
     this.calendar.auroraOn = (day) => this.climate.auroraOn(day);
+    this.culture = new Culture(this.city, this.sim);
+    this.culture.dayOfYear = (day) => this.dayOfYearOn(day);
+    this.culture.tourists = () => this.civics.tourists + this.climate.natureVisitors;
+    this.culture.culture = () => this.civics.culture;
+    this.culture.walked = () => this.activities.stats.walked;
+    this.culture.onFinish = () => this.activities.stats.marathons++;
+    this.culture.teamCode = (team) => (team === 0 ? "us" : team <= 4 ? `t${this.region.neighbours[team - 1]?.name ?? 0}` : `x${team - 5}`);
+    this.media = new Media(this.sim, this.life, this.culture);
+    this.media.forecastFn = (day) => ({ day, weather: this.calendar.weather(day, this.dayOfYearOn(day)), spell: this.climate.extremeOn(day) });
+    this.media.events = () => this.folk.events;
+    this.media.stats = () => ({ congestion: this.traffic.congestion(), happiness: this.sim.happiness, biodiversity: this.climate.biodiversity, clean: this.climate.cleanShare, population: this.sim.population });
     this.homeplan = new HomePlan(this.city, this.life);
     this.homeplan.growing = () => !!this.activities.garden;
     this.activities.floorCount = () => this.homeplan.floors;
@@ -175,7 +190,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media);
   }
 
   update(dt: number): void {
@@ -233,6 +248,9 @@ export class Game {
       for (const n of this.folk.takeNews()) this.sim.post(n.key, n.vars);
       this.climate.update(c.day);
       for (const n of this.climate.takeNews()) this.sim.post(n.key, n.vars);
+      this.culture.update(c.day);
+      for (const n of this.culture.takeNews()) this.sim.post(n.key, n.vars);
+      this.media.update(c.day);
       this.homeplan.update(c.day);
       for (const n of this.homeplan.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;

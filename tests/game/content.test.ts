@@ -8,6 +8,7 @@ import { BRAND_NAMES, CAREERS, MARKETS, SECTORS, UPGRADES } from "../../src/game
 import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
 import { ROOM_KINDS } from "../../src/game/homeplan";
 import { EXTREMES } from "../../src/game/climate";
+import { FESTIVALS, GENRES, TITLE_WORDS } from "../../src/game/culture";
 
 // Node's fs, loaded at run time (the project's type settings are for the browser).
 const fsName = "node:fs";
@@ -62,6 +63,20 @@ describe("content (phase 4, N3)", () => {
     for (const m of MAP_STYLES) keys.push(`gen.mapStyle.${m}`);
     keys.push("act.onsen", "act.camp");
     for (const a of ACHIEVEMENTS) keys.push(`ach.${a.id}`);
+    // Phase 4, W: culture, sport, tourism and media.
+    for (const k of ["university", "theatre", "cinema", "stadium", "hotel", "ryokan"]) keys.push(`kind.${k}`);
+    for (const g of GENRES) keys.push(`genre.${g}`);
+    for (let i = 0; i < TITLE_WORDS; i++) keys.push(`title.adj.${i}`, `title.noun.${i}`);
+    for (let i = 0; i < 3; i++) keys.push(`league.extra.${i}`);
+    for (const f of Object.keys(FESTIVALS)) keys.push(`fest.${f}`, `news.fest.${f}`, `feed.fest.${f}`);
+    for (const tp of ["onsen", "food", "views", "transport", "crowds", "stay", "culture"]) keys.push(`review.${tp}.good`, `review.${tp}.bad`);
+    for (const w of ["clear", "cloudy", "rain", "snow", ...EXTREMES]) keys.push(`tv.weather.${w}`);
+    for (const e of EXTREMES) keys.push(`feed.${e}`, `forecast.${e}`);
+    for (const w of ["clear", "cloudy", "rain", "snow"]) keys.push(`feed.weather.${w}`);
+    const media = readFileSync("src/game/media.ts", "utf8");
+    for (const m of media.matchAll(/"((?:feed|tv)\.[a-zA-Z]+)"/g)) keys.push(m[1]);
+    for (const ty of ["wedding", "baby", "dating", "newcomer"]) keys.push(`feed.${ty}`);
+    for (const tab of ["paper", "tv", "feed", "forecast"]) keys.push(`media.tab.${tab}`);
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();

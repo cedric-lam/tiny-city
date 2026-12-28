@@ -1222,3 +1222,92 @@ Both parts are done: V1 (climate, energy, floods, heat and nature) and V2 (natur
 waterfalls, trails, camping, stars and the aurora). The view costs only appear on the days that need them: the
 flood layer (storm days) and the aurora (aurora nights) are hidden otherwise. Waterfalls are one small static
 mesh. Unit tests: 256 pass, 1 skipped.
+
+## Checkpoint W — culture, sport, events, tourism and media
+
+### W1 Culture and sport (done)
+`src/game/culture.ts` (saved in `ext.culture`) adds six new kinds, with anime and classic models: University
+(4×3, education radius 40), Theatre, Cinema, Stadium (5×4), Hotel and Ryokan inn. Everything is invented and
+generic.
+- **Shows**: each theatre puts on a play a week and each cinema shows a film a week. Titles are built from
+  translated word lists (for example “The Lonely Orchestra”), and the genres are comedy, drama, musical,
+  animation, mystery and documentary. The evening audience follows happiness and culture, and tickets add a
+  little income.
+- **League**: eight teams play a double round robin over 14 Sundays:
+  - Tiny City FC;
+  - four teams named after the neighbouring towns ("Hoshizora United");
+  - three invented clubs.
+
+  The table counts points, goal difference and goals. Tiny City FC gets stronger with a stadium, a happier
+  and bigger town, and a university. A home game at the stadium brings a paying crowd. Results, the title and
+  the season's end go into the news.
+- **Town marathon**: each year in late October, if the town has 150 road tiles. Runners come from residents
+  and visitors. You can sign up in the last two weeks (Culture and tourism sheet). On race day, walking 100
+  tiles in walk mode finishes it, with a news line and the "Marathoner" achievement.
+- **Town festivals**: arts (needs a theatre or museum), music (stadium, plaza or park) and film (cinema), three
+  days each. They are generic and not tied to any religion or real event; the seasonal festivals from phase 3
+  are unchanged. They bring visitors, income and a little happiness.
+
+### W2 Tourism (done)
+- **Beds**: a hotel has 120 and a ryokan 40. Up to 60 % of visitors stay the night if there is a bed, and
+  spend 10 each against 2 for day-trippers (taxed at the city's rate).
+- **Visitors** are the phase-3 tourists plus the V2 nature visitors, festival visitors and marathon runners.
+- **Reviews**: one a day, 1–5 stars.
+  - The rating follows attractions, transport coverage, happiness, crowding and full beds.
+  - Topics are the hot spring, food, views, culture, transport, the stay and the crowds.
+  - The sheet shows the average rating and the last reviews.
+- **Overtourism**: above 40 visitors for every 100 residents, residents lose up to 5 points of happiness, with a
+  news line at most once a month. Two new policies trade it off:
+  - **Visitor cap**: at most 40 visitors per 100 residents, so less income;
+  - **Tourist tax**: +2 a night from each guest and 10 % fewer visitors.
+- Income and happiness reach the city through `sim.cultureIncome` and `sim.cultureHappiness`.
+
+### W3 Media (done)
+`src/game/media.ts` (the feed is saved in `ext.media`) and a new **Media** sheet with four tabs:
+- **Paper** ("The Tiny Times"):
+  - the headline is the biggest news of the last two days (floods, a title and overtourism first);
+  - four more stories;
+  - a three-day weather forecast, the league leaders, our position and a visitor review.
+- **TV** (tonight's guide):
+  - 18:00 the news;
+  - 18:30 tomorrow's weather, with storm, heatwave and cold-snap warnings;
+  - 19:00 a quiz;
+  - 20:00 the match on Sundays, or the week's film;
+  - 21:30 a nature film with the biodiversity score.
+- **Town feed**: a gentle social-media parody. Each morning two to four posts come from named residents about
+  the weather and spells, traffic, crowds, festivals, the match, the film, reviews, weddings, babies and
+  newcomers, clean power, the mood, the shop cat and lunch, with hashtags and likes. All of it is invented,
+  with no real accounts or services, and the sheet says so.
+- **Forecast**: five days of weather with spells, plus what is coming up: the next match, the marathon,
+  festivals, the home contest and the election.
+
+### W checks
+- **Balance** (60-day harness against V1):
+  - zoner and builder changed by under 2 % net, with the same population;
+  - the spender now also builds the new civic kinds, so it earned +27 % to +44 % net on two seeds and
+    −1 % on the third, with population −6 % to +17 %;
+  - autogrow +3 %;
+  - no new soft-locks; the Challenging stalls are unchanged.
+- **Tests**: `tests/game/culture.test.ts` (7 tests):
+  - weekly shows and audiences only with venues;
+  - fixtures: every team plays once a round and every pair meets home and away;
+  - a season: a full table, points adding up, a champion, a new season, the stadium's strength and crowd;
+  - the marathon: roads, the sign-up window, finishing on foot and the achievement;
+  - festivals needing a venue;
+  - tourism: beds, stayers, overtourism, the cap and the tax, star bounds;
+  - media: the headline order, the forecast matching the calendar, TV slots, the feed's size and authors,
+    the save, and damaged blocks.
+
+  `content.test.ts` checks every genre, title word, team, festival, review, TV, feed, forecast and tab key in
+  three languages.
+- The browser check (`wshot.mjs`, 10 PASS) placed all six kinds, ran two months of mornings, and read the
+  Culture sheet (shows, table, marathon, tourism), the visitor-cap toggle and all four Media tabs, in English,
+  Chinese and Japanese with no raw keys.
+- QA sweep: 11 PASS with 316 named controls. Responsive check: nothing off-screen on phone, tablet or desktop.
+- Screenshots: `docs/phase4/w-buildings.png`, `w-culture.png`, `w-paper.png` and `w-feed.png`.
+
+### Not done in W
+- There are no crowds of people drawn at matches, shows or the marathon, and no race route on the roads.
+- University students are not modelled apart from education coverage and team strength.
+- Hotels have no prices, staff or individual reviews; reviews are about the town.
+- TV and the paper are text, not pictures or video.

@@ -539,3 +539,93 @@ export function campsite(c: Ctx): void {
     lantern(c, -0.85, 0.44, 0.85, 0.04);
   }
 }
+
+/** University (phase 4, W1): a main hall with a clock tower, two wings round a lawn, and trees. */
+export function university(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.99, -1.49, 1.99, 1.49, 0.02, 0xd8d0c0);
+  flat(f, -1.0, -0.2, 1.0, 1.2, 0.025, 0x7aa860);
+  s.box(0, 0.02, -0.95, 2.6, 0.9, 0.9, 0xc87a5a, { top: 0x5a4a4a });
+  bodyWindows(c, 0, -0.95, 2.6, 0.9, 0.02, 3, 0.3, lod(c, [6, 2, 6, 2]), 0.5);
+  s.box(0, 0.92, -0.95, 0.5, 0.9, 0.5, 0xc87a5a);
+  s.pyramid(0, 1.82, -0.95, 0.6, 0.6, 0.4, 0x4a5262);
+  faceQuad(f, 0, 0, -0.69, -0.14, 0.14, 1.25, 1.53, 0xf8f4e8, A_GLOW_LIGHT, 0.006);
+  for (const x of [-1.6, 1.6]) {
+    s.box(x, 0.02, 0.3, 0.7, 0.6, 1.9, 0xd8c8b0, { top: 0x5a4a4a });
+    bodyWindows(c, x, 0.3, 0.7, 1.9, 0.02, 2, 0.3, lod(c, [1, 4, 1, 4]), 0.5);
+  }
+  if (detail) for (const [x, z] of [[-0.6, 0.5], [0.6, 0.5], [0, 1.0]] as const) roundTree(c, x, z, 0.9);
+}
+
+/** Theatre (phase 4, W1): a pale facade with columns and a lit marquee. */
+export function theatre(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xd8d0c0);
+  s.box(0, 0.02, -0.15, 1.8, 0.95, 1.5, 0xe8dcc8, { top: 0x6a5a5a });
+  s.gable(0, 0.97, -0.15, 1.9, 1.6, 0.3, 0x8a3a3a);
+  for (let k = 0; k < (detail ? 5 : 3); k++) s.cylinder(-0.7 + (k * 1.4) / ((detail ? 5 : 3) - 1), 0.02, 0.72, 0.05, 0.05, 0.6, 6, 0xf4f0e8);
+  s.box(0, 0.62, 0.72, 1.7, 0.08, 0.2, 0xe8dcc8);
+  faceQuad(f, 0, 0, 0.606, -0.6, 0.6, 0.66, 0.82, 0xffd070, A_GLOW_LIGHT, 0.01);
+  faceQuad(f, 0, 0, 0.601, -0.25, 0.25, 0.02, 0.45, 0x5a2a2a, A_GLOW_LIGHT, 0.006);
+  glow(c, 0, 0.75, 0.85, 0.6, 0xffd890);
+}
+
+/** Cinema (phase 4, W1): a box with a big lit sign and poster frames. */
+export function cinema(c: Ctx): void {
+  const { s, f } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xc8c4bc);
+  s.box(0, 0.02, -0.1, 1.8, 0.85, 1.6, 0x3a3e4a, { top: 0x2a2e36 });
+  s.box(0, 0.87, 0.6, 1.2, 0.35, 0.08, 0x2a2e36);
+  faceQuad(f, 0, 0, 0.645, -0.55, 0.55, 0.9, 1.18, 0xff6a8a, A_GLOW_LIGHT, 0.006);
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) faceQuad(f, 0, x, 0.701, -0.13, 0.13, 0.2, 0.6, x < 0 ? 0x8ad0ff : 0xffe08a, A_GLOW_LIGHT, 0.006);
+  glow(c, 0, 1.0, 0.8, 0.7, 0xff90b0);
+}
+
+/** Stadium (phase 4, W1): stands round a green pitch with lines, and four floodlight towers. */
+export function stadium(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -2.49, -1.99, 2.49, 1.99, 0.02, 0xb8b4aa);
+  flat(f, -1.7, -1.2, 1.7, 1.2, 0.03, 0x4a9a4a);
+  if (detail) {
+    flat(f, -0.02, -1.2, 0.02, 1.2, 0.035, 0xf4f4f0);
+    flat(f, -1.7, -1.2, 1.7, -1.17, 0.035, 0xf4f4f0);
+    flat(f, -1.7, 1.17, 1.7, 1.2, 0.035, 0xf4f4f0);
+  }
+  for (const [x, z, w, d] of [[0, -1.6, 4.6, 0.7], [0, 1.6, 4.6, 0.7], [-2.15, 0, 0.6, 2.5], [2.15, 0, 0.6, 2.5]] as const) {
+    s.box(x, 0.02, z, w, 0.5, d, 0xd8dce0, { top: 0x5a7ab8 });
+  }
+  s.box(0, 0.52, -1.75, 3.0, 0.08, 0.5, 0xe8ecf0);
+  for (const [x, z] of [[-2.2, -1.7], [2.2, -1.7], [-2.2, 1.7], [2.2, 1.7]] as const) {
+    s.box(x, 0.02, z, 0.08, 1.6, 0.08, 0x9a9a9a);
+    s.box(x, 1.6, z, 0.3, 0.15, 0.1, 0xf4f4f4, { glow: A_GLOW_LIGHT });
+  }
+}
+
+/** Hotel (phase 4, W2): a tall tower with a canopy and a lit name board. */
+export function hotel(c: Ctx): void {
+  const { s, f } = c;
+  flat(f, -0.99, -0.99, 0.99, 0.99, 0.02, 0xc8c4bc);
+  s.box(0, 0.02, -0.1, 1.5, 2.6, 1.3, 0xe8e4dc, { top: 0x8a8a8a });
+  bodyWindows(c, 0, -0.1, 1.5, 1.3, 0.3, 7, 0.32, lod(c, [4, 3, 4, 3]), 0.6, true);
+  s.box(0, 0.4, 0.65, 0.9, 0.05, 0.3, 0x3a3e4a);
+  faceQuad(f, 0, 0, 0.551, -0.4, 0.4, 2.3, 2.5, 0xffe8b0, A_GLOW_LIGHT, 0.006);
+  faceQuad(f, 0, 0, 0.551, -0.3, 0.3, 0.02, 0.36, 0xfff4d8, A_GLOW_LIGHT, 0.006);
+}
+
+/** Ryokan (phase 4, W2): a low wooden inn with a hipped roof, a garden and lanterns. */
+export function ryokan(c: Ctx): void {
+  const { s, f, detail } = c;
+  flat(f, -1.49, -0.99, 1.49, 0.99, 0.02, 0xc8bca4);
+  s.box(-0.3, 0.02, -0.25, 2.2, 0.55, 1.2, 0x8a6a4a, { top: 0x5a4636 });
+  hipRoof(s, -0.3, 0.57, -0.25, 2.4, 1.4, 0.35, 0x4a4e5a);
+  for (let k = 0; k < 4; k++) faceQuad(f, 0, -1.1 + k * 0.53, 0.351, -0.18, 0.18, 0.12, 0.42, 0xfff0c8, A_GLOW_LIGHT, 0.006);
+  flat(f, 0.95, -0.6, 1.4, 0.8, 0.03, 0x6a9a5a);
+  if (detail) {
+    roundTree(c, 1.2, -0.4, 0.7);
+    s.ball(1.15, 0.05, 0.5, 0.12, 0x8a8a80, { rings: 3, segments: 6, sy: 0.6 });
+    for (const x of [-1.2, 0.6]) {
+      s.box(x, 0.02, 0.75, 0.03, 0.32, 0.03, 0x5a4636);
+      lantern(c, x, 0.36, 0.75, 0.04);
+    }
+  }
+}

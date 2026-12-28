@@ -558,6 +558,38 @@ function service(kind: BuildingKind, detail: boolean): Shape {
       for (const x of [0.95, 1.25]) s.box(x, 0.02, -0.8, 0.22, 2.3, 0.22, 0xd8d8d4, { top: 0xd84a3a });
       s.box(0.9, 0.02, 0.75, 0.6, 0.5, 0.6, 0xc8c8c0);
       break;
+    case "university":
+      lot(s, 4, 3, C.paving);
+      s.box(0, 0.02, -0.95, 2.6, 0.9, 0.9, 0xc87a5a, { glow: GLOW_FLATS, top: 0x5a4a4a });
+      s.box(0, 0.92, -0.95, 0.5, 0.9, 0.5, 0xc87a5a);
+      for (const x of [-1.6, 1.6]) s.box(x, 0.02, 0.3, 0.7, 0.6, 1.9, 0xd8c8b0, { glow: GLOW_FLATS, top: 0x5a4a4a });
+      s.box(0, 0.02, 0.5, 1.8, 0.02, 1.3, 0x7aa860);
+      break;
+    case "theatre":
+      lot(s, 2, 2, C.paving);
+      s.box(0, 0.02, -0.15, 1.8, 0.95, 1.5, 0xe8dcc8, { glow: GLOW_HOUSE, top: 0x6a5a5a });
+      s.gable(0, 0.97, -0.15, 1.9, 1.6, 0.3, 0x8a3a3a);
+      s.box(0, 0.62, 0.72, 1.7, 0.18, 0.2, 0xffd070, { glow: GLOW_LIGHT });
+      break;
+    case "cinema":
+      lot(s, 2, 2, C.paving);
+      s.box(0, 0.02, -0.1, 1.8, 0.85, 1.6, 0x3a3e4a, { top: 0x2a2e36 });
+      s.box(0, 0.87, 0.6, 1.2, 0.35, 0.08, 0xff6a8a, { glow: GLOW_LIGHT });
+      break;
+    case "stadium":
+      lot(s, 5, 4, C.paving);
+      s.box(0, 0.02, 0, 3.4, 0.02, 2.4, 0x4a9a4a);
+      for (const [x, z, w, d] of [[0, -1.6, 4.6, 0.7], [0, 1.6, 4.6, 0.7], [-2.15, 0, 0.6, 2.5], [2.15, 0, 0.6, 2.5]] as const) s.box(x, 0.02, z, w, 0.5, d, 0xd8dce0, { top: 0x5a7ab8 });
+      break;
+    case "hotel":
+      lot(s, 2, 2, C.paving);
+      s.box(0, 0.02, -0.1, 1.5, 2.6, 1.3, 0xe8e4dc, { glow: GLOW_FLATS, top: 0x8a8a8a });
+      break;
+    case "ryokan":
+      lot(s, 3, 2, C.paving);
+      s.box(-0.3, 0.02, -0.25, 2.2, 0.55, 1.2, 0x8a6a4a, { glow: GLOW_HOUSE });
+      s.gable(-0.3, 0.57, -0.25, 2.4, 1.4, 0.35, 0x4a4e5a);
+      break;
     case "onsen":
       lot(s, 2, 2, C.paving);
       s.box(-0.45, 0.02, -0.35, 0.95, 0.55, 1.2, 0x8a6a4a, { glow: GLOW_HOUSE });
@@ -630,7 +662,7 @@ function service(kind: BuildingKind, detail: boolean): Shape {
   return s;
 }
 
-const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark", "wind", "gasplant", "floodwall", "onsen", "reserve", "campsite"]);
+const SERVICE_KINDS = new Set<BuildingKind>(["school", "clinic", "fire", "police", "library", "power", "water", "recycling", "station", "busstop", "plaza", "pier", "harbour", "tvtower", "temple", "telecom", "shrine", "nightmarket", "port", "airport", "tramstop", "subway", "monorail", "cablecar", "carpark", "wind", "gasplant", "floodwall", "onsen", "reserve", "campsite", "university", "theatre", "cinema", "stadium", "hotel", "ryokan"]);
 
 /** Build the model for one kind and variant. For "myhouse" the variant is the level (1 to 4). */
 /** Looks the classic models have per kind; newer variants (phase 4, N1, anime look only) reuse these. */

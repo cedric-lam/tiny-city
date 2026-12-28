@@ -87,6 +87,7 @@ interface Stats {
   baths: number;
   stars: number;
   auroras: number;
+  marathons: number;
 }
 
 export const ACHIEVEMENTS: Achievement[] = [
@@ -112,6 +113,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "onsenLover", stat: "baths", target: 3 },
   { id: "stargazer", stat: "stars", target: 3 },
   { id: "auroraHunter", stat: "auroras", target: 1 },
+  // Phase 4, W1.
+  { id: "marathoner", stat: "marathons", target: 1 },
 ];
 /** A hot-spring bath (once a day). */
 export const BATH_PRICE = 200;
@@ -173,7 +176,7 @@ export class Activities implements GameSystem {
   constructor(private city: City, private life: Life) {}
 
   static zero(): Stats {
-    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0, stalls: 0, baths: 0, stars: 0, auroras: 0 };
+    return { walked: 0, litter: 0, treasure: 0, photos: 0, deliveries: 0, shifts: 0, harvests: 0, cooked: 0, crafted: 0, species: 0, wishes: 0, pet: 0, stalls: 0, baths: 0, stars: 0, auroras: 0, marathons: 0 };
   }
 
   /** Where the hunt is centred: your house, or Downtown. */

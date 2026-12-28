@@ -11,6 +11,7 @@ import { CITY_GOALS, STAGES, STAGE_REWARD } from "../game/goals";
 import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
 import { icon } from "./icons";
+import { teamName } from "./culture-text";
 
 const SERVICE_KEYS: Record<string, StringKey> = {
   power: "svc.power", water: "svc.water", waste: "svc.waste", fire: "svc.fire", health: "svc.health", education: "svc.education",
@@ -28,6 +29,7 @@ export function newsText(n: NewsItem): string {
   if (typeof v.town === "number") v.town = t(`region.town.${v.town}` as StringKey);
   if (typeof v.career === "string") v.career = t(`career.${v.career}` as StringKey);
   if (typeof v.venue === "string") v.venue = kindName(v.venue);
+  if (v.team !== undefined) v.team = teamName(v.team);
   const key = n.key as StringKey;
   return t(key, v);
 }

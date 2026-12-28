@@ -48,7 +48,14 @@ export type BuildingKind =
   | "floodwall"
   | "onsen"
   | "reserve"
-  | "campsite";
+  | "campsite"
+  // Phase 4, W: culture, sport and tourism.
+  | "university"
+  | "theatre"
+  | "cinema"
+  | "stadium"
+  | "hotel"
+  | "ryokan";
 
 export type Category = "homes" | "work" | "shops" | "civic" | "services";
 
@@ -137,6 +144,13 @@ export const CATALOG: Record<BuildingKind, BuildingSpec> = {
   onsen: { kind: "onsen", label: "Hot spring", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 25, cost: 9000, upkeep: 10, jobs: 6, service: { type: "parks", radius: 8 }, unlock: 300 },
   reserve: { kind: "reserve", label: "Nature reserve", category: "civic", w: 4, d: 4, variants: 1, residents: 0, visitors: 15, cost: 6000, upkeep: 6, jobs: 2, service: { type: "parks", radius: 14 }, unlock: 200 },
   campsite: { kind: "campsite", label: "Campsite", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 12, cost: 2500, upkeep: 3, jobs: 1 },
+  // Phase 4, W: culture, sport and places to stay.
+  university: { kind: "university", label: "University", category: "services", w: 4, d: 3, variants: 1, residents: 0, visitors: 30, cost: 30000, upkeep: 45, jobs: 60, service: { type: "education", radius: 40 }, unlock: 2000 },
+  theatre: { kind: "theatre", label: "Theatre", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 30, cost: 9000, upkeep: 12, jobs: 10, unlock: 500 },
+  cinema: { kind: "cinema", label: "Cinema", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 35, cost: 7000, upkeep: 8, jobs: 8, unlock: 300 },
+  stadium: { kind: "stadium", label: "Stadium", category: "civic", w: 5, d: 4, variants: 1, residents: 0, visitors: 120, cost: 35000, upkeep: 50, jobs: 40, unlock: 3000 },
+  hotel: { kind: "hotel", label: "Hotel", category: "civic", w: 2, d: 2, variants: 1, residents: 0, visitors: 20, cost: 12000, upkeep: 10, jobs: 25, unlock: 800 },
+  ryokan: { kind: "ryokan", label: "Ryokan inn", category: "civic", w: 3, d: 2, variants: 1, residents: 0, visitors: 15, cost: 10000, upkeep: 8, jobs: 12, unlock: 500 },
 };
 
 export const BUILDING_KINDS = Object.keys(CATALOG) as BuildingKind[];

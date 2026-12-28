@@ -161,6 +161,16 @@
       .sheet-body { overflow: auto; padding: 8px 14px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 18px; align-content: start; }
       .sheet section h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin: 8px 0 6px; }
       .sheet section h3 { font-size: 12px; font-weight: 600; color: var(--text-dim); margin: 8px 0 4px; }
+      table.league { border-collapse: collapse; width: 100%; font-size: 12px; margin: 4px 0; }
+      table.league th, table.league td { padding: 2px 4px; text-align: right; border-bottom: 1px solid rgba(140,160,190,0.15); }
+      table.league th:nth-child(2), table.league td:nth-child(2) { text-align: left; }
+      table.league tr.us td { color: var(--accent, #f0c060); font-weight: 600; }
+      .sheet .tabs { padding: 6px 14px 0; gap: 6px; }
+      .sheet .tabs button[aria-selected="true"] { outline: 2px solid var(--accent, #6aa8ff); }
+      .sheet .masthead { font-family: Georgia, "Times New Roman", serif; font-size: 20px; letter-spacing: 0.02em; text-transform: none; color: var(--text); }
+      .sheet .headline { font-size: 15px; color: var(--text); }
+      .sheet .post { border: 1px solid rgba(140,160,190,0.18); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+      .sheet .post .who { font-size: 12px; color: var(--text-dim); }
       .sheet .kv { display: flex; justify-content: space-between; padding: 2px 0; }
       .sheet .bar { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 8px; margin: 3px 0; }
       .sheet .bar .track { position: relative; height: 8px; background: #1a2232; border-radius: 4px; overflow: hidden; }

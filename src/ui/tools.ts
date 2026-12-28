@@ -92,11 +92,11 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
     title: "pal.shops",
     buttons: [build("shop_clothing", "👗"), build("shop_furniture", "🛋"), build("shop_appliance", "📺"), build("cafe", "☕"), build("bakery", "🥐"), build("grocery", "🥬"), build("bookshop", "📚")],
   },
-  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲"), build("temple", "⛩"), build("shrine", "⛩"), build("nightmarket", "🏮"), build("tvtower", "🗼"), build("onsen", "♨"), build("reserve", "🦉"), build("campsite", "⛺")] },
+  { title: "pal.civic", buttons: [build("bank", "🏦"), build("museum", "🏛"), build("park", "⛲", "6"), build("plaza", "⛲"), build("temple", "⛩"), build("shrine", "⛩"), build("nightmarket", "🏮"), build("tvtower", "🗼"), build("onsen", "♨"), build("reserve", "🦉"), build("campsite", "⛺"), build("theatre", "🎭"), build("cinema", "🎬"), build("stadium", "🏟"), build("hotel", "🏨"), build("ryokan", "🏯")] },
   {
     title: "pal.services",
     buttons: [
-      build("school", "🏫"), build("clinic", "🏥"), build("fire", "🚒"), build("police", "👮"), build("library", "📖"),
+      build("school", "🏫"), build("university", "🎓"), build("clinic", "🏥"), build("fire", "🚒"), build("police", "👮"), build("library", "📖"),
       build("power", "☀"), build("wind", "🌬"), build("gasplant", "🏭"), build("water", "💧"), build("floodwall", "🧱"), build("recycling", "♻"), build("busstop", "🚏"), build("tramstop", "🚋"), build("station", "🚉"), build("subway", "🚇"), build("monorail", "🚝"), build("cablecar", "🚡"), build("carpark", "🅿"), build("pier", "⛴"), build("harbour", "⚓"), build("port", "🚢"), build("airport", "✈"),
     ],
   },
