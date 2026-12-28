@@ -494,6 +494,8 @@ export class AnimeAtmosphere {
    */
   /** Lightning flash left (seconds), phase 4 V1. */
   private flash = 0;
+  /** 1 on a blackout night (phase 4, X): window and lamp glow drop to a sixth. */
+  lightsOut = 0;
 
   update(hour: number, dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3, renderer: THREE.WebGLRenderer, extraFade = 1, weather?: WeatherLook): Light {
     this.time += dt * this.timeScale;
@@ -575,7 +577,7 @@ export class AnimeAtmosphere {
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(L.fog);
     this.scene.background = fog.color;
-    toonUniforms.uGlow.value = L.glow;
+    toonUniforms.uGlow.value = L.glow * (1 - 0.85 * this.lightsOut);
     toonUniforms.uSat.value = L.sat;
     toonUniforms.uSoft.value = L.soft;
     fog.near = L.fogNear;

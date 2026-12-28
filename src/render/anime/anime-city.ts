@@ -681,7 +681,9 @@ export class AnimeCity {
     this.stats.buildMs = performance.now() - t0;
 
     const hour = game.clock.hour;
-    toonUniforms.uHour.value = hour;
+    // Per-building lights read this hour; a blackout night (phase 4, X) shows them as at 4:00 (all out).
+    toonUniforms.uHour.value = game.gov.lightHour(hour, game.clock.day);
+    this.atmosphere.lightsOut = toonUniforms.uHour.value === 4 && hour !== 4 ? 1 : 0;
     toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     const look = game.calendar.current;
     const L = this.atmosphere.update(hour, dt, camera, target, renderer, 1, look);

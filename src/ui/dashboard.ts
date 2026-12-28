@@ -30,6 +30,9 @@ export function newsText(n: NewsItem): string {
   if (typeof v.career === "string") v.career = t(`career.${v.career}` as StringKey);
   if (typeof v.venue === "string") v.venue = kindName(v.venue);
   if (v.team !== undefined) v.team = teamName(v.team);
+  if (typeof v.sector === "string") v.sector = t(`sector.${v.sector}` as StringKey);
+  if (typeof v.want === "string") v.want = kindName(v.want);
+  if (typeof v.reason === "string") v.reason = t(`challenge.end.${v.reason}` as StringKey);
   const key = n.key as StringKey;
   return t(key, v);
 }

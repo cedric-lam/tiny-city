@@ -35,6 +35,9 @@ import { HomePlan } from "./homeplan";
 import { Climate } from "./climate";
 import { Culture } from "./culture";
 import { Media } from "./media";
+import { Governance } from "./governance";
+import { Challenge } from "./challenge";
+import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -89,6 +92,8 @@ export class Game {
   readonly climate: Climate;
   readonly culture: Culture;
   readonly media: Media;
+  readonly gov: Governance;
+  readonly challenge: Challenge;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -163,6 +168,15 @@ export class Game {
     this.media.forecastFn = (day) => ({ day, weather: this.calendar.weather(day, this.dayOfYearOn(day)), spell: this.climate.extremeOn(day) });
     this.media.events = () => this.folk.events;
     this.media.stats = () => ({ congestion: this.traffic.congestion(), happiness: this.sim.happiness, biodiversity: this.climate.biodiversity, clean: this.climate.cleanShare, population: this.sim.population });
+    this.gov = new Governance(this.city, this.sim);
+    this.gov.dayOfYear = (day) => this.dayOfYearOn(day);
+    this.gov.spellOn = (day) => this.climate.extremeOn(day);
+    this.gov.addTrouble = (kind, id) => this.civics.addTrouble(kind, id, this.clock.day);
+    this.gov.townNames = () => this.region.neighbours.map((n) => n.name);
+    this.gov.reputation = (d) => (this.civics.reputation = Math.min(100, Math.max(0, this.civics.reputation + d)));
+    this.challenge = new Challenge(this.sim);
+    this.challenge.read = () => ({ population: this.sim.population, happiness: this.sim.happiness, crisisDays: this.gov.crisisDays, reputation: this.civics.reputation, biodiversity: this.climate.biodiversity, culture: this.civics.culture });
+    this.challenge.neighbours = () => this.region.neighbours.map((n) => ({ name: n.name, population: n.population, spec: n.spec }));
     this.homeplan = new HomePlan(this.city, this.life);
     this.homeplan.growing = () => !!this.activities.garden;
     this.activities.floorCount = () => this.homeplan.floors;
@@ -190,7 +204,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge);
   }
 
   update(dt: number): void {
@@ -251,6 +265,10 @@ export class Game {
       this.culture.update(c.day);
       for (const n of this.culture.takeNews()) this.sim.post(n.key, n.vars);
       this.media.update(c.day);
+      this.gov.update(c.day);
+      for (const n of this.gov.takeNews()) this.sim.post(n.key, n.vars);
+      this.challenge.update(c.day);
+      for (const n of this.challenge.takeNews()) this.sim.post(n.key, n.vars);
       this.homeplan.update(c.day);
       for (const n of this.homeplan.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;
@@ -353,6 +371,37 @@ export class Game {
     const now = this.residentInfo(id)?.now ?? "home";
     const lines = this.life.dialogue(id, now, this.clock.hour).map((ln) => (ln.key.startsWith("talk.req.") && p.request ? { key: ln.key, vars: { ...ln.vars, days: Math.max(0, p.request.until - day) } } : ln));
     return { ok: res.ok, message: res.message, lines: [...lines, ...this.folk.chat(id, day, first)] };
+  }
+
+  /**
+   * New Game Plus (phase 4, X2): what carries into a fresh city. Your own life, not the city: half the wallet,
+   * savings, the bag, home furniture, outfit, achievements and their counters, career levels, the home plan,
+   * and the round number. Applied with `applyCarry` (validated like a save).
+   */
+  carryOver(): Record<string, unknown> {
+    const L = this.life, A = this.activities, E = this.economy, H = this.homeplan;
+    return {
+      v: 1, round: this.challenge.ngPlus + 1, wallet: Math.floor(L.wallet / 2), savings: L.savings, inventory: { ...L.inventory }, home: L.home.slice(), outfit: L.outfit,
+      unlocked: { ...A.unlocked }, stats: { ...A.stats }, career: E.career, shifts: { ...E.shifts }, floors: H.floors, rooms: H.rooms.map((f) => f.slice()), beds: H.beds,
+    };
+  }
+
+  applyCarry(data: unknown): boolean {
+    if (!data || typeof data !== "object") return false;
+    const d = data as Record<string, unknown>;
+    if (d.v !== 1) return false;
+    const num = (v: unknown, lo: number, hi: number, def: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def);
+    // The life block validates its own fields; reuse it.
+    this.life.load({ ...(this.life.save() as Record<string, unknown>), wallet: num(d.wallet, 0, 1e9, 2000), savings: num(d.savings, 0, 1e12, 0), inventory: d.inventory, home: d.home, outfit: d.outfit });
+    const act = this.activities.save() as Record<string, unknown>;
+    this.activities.load({ ...act, unlocked: d.unlocked, stats: d.stats });
+    this.economy.load({ ...(this.economy.save() as Record<string, unknown>), career: d.career, shifts: d.shifts });
+    const rooms = Array.isArray(d.rooms) ? (d.rooms as unknown[]).map((f) => (Array.isArray(f) ? f.filter((k): k is RoomKind => ROOM_KINDS.includes(k as RoomKind)) : [])) : [[]];
+    this.homeplan.load({ ...(this.homeplan.save() as Record<string, unknown>), floors: d.floors, rooms, beds: d.beds });
+    this.challenge.ngPlus = num(d.round, 1, 99, 1);
+    // A head start for the city that grows with the round: +20 % money a round, up to +60 %.
+    this.sim.money = Math.round(this.sim.money * (1 + Math.min(0.6, 0.2 * this.challenge.ngPlus)));
+    return true;
   }
 
   /** Day of the year of any day (the clock's rule). */

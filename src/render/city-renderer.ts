@@ -461,7 +461,8 @@ export class CityRenderer {
     const game = this.game;
     this.followPlayer(dt);
     // Per-building lights (phase 4) read the clock in the shaders, in both looks.
-    toonUniforms.uHour.value = game.clock.hour;
+    // A blackout (phase 4, X) puts the lights out: windows behave as at 4:00 for the night.
+    toonUniforms.uHour.value = game.gov.lightHour(game.clock.hour, game.clock.day);
     toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     this.festivalLayer.update(game.activities.stalls, this.controls.target, game.clock.hour);
     this.networkLayer.update(game.city, game.networks);

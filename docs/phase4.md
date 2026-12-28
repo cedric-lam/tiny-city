@@ -1311,3 +1311,111 @@ generic.
 - University students are not modelled apart from education coverage and team strength.
 - Hotels have no prices, staff or individual reviews; reviews are about the town.
 - TV and the paper are text, not pictures or video.
+
+## Checkpoint X — gentle challenges and governance
+
+### X1 Crises, strikes, referendums, petitions, gentle disasters, flu, blackouts, policy trade-offs (done)
+`src/game/governance.ts` (saved in `ext.gov`) and a new **Council** sheet. Nothing here can end a normal game;
+the sheet says so. Every challenge passes, and each choice states its plus and minus.
+- **Budget crisis**: it starts after 7 days in the red with under 3,000 in the bank (and 100+ residents). You
+  choose one way through:
+  - **emergency loan**: +20,000 now, then 500 a day for 48 days;
+  - **austerity**: upkeep −15 %, services −15 %;
+  - **crisis tax**: about +3 points of tax income, −3.6 points of happiness.
+
+  It ends after 3 days in the black or with 10,000 in the bank.
+- **Strikes**: bin crews, bus drivers, nurses or teachers (only sectors the town has) stop for three days and
+  the service works at half strength. The chance is about 1 % a day, more with funding under 90 % or an
+  unhappy town. **Negotiate** costs a bonus of 1,500 plus 0.1 a resident and ends it the next day, with +1
+  reputation; waiting costs −1 reputation.
+- **Referendums** every 40 days in towns of 300+. The questions are car-free Sundays, quiet hours after 22:00,
+  a tanuki mascot, twinning with a neighbouring town, and 5,000 for a bigger summer festival.
+  - The poll is shown first.
+  - Campaigning for or against costs 2,000 and moves the vote by 8 points.
+  - The count comes 7 days later and a yes applies itself: a new **Car-free Sundays** policy, the existing
+    quiet-nights policy, a mascot (+0.5 happiness, +30 a day), +3 reputation, or a happier month.
+- **Petitions**: the biggest district without a park, bus stop, library or clinic petitions for one.
+  - Signatures grow faster where that service is thin, up to 30 % of the district.
+  - Answer within 7 days. **Accept** gives you 21 days to build it there: +4 reputation if you do, −4 if
+    not. **Decline** costs −2.
+- **Gentle disasters**:
+  - a small earthquake, about 1.5 a year in a town of 50+ buildings, brings 2–5 repairs (the phase-3 trouble
+    markers you can fix);
+  - a heatwave can start a grass fire at a building beside forest.
+
+  Nobody is hurt.
+- **Flu**: a winter wave, at most every 60 days, lasting 10 days. Its peak is lower with good health
+  coverage. While it lasts it costs happiness and some income. A **vaccination drive** (3,000 + 0.2 a
+  resident) halves it and ends it within 4 days; **stay-home advice** cuts it by 30 % at the price of quieter
+  shops.
+- **Blackouts**: with power coverage under 85 % on a heatwave or cold-snap day (or now and then), the lights
+  go out for the night. In the anime look the lit windows go dark: the lights show as at 4:00 and window and
+  lamp glow drops to a sixth (`docs/phase4/x-night.png` against `x-blackout.png`). It costs happiness, and
+  spoiled food costs a little money.
+- **Policies with visible trade-offs**: the Council sheet lists every policy with its plus and its minus.
+  - Two had no real cost before, so this commit adds one: quiet nights now cost 5 % of shop income, and
+    car-free Sundays cost 2 % of the day's income.
+  - The new **Car-free Sundays** policy is in the list too.
+- **W follow-up**: phase-3 tourism now counts the V and W attractions (hot spring, reserve, campsite, theatre,
+  cinema, stadium, university, ryokan) and their culture.
+
+### X2 Challenge mode, rankings, campaign, New Game Plus (done)
+`src/game/challenge.ts` (saved in `ext.challenge`).
+- **Challenge mode** (Council → Start, with a confirmation) is the only way to lose a free game.
+  - The goal is 5,000 residents with 50 % happiness within 180 days.
+  - It is lost if a budget crisis lasts 30 days, happiness stays under 30 % for 14 days, or reputation falls
+    under 15.
+  - A warning comes halfway to a loss. Losing or giving up ends the challenge, never the city.
+  - Wins and losses are counted per city.
+- **Regional rankings**: population, happiness, nature and culture, against the four neighbours. Their scores
+  come from their size and specialism and drift up a little over time.
+- **Campaign**: five built-in scenarios in order (Tight budget → Green town → Commuter town → City of
+  learning → Market street). Winning one unlocks the next, and progress is kept in this browser.
+- **Records**: best population, happiness and money, challenges won and the New Game Plus round, kept in this
+  browser across cities.
+- **New Game Plus** (with a confirmation) starts a fresh, empty town on a new map.
+  - Your own life carries over: half the wallet, savings, the bag, home furniture, outfit, achievements and
+    their counters, career and levels, and the home plan.
+  - The new town starts with +20 % money a round, up to +60 %.
+  - It is validated like a save (a damaged bundle is refused).
+
+### X checks
+- **Balance** (60-day harness against W): no new soft-locks, and the Challenging stalls are unchanged.
+  - The scripted players never answer petitions or campaign, so referendums decide on their own.
+  - In zoner seed 20261220 the quiet-hours vote passed (53 %). The quiet-nights policy then raised happiness
+    from 0.66 to 0.72 and population from 3,219 to 3,464, even after the new 5 % shop cost.
+  - Other zoner runs changed by +3 % to +8 % in population.
+  - The spender runs changed by −10 % to +1 %.
+- **Tests**: `tests/game/governance.test.ts` (10 tests):
+  - a crisis, the loan and its repayments, recovery, and austerity;
+  - a strike, the cut service, negotiation and its end;
+  - a referendum with a campaign, the mascot yes and its income, no repeated question;
+  - a petition growing, presented, accepted and kept, with the reputation;
+  - an earthquake's repairs, the flu curve and vaccination, a heatwave blackout;
+  - the save and damaged blocks;
+  - challenge mode won, lost to unhappiness, given up, and no double start;
+  - rankings of five, best first;
+  - the campaign keys;
+  - New Game Plus carrying the wallet, bag, furniture, achievement, career level and study, with the round,
+    the head start, an empty city and a refused bad bundle.
+
+  `content.test.ts` covers every question, sector, crisis choice, ending, ranking, petition state and policy
+  key in three languages.
+- The browser check (`xshot.mjs`, 12 PASS):
+  - read the sheet with a crisis, strike, flu, referendum and petition;
+  - took the loan, negotiated, campaigned and accepted the petition;
+  - started challenge mode through the confirmation box;
+  - read the rankings and campaign in Chinese and Japanese;
+  - ran **New Game Plus through a real page reload**: round 1, the wallet halved to 6,172, the achievement
+    kept, 0 buildings.
+- The blackout check (`xblackout.mjs`) passes. QA sweep: 11 PASS with 331 named controls. Responsive check:
+  nothing off-screen.
+- Screenshots: `docs/phase4/x-council.png` and `x-rankings.png`.
+
+### Not done in X
+- Campaign chapters play on your current city, not on prepared maps.
+- Rankings are against the four invented neighbours only; there is no online leaderboard (no backend, by
+  design).
+- Strikes and flu are not drawn in the town.
+- The classic look shows blackouts through the 4:00 window hours only; the glow dimming is in the anime
+  atmosphere.

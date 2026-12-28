@@ -22,8 +22,12 @@ export interface Trouble {
 }
 
 /** Tourists a day each attraction draws at full appeal. */
-const ATTRACTION: Partial<Record<BuildingKind, number>> = { tvtower: 400, temple: 160, museum: 120, plaza: 25, shrine: 30, nightmarket: 60, airport: 300, port: 10, park: 8, pier: 40, harbour: 20, station: 30, library: 10 };
-const CULTURE: Partial<Record<BuildingKind, number>> = { museum: 3, library: 2, temple: 3, tvtower: 1, plaza: 0.5, shrine: 1, nightmarket: 1 };
+const ATTRACTION: Partial<Record<BuildingKind, number>> = {
+  tvtower: 400, temple: 160, museum: 120, plaza: 25, shrine: 30, nightmarket: 60, airport: 300, port: 10, park: 8, pier: 40, harbour: 20, station: 30, library: 10,
+  // Phase 4, V and W: nature places, culture and sport.
+  onsen: 120, reserve: 40, campsite: 20, theatre: 60, cinema: 40, stadium: 150, university: 20, ryokan: 30,
+};
+const CULTURE: Partial<Record<BuildingKind, number>> = { museum: 3, library: 2, temple: 3, tvtower: 1, plaza: 0.5, shrine: 1, nightmarket: 1, theatre: 2, cinema: 1, university: 2 };
 export const ELECTION_EVERY = 28;
 const TOURIST_SPEND = 2;
 const FIX_COST: Record<TroubleKind, number> = { fire: 600, pipe: 400, powerCut: 500, flood: 300 };
@@ -135,6 +139,15 @@ export class Civics implements GameSystem {
     this.troubles.push({ kind, building: b.id, x: b.x + b.w / 2, z: b.z + b.d / 2, day });
     this.revision++;
     this.sim.post(`news.trouble.${kind}`, { place: this.city.districtName(b.x, b.z) });
+  }
+
+  /** A trouble at a building (phase 4, X: after an earthquake or a grass fire). False if it already has one. */
+  addTrouble(kind: TroubleKind, buildingId: number, day: number): boolean {
+    const b = this.city.buildings.get(buildingId);
+    if (!b || b.kind === "myhouse" || this.troubles.length >= 6 || this.troubles.some((t) => t.building === b.id)) return false;
+    this.troubles.push({ kind, building: b.id, x: b.x + b.w / 2, z: b.z + b.d / 2, day });
+    this.revision++;
+    return true;
   }
 
   private fix(t: Trouble, byCity: boolean): void {

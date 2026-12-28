@@ -1,4 +1,5 @@
 // Wiring only: creates the game, the view and the UI, loads the save, runs the frame loop and autosaves.
+import { MAP_SIZES, MAP_STYLES, type MapStyle } from "./game/terrain";
 import { BlueprintLibrary } from "./ui/blueprints";
 import { PlacesSheet } from "./ui/places";
 import { HomeRoom } from "./ui/home-room";
@@ -37,6 +38,7 @@ import { RegionSheet } from "./ui/region-sheet";
 import { ClimateSheet } from "./ui/climate-sheet";
 import { CultureSheet } from "./ui/culture-sheet";
 import { MediaSheet } from "./ui/media-sheet";
+import { CouncilSheet, NGPLUS_KEY } from "./ui/council-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
@@ -64,7 +66,19 @@ const AUTOSAVE_DELAY = 1.2;
 const app = document.getElementById("app")!;
 // A generator run on a new map waits for this start; otherwise start on the map of the saved city.
 const pendingGen = takePending();
-const startMap = pendingGen ? { seed: pendingGen.map, size: pendingGen.size, style: pendingGen.style } : savedMap(WORLD_SEED);
+// New Game Plus (phase 4, X2): a fresh, empty map, with your own life carried over.
+const ngPlus = (() => {
+  try {
+    const raw = localStorage.getItem(NGPLUS_KEY);
+    localStorage.removeItem(NGPLUS_KEY);
+    const d = raw ? JSON.parse(raw) : null;
+    if (!d || !Number.isInteger(d.map) || d.map < 0 || d.map >= 2 ** 31 || !(MAP_SIZES as readonly number[]).includes(d.size) || !MAP_STYLES.includes(d.style)) return null;
+    return { seed: d.map as number, size: d.size as number, style: d.style as MapStyle, carry: d.carry as unknown };
+  } catch {
+    return null;
+  }
+})();
+const startMap = ngPlus ? { seed: ngPlus.seed, size: ngPlus.size, style: ngPlus.style } : pendingGen ? { seed: pendingGen.map, size: pendingGen.size, style: pendingGen.style } : savedMap(WORLD_SEED);
 const game = new Game(startMap.seed, startMap.size, startMap.style);
 const view = new CityRenderer(app, game);
 const input = new BoardInput(game, view, view.renderer.domElement);
@@ -533,6 +547,8 @@ const cultureSheet = new CultureSheet(game);
 hud.addSideButton("culture.open", () => cultureSheet.toggle(), "open-culture");
 const mediaSheet = new MediaSheet(game);
 hud.addSideButton("media.open", () => mediaSheet.toggle(), "open-media");
+const councilSheet = new CouncilSheet(game);
+hud.addSideButton("council.open", () => councilSheet.toggle(), "open-council");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -582,7 +598,11 @@ hud.setQuality(quality);
 
 // Load the saved city if there is one.
 try {
-  if (pendingGen) {
+  if (ngPlus) {
+    game.applyCarry(ngPlus.carry);
+    game.message = { ok: true, message: "New Game Plus: a fresh town, with your own life carried over." };
+    saveNow();
+  } else if (pendingGen) {
     game.generateCity(pendingGen.seed, pendingGen.opts);
     saveNow();
   } else if (localStorage.getItem("tiny-city.save")) {
@@ -655,6 +675,7 @@ function frame(now: number): void {
   climateSheet.update(dt);
   cultureSheet.update(dt);
   mediaSheet.update(dt);
+  councilSheet.update(dt);
   transitSheet.update(dt);
   updateTownLife(dt);
   minimap.update(dt);

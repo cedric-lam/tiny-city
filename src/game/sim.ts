@@ -23,8 +23,8 @@ const UTILITIES: ServiceType[] = ["power", "water", "waste"];
 /** Without any plant, the region's grid still supplies this share (so a new city is never dark or dry). */
 const REGIONAL_SHARE = 0.65;
 
-export type PolicyId = "greenRoofs" | "quietNights" | "shopLocal" | "cycling" | "freeBuilding" | "stormDrains" | "coolingCentres" | "touristTax" | "visitorCap";
-export const POLICIES: PolicyId[] = ["greenRoofs", "quietNights", "shopLocal", "cycling", "freeBuilding", "stormDrains", "coolingCentres", "touristTax", "visitorCap"];
+export type PolicyId = "greenRoofs" | "quietNights" | "shopLocal" | "cycling" | "freeBuilding" | "stormDrains" | "coolingCentres" | "touristTax" | "visitorCap" | "carFreeSundays";
+export const POLICIES: PolicyId[] = ["greenRoofs", "quietNights", "shopLocal", "cycling", "freeBuilding", "stormDrains", "coolingCentres", "touristTax", "visitorCap", "carFreeSundays"];
 
 export interface NewsItem {
   day: number;
@@ -68,7 +68,7 @@ export class Simulation {
   taxRate = 0.09;
   /** Service funding 0.5..1.5 (1 = 100 %). Below 1 saves money, coverage shrinks a little. */
   funding = 1;
-  policies: Record<PolicyId, boolean> = { greenRoofs: false, quietNights: false, shopLocal: false, cycling: false, freeBuilding: false, stormDrains: false, coolingCentres: false, touristTax: false, visitorCap: false };
+  policies: Record<PolicyId, boolean> = { greenRoofs: false, quietNights: false, shopLocal: false, cycling: false, freeBuilding: false, stormDrains: false, coolingCentres: false, touristTax: false, visitorCap: false, carFreeSundays: false };
   milestonesReached: number[] = [];
   news: NewsItem[] = [];
   history: DaySnapshot[] = [];
@@ -106,6 +106,12 @@ export class Simulation {
   /** Set by culture and tourism each morning (phase 4, W): tickets, crowds, visitors' spending, and happiness. */
   cultureIncome = 0;
   cultureHappiness = 0;
+  /** Set by governance each morning (phase 4, X): crisis measures, strikes, flu and blackouts. */
+  govHappiness = 0;
+  govCost = 0;
+  govIncome = 0;
+  /** Services cut today (a strike, austerity): coverage is multiplied by this. */
+  serviceCut: Partial<Record<ServiceType, number>> = {};
   /** Difficulty preset (phase 4, M); saves from before phase 4 load as normal. */
   difficulty: DifficultyId = "normal";
 
@@ -398,12 +404,12 @@ export class Simulation {
     let lvSum = 0, hSum = 0, homesSum = 0, pSum = 0, nSum = 0;
     const share: Record<string, number> = Object.fromEntries(SERVICES.map((s) => [s, 0]));
     for (let k = 0; k < n; k++) {
-      const cov = (s: ServiceType) => this.coverage[s][k];
+      const cov = (s: ServiceType) => this.coverage[s][k] * (this.serviceCut[s] ?? 1);
       const services = (cov("health") + cov("education") + cov("safety") + cov("fire") + cov("library") * 0.5) / 4.5;
       const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + this.climateHappiness + this.cultureHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + this.climateHappiness + this.cultureHappiness + this.govHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -449,18 +455,19 @@ export class Simulation {
   }
 
   private computeBudget(shopJobs: number, officeJobs: number): void {
-    const shopK = this.policies.shopLocal ? 1.25 : 1, officeK = this.policies.shopLocal ? 0.9 : 1;
+    // Quiet nights cost a little evening trade (phase 4, X: every policy has a visible trade-off).
+    const shopK = (this.policies.shopLocal ? 1.25 : 1) * (this.policies.quietNights ? 0.95 : 1), officeK = this.policies.shopLocal ? 0.9 : 1;
     const festival = this.incident === "festival" ? 1.2 : 1;
     // Residents pay most of the tax; shops and offices add theirs (phase 4, M: residents 2 -> 1.75, shop jobs
     // 6 -> 1.8, office jobs 5 -> 0.8, as private buildings no longer cost the city upkeep). Tuned with the
     // balance harness so a zoned town with services runs a small surplus from about 1,500 residents.
     const base = this.population * 1.75 + shopJobs * 1.8 * shopK * festival * this.eventBoost + officeJobs * 0.8 * officeK;
-    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome + this.economyIncome + this.cultureIncome) * this.diff.income));
+    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome + this.economyIncome + this.cultureIncome + this.govIncome) * this.diff.income));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
-    upkeep += this.regionFees + this.transitCost + this.climateCost;
+    upkeep += this.regionFees + this.transitCost + this.climateCost + this.govCost;
     if (this.policies.greenRoofs) upkeep *= 1.05;
     // Phase 4, V1: storm drains and cooling centres cost a little, every day.
     if (this.policies.stormDrains) upkeep *= 1.03;

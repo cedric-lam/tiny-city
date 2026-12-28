@@ -9,6 +9,9 @@ import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
 import { ROOM_KINDS } from "../../src/game/homeplan";
 import { EXTREMES } from "../../src/game/climate";
 import { FESTIVALS, GENRES, TITLE_WORDS } from "../../src/game/culture";
+import { CRISIS_CHOICES, QUESTIONS, SECTORS as GOV_SECTORS } from "../../src/game/governance";
+import { RANK_CATEGORIES } from "../../src/game/challenge";
+import { POLICIES } from "../../src/game/sim";
 
 // Node's fs, loaded at run time (the project's type settings are for the browser).
 const fsName = "node:fs";
@@ -77,6 +80,17 @@ describe("content (phase 4, N3)", () => {
     for (const m of media.matchAll(/"((?:feed|tv)\.[a-zA-Z]+)"/g)) keys.push(m[1]);
     for (const ty of ["wedding", "baby", "dating", "newcomer"]) keys.push(`feed.${ty}`);
     for (const tab of ["paper", "tv", "feed", "forecast"]) keys.push(`media.tab.${tab}`);
+    // Phase 4, X: governance and challenges.
+    for (const q of QUESTIONS) keys.push(`vote.q.${q}`, `vote.fx.${q}`, `vote.short.${q}`, `news.vote.${q}`, `news.voteYes.${q}`, `news.voteNo.${q}`);
+    for (const k of GOV_SECTORS) keys.push(`sector.${k}`);
+    for (const c of CRISIS_CHOICES) keys.push(`council.crisis.${c}`, `council.crisis.${c}.fx`);
+    for (const e of ["won", "crisis", "sad", "reputation", "time", "gaveUp"]) keys.push(`challenge.end.${e}`);
+    for (const r of RANK_CATEGORIES) keys.push(`rank.${r}`);
+    for (const st of ["growing", "presented", "accepted", "declined", "done", "failed"]) keys.push(`petition.${st}`);
+    for (const p of POLICIES) {
+      keys.push(`pol.${p === "freeBuilding" ? "greenRoofs" : p}`);
+      if (p !== "freeBuilding") keys.push(`pol.short.${p}`, `pol.pro.${p}`, `pol.con.${p}`);
+    }
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();
