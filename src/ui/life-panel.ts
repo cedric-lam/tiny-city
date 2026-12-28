@@ -254,7 +254,14 @@ export class LifePanel {
     foot.append(el("div", { class: "note" }, t("life.walkTip")));
     foot.append(el("div", { class: "note" }, t("life.scrap", { n: A.scrap, litter: A.stats.litter, treasure: A.stats.treasure, deliveries: A.stats.deliveries, shifts: A.stats.shifts, harvests: A.stats.harvests })));
     const mk = row(foot);
-    for (const id of Object.keys(RECIPES)) button(mk, t(`life.make.${id}` as StringKey), () => this.act(A.make(id), "life.ok"));
+    for (const id of Object.keys(RECIPES)) {
+      if (RECIPES[id].workshop && !g.homeplan.has("workshop")) continue;
+      button(mk, t(`life.make.${id}` as StringKey), () => {
+        const r = A.make(id);
+        if (r.ok) this.act(r, "life.ok");
+        else this.say(r);
+      });
+    }
     if (A.pet) foot.append(el("div", {}, t("life.pet", { species: t(`sp.${A.pet}` as StringKey) })));
 
     const wild = section("life.wildlife", { n: Object.keys(A.seen).length, total: SPECIES.length });

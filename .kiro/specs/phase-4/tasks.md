@@ -21,7 +21,7 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] R Map sizes, islands, tunnels, port, airport, region, districts (4a2ff97)
 - [x] S Transit lines, route editor, timetables, street rules, road policies, freight (b641d93)
 - [x] T Sectors, trade, markets, brands, rents and wages, careers, player business (38ce85b)
-- [ ] U Resident life
+- [x] U Resident life: ages, families, school, romance, clubs, birthdays, retirement, moving, memories, gossip, rivals, stories (da6847f); home floors, rooms, garden, workshop, contests (U2); extra floors not drawn in 3D
 - [ ] V Seasons, weather and nature
 - [ ] W Culture, sport and events
 - [ ] X Gentle challenges and governance

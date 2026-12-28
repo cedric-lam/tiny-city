@@ -31,6 +31,7 @@ import { Lines } from "./lines";
 import { Streets } from "./streets";
 import { CAREER_PLACES, Economy } from "./economy";
 import { Folk, roleOf } from "./folk";
+import { HomePlan } from "./homeplan";
 import type { Line } from "./life";
 
 /** A part of the game with state of its own that goes into the save. */
@@ -81,6 +82,7 @@ export class Game {
   readonly streets: Streets;
   readonly economy: Economy;
   readonly folk: Folk;
+  readonly homeplan: HomePlan;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -136,7 +138,13 @@ export class Game {
     this.streets = new Streets(this.city);
     this.economy = new Economy(this.city, this.sim, { get: () => this.life.wallet, add: (n) => (this.life.wallet += n) }, () => ({ goodsSupply: this.civics.goodsSupply, educated: this.civics.educated, tourists: this.civics.tourists, internet: this.sim.serviceShare.internet }));
     this.activities.careerPlaces = () => (this.economy.career ? CAREER_PLACES[this.economy.career] : []);
-    this.activities.shiftPay = (k, base) => this.economy.shiftPay(k, base);
+    this.homeplan = new HomePlan(this.city, this.life);
+    this.homeplan.growing = () => !!this.activities.garden;
+    this.activities.floorCount = () => this.homeplan.floors;
+    this.activities.hasRoom = (k) => this.homeplan.has(k);
+    this.activities.gardenBeds = () => this.homeplan.beds;
+    // A study at home (U2) makes every shift pay 15 % more.
+    this.activities.shiftPay = (k, base) => Math.round(this.economy.shiftPay(k, base) * (this.homeplan.has("study") ? 1.15 : 1));
     this.activities.onShift = (k) => this.economy.shiftDone(k);
     this.folk = new Folk(this.city, this.sim, this.life);
     this.folk.townFor = (id) => this.region.neighbours[Math.floor(Math.abs(id)) % this.region.neighbours.length]?.name ?? 0;
@@ -157,7 +165,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan);
   }
 
   update(dt: number): void {
@@ -213,6 +221,8 @@ export class Game {
       for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
       this.folk.update(c.day);
       for (const n of this.folk.takeNews()) this.sim.post(n.key, n.vars);
+      this.homeplan.update(c.day);
+      for (const n of this.homeplan.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;
       this.sim.emergencyPriority = this.lines.emergencyPriority;
       for (const n of this.region.takeNews()) this.sim.post(n.key, n.vars);

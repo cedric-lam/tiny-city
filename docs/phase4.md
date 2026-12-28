@@ -1046,3 +1046,53 @@ every 28 days, and children grow up over a long game. This is said in the game, 
   - there are no conversations between residents that you can watch;
   - only the 60 named residents have lives, not the whole population count;
   - there is no dialogue tree beyond the one question in each story.
+
+### U2 Home expansion: floors, rooms, garden, workshop, contests (done; floors not drawn in the 3D town)
+`src/game/homeplan.ts` (saved in `ext.homeplan`) adds to the phase-3 home sheet (My life → Inside my home).
+Everything is paid from your wallet.
+- **Floors**: floor 2 (6,000) needs your house at level 2 and floor 3 (12,000) needs level 3 (⬆ Expand). The
+  sheet has a tab for each floor. Furniture now belongs to a floor: select a piece and press "To floor N" to
+  carry it there. Pieces bump only into pieces on the same floor. Old layouts load on floor 1.
+- **Rooms**: floor 1 has two slots besides the living room, and floors 2 and 3 have three each. There are
+  seven kinds, one of each. Taking a room out refunds half its price.
+  - kitchen (2,500): cooking makes two of each dish;
+  - workshop (3,500): one scrap less on anything crafted, plus three new recipes (stool, wall shelf, paper
+    kite) that only it can make; these never appear in the shop;
+  - study (3,000): every shift pays 15 % more (on top of the career rate from T);
+  - tea room (3,000): friends visit on about 90 % of evenings instead of 60 %, and a welcome gives +2 more
+    friendship;
+  - bedroom, bathroom and music room: comfort points for the contest.
+- **Garden beds**: one to three (2,000, then 4,000). A harvest gives 3 turnips per bed.
+- **Home and garden contest**: held on day 22 of every 28-day cycle, once your house is placed and you have
+  four neighbours. Your score is the sum of five parts:
+  - decoration (the phase-3 points);
+  - room comfort;
+  - 6 per extra floor;
+  - 4 per garden bed, plus 3 if something is growing;
+  - one per different piece of furniture.
+
+  Four named neighbours enter too, and their scores rise from contest to contest. The prizes are 3,000, 1,500
+  and 700, with a news line. The sheet shows the next date, your score now with its parts, the last result
+  with the full board, and how many contests you have won.
+- **Tests**: `tests/game/homeplan.test.ts` (7 tests):
+  - floor and room rules, and the refund;
+  - kitchen, workshop and study bonuses, and the workshop items staying out of the shop;
+  - the tea room;
+  - garden beds giving a 9-turnip harvest;
+  - furniture on floors, through a save;
+  - contest scoring, a win, a later loss and the board;
+  - the save, damaged blocks and an old save.
+
+  `content.test.ts` checks every room name and effect in three languages. The browser check (`u2shot.mjs`,
+  11 PASS) built floor 2, a kitchen and a garden bed from the sheet, selected the sofa and carried it upstairs,
+  switched floor tabs, and checked Chinese and Japanese with no raw keys. QA sweep: 11 PASS. Responsive check:
+  nothing off-screen on phone, tablet or desktop. Screenshot: `docs/phase4/u2-home.png`.
+- **Not done in U2**:
+  - extra floors, rooms and garden beds are **not drawn on your house in the 3D town**; only the home sheet
+    shows them (the 3D house still grows with ⬆ Expand);
+  - rooms are a list per floor, not walls you draw on the floor plan;
+  - the contest has no judges to visit and no photos.
+
+### Checkpoint U summary
+Both parts are done: U1 resident life and U2 home expansion. No new buildings or meshes were added, so the
+Balanced draw calls and triangles are unchanged. Unit tests: 243 pass, 1 skipped.

@@ -43,7 +43,7 @@ export type Action =
   | { type: "garden" }
   | { type: "stall"; stall: Stall };
 
-export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: number }> = {
+export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: number; workshop?: boolean }> = {
   bento: { needs: { turnip: 1, dango: 1 } },
   grilledfish: { needs: { carp: 1 } },
   planter: { needs: {}, scrap: 3 },
@@ -54,6 +54,10 @@ export const RECIPES: Record<string, { needs: Record<string, number>; scrap?: nu
   onigiri: { needs: { turnip: 1 } },
   bonsai: { needs: {}, scrap: 6 },
   aquarium: { needs: { goldfish: 1 }, scrap: 3 },
+  // Phase 4, U2: made in the workshop room at home.
+  stool: { needs: {}, scrap: 4, workshop: true },
+  shelf: { needs: {}, scrap: 6, workshop: true },
+  kite: { needs: { print: 1 }, scrap: 3, workshop: true },
 };
 
 export interface Achievement {
@@ -137,7 +141,12 @@ export class Activities implements GameSystem {
   /** Events with stalls today (set by the game each update). */
   events: EventId[] = [];
   /** Home interior layout (D4): where each placed furniture item stands, by index into life.home. */
-  room: { x: number; y: number; r: number }[] = [];
+  /** Furniture layout, one entry per item at home; `f` is the floor (phase 4, U2). */
+  room: { x: number; y: number; r: number; f: number }[] = [];
+  /** Home rooms and garden (phase 4, U2), set by the game. */
+  floorCount: () => number = () => 1;
+  hasRoom: (kind: "kitchen" | "workshop" | "tearoom") => boolean = () => false;
+  gardenBeds: () => number = () => 1;
   /** Day the last visitor was welcomed. */
   welcomedDay = -1;
   /** Newly unlocked since the last call to takeNews() (the UI shows them). */
@@ -427,9 +436,10 @@ export class Activities implements GameSystem {
         }
         if (now - g.planted >= GROW_HOURS) {
           this.garden = null;
-          this.life.give("turnip", 3);
+          const n = 3 * Math.max(1, this.gardenBeds());
+          this.life.give("turnip", n);
           this.stats.harvests++;
-          return { ok: true, message: "Harvested 3 turnips!" };
+          return { ok: true, message: `Harvested ${n} turnips!` };
         }
         return { ok: false, message: `Still growing: ${Math.ceil(GROW_HOURS - (now - g.planted))} hours to go.` };
       }
@@ -441,10 +451,13 @@ export class Activities implements GameSystem {
     const r = RECIPES[id];
     if (!r) return { ok: false, message: "You can't make that." };
     for (const [item, n] of Object.entries(r.needs)) if ((this.life.inventory[item] ?? 0) < n) return { ok: false, message: "You don't have the ingredients." };
-    if ((r.scrap ?? 0) > this.scrap) return { ok: false, message: "Not enough scrap. Pick up litter in town." };
+    if (r.workshop && !this.hasRoom("workshop")) return { ok: false, message: "You need a workshop room at home to make that." };
+    // A workshop saves one scrap on anything crafted; a kitchen makes two of a dish.
+    const scrap = r.scrap ? Math.max(1, r.scrap - (this.hasRoom("workshop") ? 1 : 0)) : 0;
+    if (scrap > this.scrap) return { ok: false, message: "Not enough scrap. Pick up litter in town." };
     for (const [item, n] of Object.entries(r.needs)) for (let k = 0; k < n; k++) this.life.use(item);
-    this.scrap -= r.scrap ?? 0;
-    this.life.give(id);
+    this.scrap -= scrap;
+    this.life.give(id, !r.scrap && this.hasRoom("kitchen") ? 2 : 1);
     if (r.scrap) this.stats.crafted++;
     else this.stats.cooked++;
     return { ok: true, message: `Made: ${id}.` };
@@ -459,21 +472,37 @@ export class Activities implements GameSystem {
   }
 
   /** Keep one layout entry per furniture item at home; new items go to the first free cell. */
-  syncRoom(): { id: string; x: number; y: number; r: number }[] {
+  syncRoom(): { id: string; x: number; y: number; r: number; f: number }[] {
     const items = this.life.home;
     const { w, h } = this.roomSize();
-    this.room = this.room.slice(0, items.length).map((p) => ({ x: Math.min(w - 1, Math.max(0, p.x)), y: Math.min(h - 1, Math.max(0, p.y)), r: p.r & 3 }));
+    const floors = Math.max(1, this.floorCount());
+    this.room = this.room.slice(0, items.length).map((p) => ({ x: Math.min(w - 1, Math.max(0, p.x)), y: Math.min(h - 1, Math.max(0, p.y)), r: p.r & 3, f: Math.min(floors - 1, Math.max(0, p.f | 0)) }));
     while (this.room.length < items.length) {
-      let placed = false;
-      for (let y = 0; y < h && !placed; y++)
-        for (let x = 0; x < w && !placed; x++)
-          if (!this.room.some((p) => p.x === x && p.y === y)) {
-            this.room.push({ x, y, r: 0 });
-            placed = true;
-          }
-      if (!placed) this.room.push({ x: 0, y: 0, r: 0 });
+      const cell = this.freeCell(-1);
+      this.room.push(cell ? { ...cell, r: 0 } : { x: 0, y: 0, r: 0, f: 0 });
     }
     return items.map((id, i) => ({ id, ...this.room[i] }));
+  }
+
+  /** The first free cell, on floor `floor` (or any floor from the ground up when -1). */
+  private freeCell(floor: number): { x: number; y: number; f: number } | null {
+    const { w, h } = this.roomSize();
+    const floors = floor >= 0 ? [floor] : Array.from({ length: Math.max(1, this.floorCount()) }, (_, i) => i);
+    for (const f of floors)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) if (!this.room.some((p) => p.f === f && p.x === x && p.y === y)) return { x, y, f };
+    return null;
+  }
+
+  /** Carry a piece of furniture to another floor (phase 4, U2). */
+  setFloor(index: number, floor: number): boolean {
+    this.syncRoom();
+    const p = this.room[index];
+    if (!p || floor < 0 || floor >= this.floorCount() || p.f === floor) return false;
+    const cell = this.freeCell(floor);
+    if (!cell) return false;
+    Object.assign(p, cell);
+    return true;
   }
 
   /** Move a piece of furniture to a free cell (or swap with what is there). */
@@ -481,7 +510,8 @@ export class Activities implements GameSystem {
     this.syncRoom();
     const { w, h } = this.roomSize();
     if (!this.room[index] || x < 0 || y < 0 || x >= w || y >= h) return false;
-    const other = this.room.findIndex((p, i) => i !== index && p.x === x && p.y === y);
+    const f = this.room[index].f;
+    const other = this.room.findIndex((p, i) => i !== index && p.f === f && p.x === x && p.y === y);
     if (other >= 0) {
       this.room[other].x = this.room[index].x;
       this.room[other].y = this.room[index].y;
@@ -500,7 +530,8 @@ export class Activities implements GameSystem {
   visitor(day: number, hour: number): number | null {
     if (hour < 17 || hour >= 22 || !this.city.myHouse) return null;
     const friends = this.life.residents.filter((r) => r.friendship >= 20).sort((a, b) => a.id - b.id);
-    if (!friends.length || hash2(day, 17, 561) > 0.6) return null;
+    // A tea room (phase 4, U2) brings friends round most evenings.
+    if (!friends.length || hash2(day, 17, 561) > (this.hasRoom("tearoom") ? 0.9 : 0.6)) return null;
     return friends[Math.floor(hash2(day, 18, 562) * friends.length)].id;
   }
 
@@ -512,7 +543,7 @@ export class Activities implements GameSystem {
     if (this.welcomedDay === day) return { ok: false, message: `${p.name} is already enjoying the visit.` };
     this.welcomedDay = day;
     const deco = this.life.home.length;
-    p.friendship = Math.min(100, p.friendship + 4 + Math.min(4, Math.floor(deco / 3)));
+    p.friendship = Math.min(100, p.friendship + 4 + Math.min(4, Math.floor(deco / 3)) + (this.hasRoom("tearoom") ? 2 : 0));
     return { ok: true, message: `${p.name} enjoyed visiting your home.` };
   }
 
@@ -583,9 +614,9 @@ export class Activities implements GameSystem {
     if (dl && typeof dl === "object" && typeof dl.to === "number" && typeof dl.resident === "string") this.delivery = { from: n(dl.from), to: n(dl.to), resident: dl.resident.slice(0, 40), day: n(dl.day) };
     if (Array.isArray(d.room)) {
       this.room = d.room
-        .filter((p): p is { x: number; y: number; r: number } => !!p && typeof p === "object")
+        .filter((p): p is { x: number; y: number; r: number; f?: number } => !!p && typeof p === "object")
         .slice(0, 24)
-        .map((p) => ({ x: n(p.x, 0, 11), y: n(p.y, 0, 8), r: n(p.r, 0, 3) }));
+        .map((p) => ({ x: n(p.x, 0, 11), y: n(p.y, 0, 8), r: n(p.r, 0, 3), f: n(p.f, 0, 2) }));
     }
     this.welcomedDay = n(d.welcomed, -1, 1e7);
     this.treesPlanted = n(d.trees, 0, 1e9);

@@ -20,6 +20,8 @@ export interface ItemSpec {
   seasons?: Season[];
   /** Night only (some fish and insects). */
   night?: boolean;
+  /** Only made at home, never in the shop (phase 4, U2 workshop furniture). */
+  made?: boolean;
   /** Decoration points when placed at home (furniture). */
   deco?: number;
   /** Museum collections accept it. */
@@ -86,6 +88,10 @@ export const ITEMS: ItemSpec[] = [
   { id: "ramenbowl", kind: "food", name: "Bowl of ramen", price: 500 },
   { id: "fan", kind: "art", name: "Painted folding fan", price: 1800, museum: true },
   { id: "vase", kind: "art", name: "Celadon vase", price: 3500, museum: true },
+  // Phase 4, U2: workshop furniture (made, not sold in the shop).
+  { id: "stool", kind: "furniture", name: "Wooden stool", price: 500, deco: 4, made: true },
+  { id: "shelf", kind: "furniture", name: "Wall shelf", price: 800, deco: 6, made: true },
+  { id: "kite", kind: "furniture", name: "Paper kite", price: 600, deco: 5, made: true },
   { id: "eel", kind: "fish", name: "Eel", price: 900, night: true, seasons: ["summer", "autumn"], museum: true },
   { id: "cricket", kind: "insect", name: "Bell cricket", price: 300, seasons: ["autumn"], night: true, museum: true },
 ];
@@ -357,7 +363,7 @@ export class Life {
 
   /** Today's shop stock: 6 items from furniture, clothing and food, the same all day. */
   stock(day: number): ItemSpec[] {
-    const pool = [...ITEMS, ...this.extraItems].filter((i) => SHOP_KINDS.includes(i.kind));
+    const pool = [...ITEMS, ...this.extraItems].filter((i) => SHOP_KINDS.includes(i.kind) && !i.made);
     const r = new Rng((day * 40503 + 17) >>> 0);
     const out: ItemSpec[] = [];
     while (out.length < Math.min(6, pool.length)) out.push(pool.splice(r.int(pool.length), 1)[0]);
