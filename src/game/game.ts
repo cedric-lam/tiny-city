@@ -30,6 +30,8 @@ import { Region } from "./region";
 import { Lines } from "./lines";
 import { Streets } from "./streets";
 import { CAREER_PLACES, Economy } from "./economy";
+import { Folk, roleOf } from "./folk";
+import type { Line } from "./life";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -78,6 +80,7 @@ export class Game {
   readonly lines: Lines;
   readonly streets: Streets;
   readonly economy: Economy;
+  readonly folk: Folk;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -135,6 +138,16 @@ export class Game {
     this.activities.careerPlaces = () => (this.economy.career ? CAREER_PLACES[this.economy.career] : []);
     this.activities.shiftPay = (k, base) => this.economy.shiftPay(k, base);
     this.activities.onShift = (k) => this.economy.shiftDone(k);
+    this.folk = new Folk(this.city, this.sim, this.life);
+    this.folk.townFor = (id) => this.region.neighbours[Math.floor(Math.abs(id)) % this.region.neighbours.length]?.name ?? 0;
+    this.folk.onMuseumPhoto = () => {
+      for (const b of this.city.buildings.values())
+        if (b.kind === "museum") {
+          this.civics.reputation = Math.min(100, this.civics.reputation + 2);
+          return true;
+        }
+      return false;
+    };
     this.traffic.streets = this.streets;
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
@@ -144,7 +157,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk);
   }
 
   update(dt: number): void {
@@ -198,6 +211,8 @@ export class Game {
       this.lines.update(c.day);
       this.economy.update(c.day);
       for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
+      this.folk.update(c.day);
+      for (const n of this.folk.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;
       this.sim.emergencyPriority = this.lines.emergencyPriority;
       for (const n of this.region.takeNews()) this.sim.post(n.key, n.vars);
@@ -274,8 +289,22 @@ export class Game {
   residentInfo(id: number): { profile: Profile; now: Place } | null {
     const p = this.life.residents.find((r) => r.id === id);
     if (!p) return null;
-    const pr = profile(this.city, this.workplaces, p);
+    // Phase 4, U1: the role comes from their age (teens study, 65 and over are retired).
+    const f = this.folk.get(id);
+    const pr = profile(this.city, this.workplaces, p, f ? roleOf(f.age) : undefined);
     return { profile: pr, now: whereNow(pr, this.clock.hour, this.clock.day) };
+  }
+
+  /** Chat with a named resident: friendship, what they say, and (phase 4, U1) their life, gossip and story. */
+  chat(id: number): { ok: boolean; message: string; lines: Line[] } {
+    const day = this.clock.day;
+    const p = this.life.residents.find((r) => r.id === id);
+    const first = !!p && p.talked !== day;
+    const res = this.life.talk(id, day);
+    if (!p) return { ok: false, message: res.message, lines: [] };
+    const now = this.residentInfo(id)?.now ?? "home";
+    const lines = this.life.dialogue(id, now, this.clock.hour).map((ln) => (ln.key.startsWith("talk.req.") && p.request ? { key: ln.key, vars: { ...ln.vars, days: Math.max(0, p.request.until - day) } } : ln));
+    return { ok: res.ok, message: res.message, lines: [...lines, ...this.folk.chat(id, day, first)] };
   }
 
   /** Test control: jump to the first day of an event (keeps the hour). */

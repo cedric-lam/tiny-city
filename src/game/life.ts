@@ -100,6 +100,20 @@ const FIRST = ["Haru", "Yui", "Sora", "Ren", "Mio", "Kaito", "Aoi", "Hina", "Yut
 const LAST = ["Sato", "Suzuki", "Takahashi", "Tanaka", "Ito", "Watanabe", "Yamamoto", "Nakamura", "Kobayashi", "Kato", "Yoshida", "Yamada", "Mori", "Ishikawa", "Ogawa", "Fujita"];
 export type Personality = "cheerful" | "calm" | "sporty" | "bookish" | "artsy" | "foodie";
 const PERSONALITIES: Personality[] = ["cheerful", "calm", "sporty", "bookish", "artsy", "foodie"];
+export { PERSONALITIES };
+
+/** A new name and personality from two seeds (phase 4, U1: someone new moves into a home). */
+export function newcomer(a: number, b: number): { name: string; personality: Personality } {
+  const personality = PERSONALITIES[Math.floor(hash2(b, a, 402) * PERSONALITIES.length)];
+  const name = `${FIRST[Math.floor(hash2(a, b, 401) * FIRST.length)]} ${LAST[Math.floor(hash2(a + 3, b, 403) * LAST.length)]}`;
+  return { name, personality };
+}
+
+/** A first name from a seed (children born in town). */
+export function firstName(a: number, b: number): string {
+  return FIRST[Math.floor(hash2(a, b, 404) * FIRST.length)];
+}
+
 const LIKES: Record<Personality, ItemKind> = { cheerful: "food", calm: "furniture", sporty: "clothing", bookish: "fossil", artsy: "art", foodie: "fish" };
 
 export interface Resident {

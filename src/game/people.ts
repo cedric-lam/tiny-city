@@ -66,12 +66,17 @@ function nearestPick<T extends { x: number; z: number }>(list: T[], x: number, z
   return best[Math.floor(r * best.length)].p;
 }
 
-export function profile(city: City, places: Workplaces, p: Resident): Profile {
+/** The role a resident's id gives them (phase 3); phase 4 (U1) replaces it with one from their age. */
+export function hashedRole(id: number): Role {
+  const r = h(id, 1);
+  return r < 0.14 ? "student" : r < 0.3 ? "retired" : "worker";
+}
+
+export function profile(city: City, places: Workplaces, p: Resident, forced?: Role): Profile {
   places.refresh();
   const home = city.buildings.get(p.home);
   const hx = home?.x ?? 0, hz = home?.z ?? 0;
-  const r = h(p.id, 1);
-  const role: Role = r < 0.14 ? "student" : r < 0.3 ? "retired" : "worker";
+  const role: Role = forced ?? hashedRole(p.id);
   let placeId = 0;
   let placeKind: BuildingKind | null = null;
   if (role === "worker") {

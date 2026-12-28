@@ -37,6 +37,9 @@ export function advise(g: Game, max = 4): Advice[] {
   if (!zoned(ZONE_HOME) && homesByHand === 0) add(1, "advice.zoneHomes");
   // Jobs and homes.
   const unemployed = s.workers ? Math.max(0, (s.workers - s.jobs) / s.workers) : 0;
+  // Phase 4, U1: children of school age and no school.
+  const kids = g.folk.schoolKids(g.clock.day);
+  if (kids > 0 && count(g, ["school"]) === 0) add(4, "advice.schoolKids", { n: kids });
   if (pop >= 40 && unemployed > 0.3 && s.demand.o > 0.2 && g.land.room(ZONE_OFFICE, 2) < 2) add(2, "advice.jobs", { pct: Math.round(unemployed * 100) });
   if (s.demand.r > 0.2 && zoned(ZONE_HOME) > 0 && g.land.room(ZONE_HOME, 5) < 5) add(3, "advice.moreHomes");
   if (pop >= 60 && s.demand.c > 0.3 && g.land.room(ZONE_SHOP, 3) < 3) add(3, "advice.shops");

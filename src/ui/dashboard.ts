@@ -27,6 +27,7 @@ export function newsText(n: NewsItem): string {
   if (typeof v.place === "string") v.place = districtName(v.place);
   if (typeof v.town === "number") v.town = t(`region.town.${v.town}` as StringKey);
   if (typeof v.career === "string") v.career = t(`career.${v.career}` as StringKey);
+  if (typeof v.venue === "string") v.venue = kindName(v.venue);
   const key = n.key as StringKey;
   return t(key, v);
 }

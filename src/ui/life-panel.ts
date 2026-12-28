@@ -7,6 +7,8 @@ import { districtName, itemName, kindName, onLangChange, t, translateMessage, ty
 import { ACHIEVEMENTS, RECIPES, SHIFT_PAY, SPECIES } from "../game/activities";
 import { brandName, CAREER_PLACES, CAREERS, LEVEL_SHIFTS, UPGRADES, type Career, type Upgrade } from "../game/economy";
 import { CATALOG } from "../game/catalog";
+import { CLUB_IDS, CLUBS, PLAYER_CLUBS, clubVenueKinds, stageOf, type Arc } from "../game/folk";
+import type { Line } from "../game/life";
 import { icon } from "./icons";
 
 export class LifePanel {
@@ -72,6 +74,27 @@ export class LifePanel {
   private act(r: { ok: boolean; item?: string }, okKey: StringKey = "life.ok"): void {
     this.status = r.ok ? t(okKey, { item: r.item ? this.name(r.item) : icon("✔") }) : t("life.no");
     this.render();
+  }
+
+  /** A resident's story (phase 4, U1): what it is about, and the two answers when they are waiting for one. */
+  private arcBlock(card: HTMLElement, id: number, arc: Arc, text: (ln: Line) => string): void {
+    const g = this.game, F = g.folk;
+    const box = el("div", { class: "wish arc" });
+    box.dataset.arc = arc.id;
+    const vars = F.arcVars(arc);
+    if (arc.step === 0) box.append(el("span", {}, t("folk.storyNew")));
+    else if (arc.step === 1) {
+      box.append(el("span", {}, text({ key: `arc.${arc.id}.ask`, vars })));
+      const r = el("div", { class: "row wrap" });
+      for (const c of ["a", "b"] as const) {
+        const b = el("button", {}, t(`arc.${arc.id}.choice.${c}` as StringKey));
+        b.dataset.choice = c;
+        b.addEventListener("click", () => this.say(F.choose(id, c, g.clock.day)));
+        r.append(b);
+      }
+      box.append(r);
+    } else box.append(el("span", {}, t("folk.storyWait")));
+    card.append(box);
   }
 
   /** Run an economy action and show its message in the current language. */
@@ -258,6 +281,44 @@ export class LifePanel {
       album.append(el("div", { class: "dim" }, t(ph.event ? "life.photoEvent" : "life.photo", { kind: kindName(ph.kind), district: districtName(ph.district), day: ph.day + 1, time: hh })));
     }
 
+    // Neighbourhood life (phase 4, U1): birthdays, recent events and clubs.
+    const F = g.folk;
+    const lineText = (ln: Line): string => {
+      const v = { ...(ln.vars ?? {}) };
+      if (typeof v.club === "string") v.club = t(`club.${v.club}` as StringKey);
+      if (ln.key.startsWith("gossip.")) return t("talk.gossip", { text: t(ln.key as StringKey, v) });
+      return t(ln.key as StringKey, v);
+    };
+    const town = section("folk.title");
+    town.id = "life-folk";
+    town.append(el("div", { class: "note" }, t("folk.lifeNote")));
+    town.append(el("h3", {}, t("folk.birthdays")));
+    const soon = L.residents.map((r) => ({ r, f: F.get(r.id) })).filter((x) => x.f && F.daysToBirthday(x.f, day) < 7).sort((a, c) => F.daysToBirthday(a.f!, day) - F.daysToBirthday(c.f!, day)).slice(0, 6);
+    if (!soon.length) town.append(el("div", { class: "dim" }, t("folk.noBirthdays")));
+    for (const { r, f } of soon) {
+      const n = F.daysToBirthday(f!, day);
+      town.append(el("div", { class: "dim" }, n === 0 ? `${icon("★")} ${t("folk.bdayToday", { name: r.name, age: f!.age })}` : t(n === 1 ? "folk.bdayTomorrow" : "folk.bdayIn", { name: r.name, n, age: f!.age + 1 })));
+    }
+    town.append(el("h3", {}, t("folk.recent")));
+    const recent = F.events.slice(-5).reverse();
+    if (!recent.length) town.append(el("div", { class: "dim" }, t("folk.noEvents")));
+    for (const e of recent) town.append(el("div", { class: "dim" }, `${t("dash.dayN", { day: e.day + 1 })} · ${t(`gossip.${e.type}` as StringKey, { a: e.a, b: e.b })}`));
+    town.append(el("h3", {}, t("folk.clubs", { n: PLAYER_CLUBS })));
+    for (const c of CLUB_IDS) {
+      const r = row(town);
+      r.dataset.club = c;
+      const name = t(`club.${c}` as StringKey);
+      if (!F.hasVenue(c)) {
+        r.append(el("span", { class: "grow dim" }, t("folk.needs", { club: name, kinds: clubVenueKinds(c).map(kindName).join(" / ") })));
+        continue;
+      }
+      const member = F.playerClubs.includes(c);
+      r.append(el("span", { class: "grow" }, `${member ? icon("✔") + " " : ""}${t("folk.clubRow", { club: name, day: t(`folk.wd.${CLUBS[c].day}` as StringKey), n: F.members(c).length })}`));
+      if (member) button(r, t("folk.leave"), () => this.say(F.leaveClub(c)));
+      else button(r, t("folk.join"), () => this.say(F.joinClub(c)), F.playerClubs.length >= PLAYER_CLUBS);
+    }
+    town.append(el("div", { class: "note" }, t("folk.clubNote")));
+
     const ppl = section("life.residents");
     ppl.append(el("div", { class: "note" }, t("life.requestsDone", { n: L.requestsDone })));
     const giftable = ids.find((id) => (L.inventory[id] ?? 0) > 0);
@@ -277,6 +338,20 @@ export class LifePanel {
         card.append(el("div", { class: "dim" }, `${job} · ${fam}`));
         card.append(el("div", { class: "dim" }, `${t(`life.now.${info.now}` as StringKey)} · ${t("life.schedule", { wake: hhmm(pr.wake), leave: hhmm(pr.leave), back: hhmm(pr.back) })} · ${likes}`));
       }
+      const f = F.get(p.id);
+      if (f) {
+        const bits = [t("folk.age", { age: f.age, stage: t(`folk.stage.${stageOf(f.age)}` as StringKey) })];
+        if (F.daysToBirthday(f, day) === 0) bits.push(t("folk.birthdayToday"));
+        if (f.partner) bits.push(t(f.married >= 0 ? "folk.married" : "folk.dating", { name: F.nameOf(f.partner) }));
+        if (f.kids.length) bits.push(t("folk.kids", { list: f.kids.map((k) => t("folk.kid", { name: k.name, age: F.kidAge(k, day) })).join(", ") }));
+        if (f.kids.some((k) => F.kidAge(k, day) >= 6) && !F.hasSchool()) bits.push(t("folk.kidsNoSchool"));
+        if (f.club) bits.push(t("folk.inClub", { club: t(`club.${f.club}` as StringKey) }));
+        if (f.rival) bits.push(t("folk.rival", { name: F.nameOf(f.rival) }));
+        card.append(el("div", { class: "dim folk" }, bits.join(" · ")));
+        const mem = f.memories[f.memories.length - 1];
+        if (mem) card.append(el("div", { class: "dim" }, t("folk.remembers", { text: lineText(mem) })));
+        if (f.arc) this.arcBlock(card, p.id, f.arc, lineText);
+      }
       if (p.request) {
         const left = Math.max(0, p.request.until - day);
         const what = p.request.type === "item" ? t(`ik.${p.request.kind as ItemKind}` as StringKey) : kindName(p.request.kind);
@@ -285,15 +360,10 @@ export class LifePanel {
       if (this.said?.id === p.id) card.append(el("div", { class: "said", role: "status" }, this.said.text));
       const r = row(card);
       button(r, t("life.talk"), () => {
-        const res = L.talk(p.id, day);
-        const now = g.residentInfo(p.id)?.now ?? "home";
-        const lines = L.dialogue(p.id, now, g.clock.hour).map((ln) => {
-          const v = { ...(ln.vars ?? {}) };
-          if (ln.key.startsWith("talk.req.") && p.request) {
-            v.kind = p.request.type === "item" ? t(`ik.${p.request.kind as ItemKind}` as StringKey) : kindName(p.request.kind);
-            v.days = Math.max(0, p.request.until - day);
-          }
-          return t(ln.key as StringKey, v);
+        const res = g.chat(p.id);
+        const lines = res.lines.map((ln) => {
+          if (ln.key.startsWith("talk.req.") && p.request) return t(ln.key as StringKey, { ...ln.vars, kind: p.request.type === "item" ? t(`ik.${p.request.kind as ItemKind}` as StringKey) : kindName(p.request.kind) });
+          return lineText(ln);
         });
         this.said = res.ok ? { id: p.id, text: `“${lines.join(" ")}”` } : null;
         if (!res.ok) this.status = t("life.no");

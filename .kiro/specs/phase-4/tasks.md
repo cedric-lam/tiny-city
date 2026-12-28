@@ -20,7 +20,7 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] Q Interim report, player and developer guides (9a55d06)
 - [x] R Map sizes, islands, tunnels, port, airport, region, districts (4a2ff97)
 - [x] S Transit lines, route editor, timetables, street rules, road policies, freight (b641d93)
-- [x] T Sectors, trade, markets, brands, rents and wages, careers, player business (this commit)
+- [x] T Sectors, trade, markets, brands, rents and wages, careers, player business (38ce85b)
 - [ ] U Resident life
 - [ ] V Seasons, weather and nature
 - [ ] W Culture, sport and events

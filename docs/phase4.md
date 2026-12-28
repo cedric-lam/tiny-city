@@ -981,3 +981,68 @@ refreshed). Results on Normal, town scale, day 60, comparing S with T:
 - Only one business is allowed, and it must be an existing shop. You cannot found a new kind of business.
 - Careers have no interviews, qualifications or schedule. Any shift at a workplace counts.
 - Market prices do not change what the shops in "My life" charge you.
+
+## Checkpoint U — resident life
+
+### U1 Ages, families, school, romance, clubs, birthdays, retirement, moving, memories, gossip, rivals, arcs (done)
+`src/game/folk.ts` gives each named resident (up to 60, one per home, from phase 3) a life of their own. It is
+saved in `ext.folk`. **Time is compressed: a life year is 28 in-game days**, so every resident has a birthday
+every 28 days, and children grow up over a long game. This is said in the game, in My life.
+- **Ages** start from the phase-3 role: students are 13–17, retired people 65–82, workers 20–63. The role now
+  follows the age, so a teen goes to school and a 65-year-old retires; the daily schedule changes with it.
+- **Birthdays**: a resident ages a year on their birthday. If you are friends (20+), a news line says so.
+  Chatting on the day gives +3 extra friendship and a birthday line.
+- **Retirement** at 65, with a news line and a memory. Nobody dies, and nobody breaks up.
+- **Children**: some adults start with children. Young married couples (both under 43) may have a baby, up to
+  three children. Children start school at 6. If there is no school, the parent says so and the advisor tip
+  "N children are old enough for school" appears.
+- **Growing up**: at 18 a child leaves home. They move into the next new home built in town, under their
+  family name, with a memory of growing up here. If no home comes, they eventually move to a neighbouring town.
+- **Romance**: single adults (20–59, ages within 12 years) who share a club or live within 24 tiles may start
+  dating. After 14 days they marry on a weekend (one wedding a day) at the shrine, temple, park or plaza, or
+  quietly at home.
+- **Clubs**: gardening, football, book, music, cooking and photography. Each meets on its own weekday at a
+  venue (a park, library, café…). Residents join by personality. You can join two clubs in My life; each
+  meeting then gives +1 friendship with every member you know.
+- **Rivals**: two members of a club may become rivals. Rivalries fade with time or end through a story.
+- **Moving**: a resident who is unhappy at home (happiness under 30 %) for ten days in a row, and is not your
+  friend (under 20), moves to a neighbouring town. Someone new moves in. Friends stay.
+- **Memories**: each resident keeps their last six life events, and the card in My life shows the latest
+  ("Remembers: …").
+- **Gossip**: when you chat, residents may tell you about someone else's recent news (dating, weddings,
+  babies, retirement, moving, rivals, newcomers, a child starting school).
+- **Branching stories**: six small stories, each with two answers and two or three endings. A friend (10+)
+  may start one, with at most three going at once. You chat to hear it, choose an answer on their card, and
+  the ending comes when you chat the next day:
+  - lost cat: search the park (200 and +6) or put up posters (a neighbour finds her);
+  - love letter: deliver it (they start dating) or say it yourself (dating, or they stay friends);
+  - café dream: go for it (two mochi) or save first (300);
+  - rivals: take their side (the rival sulks) or suggest working together (the rivalry ends);
+  - old photo: give it to the museum (+2 reputation, or kept until there is a museum) or frame it;
+  - exams (teens): study together at the library, or rest.
+- **UI**: My life → Neighbourhood life lists this week's birthdays, recent events and clubs with Join and
+  Leave. Each resident card shows age and stage, partner, children and their ages, club, rival, the latest
+  memory and their story with its two answers.
+- **Tests**: `tests/game/folk.test.ts` (10 tests):
+  - ages fit the old roles and are the same every time;
+  - birthdays and retirement (the schedule follows);
+  - children grow up and take a new home;
+  - the school tip;
+  - dating, then a weekend wedding, then a baby;
+  - club rules and club nights;
+  - a story told, asked, answered and ended with its reward;
+  - the letter and rivals endings;
+  - moving away, where a friend stays;
+  - gossip is never about the speaker;
+  - the save, including newcomer names, damaged blocks and an old save.
+
+  `content.test.ts` checks every memory, story, gossip, club, stage and weekday key in three languages. The
+  browser check (`u1shot.mjs`, 11 PASS) covered the section, a club join, a card, a story answer and its ending
+  the next day, and English, Chinese and Japanese with no raw keys. The QA sweep gives 11 PASS with 284 named
+  controls. Screenshot: `docs/phase4/u1-neighbourhood.png`.
+- **Not done in U1**:
+  - children and partners are not drawn as extra people in the 3D town; they are part of the household on
+    the card;
+  - there are no conversations between residents that you can watch;
+  - only the 60 named residents have lives, not the whole population count;
+  - there is no dialogue tree beyond the one question in each story.

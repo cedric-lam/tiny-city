@@ -4,6 +4,11 @@ import { describe, expect, it } from "vitest";
 import { RECIPES, SPECIES } from "../../src/game/activities";
 import { EVENTS, SEASONS, eventsOn } from "../../src/game/calendar";
 import { BRAND_NAMES, CAREERS, MARKETS, SECTORS, UPGRADES } from "../../src/game/economy";
+import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
+
+// Node's fs, loaded at run time (the project's type settings are for the browser).
+const fsName = "node:fs";
+const { readFileSync } = (await import(/* @vite-ignore */ fsName)) as { readFileSync(p: string, enc: string): string };
 import { Game } from "../../src/game/game";
 import { KIT_IDS } from "../../src/game/kits";
 import { ITEMS } from "../../src/game/life";
@@ -32,6 +37,17 @@ describe("content (phase 4, N3)", () => {
     for (const m of MARKETS) keys.push(`econ.market.${m}`);
     for (const u of Object.keys(UPGRADES)) keys.push(`econ.up.${u}`);
     for (let i = 0; i < BRAND_NAMES; i++) keys.push(`brand.${i}`);
+    // Phase 4, U1: memories (every "mem.*" key written in folk.ts), gossip, arcs, clubs, stages, weekdays.
+    const folk = readFileSync("src/game/folk.ts", "utf8");
+    for (const m of folk.matchAll(/"(mem\.[a-zA-Z]+)"/g)) keys.push(m[1]);
+    for (const a of ARC_IDS) {
+      keys.push(`mem.arc.${a}`, `arc.${a}.intro`, `arc.${a}.ask`, `arc.${a}.choice.a`, `arc.${a}.choice.b`);
+      for (const e of ARC_ENDINGS[a]) keys.push(`arc.${a}.end.${e}`);
+    }
+    for (const ty of ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school"]) keys.push(`gossip.${ty}`);
+    for (const c of CLUB_IDS) keys.push(`club.${c}`);
+    for (const s of ["teen", "adult", "elder"]) keys.push(`folk.stage.${s}`);
+    for (let i = 0; i < 7; i++) keys.push(`folk.wd.${i}`);
     for (const k of keys) {
       expect(has(k), k).toBe(true);
       for (const l of LANGS) expect((STRINGS as Record<string, Record<string, string>>)[k][l], `${k} ${l}`).toBeTruthy();
