@@ -2,7 +2,8 @@
 // milestones, a 30-day chart, district reports and the news feed. Reads Game, changes it only through the
 // simulation's setters. All text from i18n.
 import { BUS, CAR, CYCLIST } from "../game/traffic";
-import { BUILDING_KINDS, CATALOG } from "../game/catalog";
+import { BUILDING_KINDS, CATALOG, type BuildingKind } from "../game/catalog";
+import { brandName, MARKETS, SECTORS } from "../game/economy";
 import type { Game } from "../game/game";
 import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
 import { advise } from "../game/advice";
@@ -25,6 +26,7 @@ export function newsText(n: NewsItem): string {
   }
   if (typeof v.place === "string") v.place = districtName(v.place);
   if (typeof v.town === "number") v.town = t(`region.town.${v.town}` as StringKey);
+  if (typeof v.career === "string") v.career = t(`career.${v.career}` as StringKey);
   const key = n.key as StringKey;
   return t(key, v);
 }
@@ -198,6 +200,29 @@ export class Dashboard {
       row.append(fix, go);
       life.append(row);
     });
+
+    // Economy (phase 4, T): sectors, jobs and wages, unemployment, rent, trade, market prices and brands.
+    const E = this.game.economy;
+    const eco = section("econ.title");
+    eco.id = "dash-economy";
+    for (const k of SECTORS) {
+      const st = E.sectors[k];
+      if (st.jobs) eco.append(el("div", { class: "dim" }, t("econ.sectorRow", { sector: t(`econ.sector.${k}` as StringKey), filled: fmt(st.filled), jobs: fmt(st.jobs), wage: fmt(st.wage) })));
+    }
+    bar(eco, t("econ.unemployment"), E.unemployment);
+    eco.append(el("div", {}, t("econ.rent", { rent: fmt(E.rent), pct: Math.round(E.rentShare * 100) })));
+    eco.append(el("div", {}, t("econ.trade", { imports: fmt(E.imports), exports: fmt(E.exports) })));
+    eco.append(el("div", { class: "note" }, t("econ.tradeNote")));
+    eco.append(el("div", { class: "note" }, t("econ.effect", { amount: (sim.economyIncome >= 0 ? "+" : "") + fmt(sim.economyIncome) })));
+    eco.append(el("h3", {}, t("econ.markets")));
+    eco.append(el("div", { class: "dim" }, MARKETS.map((m) => t("econ.price", { market: t(`econ.market.${m}` as StringKey), n: Math.round(E.prices[m] * 100) })).join(" · ")));
+    eco.append(el("h3", {}, t("econ.brands")));
+    const shares = Object.entries(E.brandShares()) as [BuildingKind, number[]][];
+    if (!shares.length) eco.append(el("div", { class: "dim" }, t("econ.noBrands")));
+    for (const [kind, arr] of shares) {
+      const list = arr.map((n, i) => [n, i] as const).filter(([n]) => n > 0).sort((a, c) => c[0] - a[0]).map(([n, i]) => `${t(`brand.${brandName(kind, i)}` as StringKey)} ${n}`).join(" · ");
+      eco.append(el("div", { class: "dim" }, t("econ.brandRow", { kind: kindName(kind), list })));
+    }
 
     const net = section("net.title");
     const nets = this.game.networks;

@@ -3,8 +3,10 @@
 import type { Game } from "../game/game";
 import { itemSpec, type ItemKind } from "../game/life";
 import { el } from "./hud";
-import { districtName, itemName, kindName, onLangChange, t, type StringKey } from "./i18n";
-import { ACHIEVEMENTS, RECIPES, SPECIES } from "../game/activities";
+import { districtName, itemName, kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
+import { ACHIEVEMENTS, RECIPES, SHIFT_PAY, SPECIES } from "../game/activities";
+import { brandName, CAREER_PLACES, CAREERS, LEVEL_SHIFTS, UPGRADES, type Career, type Upgrade } from "../game/economy";
+import { CATALOG } from "../game/catalog";
 import { icon } from "./icons";
 
 export class LifePanel {
@@ -72,6 +74,12 @@ export class LifePanel {
     this.render();
   }
 
+  /** Run an economy action and show its message in the current language. */
+  private say(r: { ok: boolean; message: string }): void {
+    this.status = translateMessage(r.message);
+    this.render();
+  }
+
   private render(): void {
     const g = this.game, L = g.life, day = g.clock.day;
     const b = this.body;
@@ -111,6 +119,58 @@ export class LifePanel {
     button(br, t("life.borrow"), () => this.act(L.borrow(10000)), L.loan > 0);
     button(br, t("life.repay"), () => this.act(L.repay(L.loan)), L.loan <= 0 || L.wallet <= 0);
     bank.append(el("div", { class: "note" }, t("life.bankNote")));
+
+    // Work and business (phase 4, T).
+    const E = g.economy;
+    const work = section("econ.work");
+    work.id = "life-work";
+    const pick = el("label", { class: "slider" });
+    const sel = el("select", { id: "career-select", "aria-label": t("econ.career") }) as HTMLSelectElement;
+    sel.append(el("option", { value: "" }, t("econ.anyJob")));
+    for (const c of CAREERS) sel.append(el("option", { value: c }, t(`career.${c}` as StringKey)));
+    sel.value = E.career ?? "";
+    sel.addEventListener("change", () => {
+      E.chooseCareer((sel.value || null) as Career | null);
+      sel.blur();
+      this.render();
+    });
+    pick.append(el("span", {}, t("econ.career")), sel);
+    work.append(pick);
+    if (E.career) {
+      const lv = E.level(E.career), n = E.shifts[E.career];
+      work.append(el("div", {}, lv >= LEVEL_SHIFTS.length ? t("econ.levelTop", { level: lv, shifts: n }) : t("econ.level", { level: lv, shifts: n, next: LEVEL_SHIFTS[lv] - n })));
+      const places = CAREER_PLACES[E.career];
+      work.append(el("div", { class: "dim" }, t("econ.where", { places: places.map(kindName).join(", "), pay: E.shiftPay(places[0], SHIFT_PAY) })));
+      work.append(el("div", { class: "note" }, t("econ.careerNote")));
+    }
+    const biz = section("econ.business");
+    biz.id = "life-business";
+    const where = (id: number) => {
+      const bb = g.city.buildings.get(id)!;
+      return { kind: kindName(bb.kind), place: districtName(g.city.districtName(bb.x, bb.z)), brand: t(`brand.${brandName(bb.kind, E.brandOf(bb.id, bb.kind))}` as StringKey) };
+    };
+    const B = E.business;
+    if (B && g.city.buildings.has(B.building)) {
+      const w = where(B.building);
+      biz.append(el("div", {}, `${icon("💼")} ${t("econ.owned", { kind: w.kind, place: w.place, profit: B.profit.toLocaleString(), total: B.total.toLocaleString() })} · ${w.brand}`));
+      const ur = row(biz);
+      for (const u of Object.keys(UPGRADES) as Upgrade[]) {
+        const x = button(ur, `${B[u] ? icon("✔") + " " : ""}${t(`econ.up.${u}` as StringKey, { price: UPGRADES[u].toLocaleString() })}`, () => this.say(E.upgrade(u)), B[u] || L.wallet < UPGRADES[u]);
+        x.dataset.upgrade = u;
+      }
+      button(ur, t("econ.sellFor", { price: Math.round(E.priceOf(B.building) * 0.8).toLocaleString() }), () => this.say(E.sellBusiness()));
+    } else {
+      const px = g.player.placed ? g.player.x : g.city.size / 2, pz = g.player.placed ? g.player.z : g.city.size / 2;
+      const shops = [...g.city.buildings.values()].filter((bb) => CATALOG[bb.kind].category === "shops").sort((a, c) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(c.x - px, c.z - pz)).slice(0, 5);
+      biz.append(el("div", { class: "note" }, t(shops.length ? "econ.noBusiness" : "econ.noShops")));
+      for (const bb of shops) {
+        const w = where(bb.id), price = E.priceOf(bb.id);
+        const r = row(biz);
+        r.append(el("span", { class: "grow" }, t("econ.shopRow", w)));
+        button(r, t("econ.buyFor", { price: price.toLocaleString() }), () => this.say(E.buyBusiness(bb.id)), L.wallet < price).dataset.shop = String(bb.id);
+      }
+    }
+    biz.append(el("div", { class: "note" }, t("econ.businessNote")));
 
     const act = section("life.activities");
     const ar = row(act);

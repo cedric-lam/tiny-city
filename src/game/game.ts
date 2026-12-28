@@ -29,6 +29,7 @@ import type { MapStyle } from "./terrain";
 import { Region } from "./region";
 import { Lines } from "./lines";
 import { Streets } from "./streets";
+import { CAREER_PLACES, Economy } from "./economy";
 
 /** A part of the game with state of its own that goes into the save. */
 export interface GameSystem {
@@ -76,6 +77,7 @@ export class Game {
   readonly region: Region;
   readonly lines: Lines;
   readonly streets: Streets;
+  readonly economy: Economy;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -129,6 +131,10 @@ export class Game {
     this.region = new Region(this.city, this.sim);
     this.lines = new Lines(this.city, this.sim, () => this.traffic.congestion());
     this.streets = new Streets(this.city);
+    this.economy = new Economy(this.city, this.sim, { get: () => this.life.wallet, add: (n) => (this.life.wallet += n) }, () => ({ goodsSupply: this.civics.goodsSupply, educated: this.civics.educated, tourists: this.civics.tourists, internet: this.sim.serviceShare.internet }));
+    this.activities.careerPlaces = () => (this.economy.career ? CAREER_PLACES[this.economy.career] : []);
+    this.activities.shiftPay = (k, base) => this.economy.shiftPay(k, base);
+    this.activities.onShift = (k) => this.economy.shiftDone(k);
     this.traffic.streets = this.streets;
     this.story = new Story();
     this.story.read = (m) => this.metric(m);
@@ -138,7 +144,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy);
   }
 
   update(dt: number): void {
@@ -190,6 +196,8 @@ export class Game {
         this.streets.daily(c.day, this.sim.incident === "roadworks");
       }
       this.lines.update(c.day);
+      this.economy.update(c.day);
+      for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
       this.traffic.carShare = this.sim.carShare;
       this.sim.emergencyPriority = this.lines.emergencyPriority;
       for (const n of this.region.takeNews()) this.sim.post(n.key, n.vars);

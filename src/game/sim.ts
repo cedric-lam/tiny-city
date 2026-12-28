@@ -97,6 +97,9 @@ export class Simulation {
   transitRiders = 0;
   carShare = 1;
   emergencyPriority = false;
+  /** Set by the economy each morning (phase 4, T): market and trade income, and happiness from jobs and rents. */
+  economyIncome = 0;
+  economyHappiness = 0;
   /** Difficulty preset (phase 4, M); saves from before phase 4 load as normal. */
   difficulty: DifficultyId = "normal";
 
@@ -387,7 +390,7 @@ export class Simulation {
       const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
+      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -439,7 +442,7 @@ export class Simulation {
     // 6 -> 1.8, office jobs 5 -> 0.8, as private buildings no longer cost the city upkeep). Tuned with the
     // balance harness so a zoned town with services runs a small surplus from about 1,500 residents.
     const base = this.population * 1.75 + shopJobs * 1.8 * shopK * festival * this.eventBoost + officeJobs * 0.8 * officeK;
-    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome) * this.diff.income));
+    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome + this.economyIncome) * this.diff.income));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;

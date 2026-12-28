@@ -10,7 +10,7 @@ export const EMOJI_FONTS = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color E
 
 /** Plain stand-ins for the inline symbols (from WGL4 or Latin-1). */
 export const PLAIN: Record<string, string> = {
-  "💰": "¤", "👥": "☻", "☺": "☺", "◆": "♦", "✔": "√", "○": "○", "★": "♦", "☆": "◊", "♥": "♥", "✕": "×", "✖": "×",
+  "💰": "¤", "💼": "■", "👥": "☻", "☺": "☺", "◆": "♦", "✔": "√", "○": "○", "★": "♦", "☆": "◊", "♥": "♥", "✕": "×", "✖": "×",
   "☰": "≡", "📻": "♪", "✉": "□", "📩": "■", "🎲": "?", "⭐": "♦", "🗺": "□", "◼": "■", "⏸": "■", "⏹": "■",
 };
 

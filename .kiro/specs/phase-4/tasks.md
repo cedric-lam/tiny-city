@@ -18,9 +18,9 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] O1 Profiling, save format 3, storage handling, adaptive explained, hot paths (2facc13, cd08da1)
 - [x] P1–P2 Fuzz/property tests, old-save fixtures, browser QA, bug fixes, known issues (c406a23)
 - [x] Q Interim report, player and developer guides (9a55d06)
-- [ ] R Regions
-- [ ] S Transport depth
-- [ ] T Economy and work
+- [x] R Map sizes, islands, tunnels, port, airport, region, districts (4a2ff97)
+- [x] S Transit lines, route editor, timetables, street rules, road policies, freight (b641d93)
+- [x] T Sectors, trade, markets, brands, rents and wages, careers, player business (this commit)
 - [ ] U Resident life
 - [ ] V Seasons, weather and nature
 - [ ] W Culture, sport and events

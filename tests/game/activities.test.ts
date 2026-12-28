@@ -118,6 +118,25 @@ describe("activities", () => {
     expect(A.scrap).toBe(0);
   });
 
+  it("a career's workplace offers a shift first, pays the career rate and counts towards the level (phase 4, T)", () => {
+    const { g, s } = town();
+    const A = g.activities;
+    g.player.enter(0, 0);
+    A.spots = [];
+    g.clock.setHour(10);
+    g.economy.chooseCareer("office");
+    g.player.x = s.x + 19;
+    g.player.z = s.z + 4.6;
+    expect(g.interact().message).toMatch(/Shift started/);
+    const w = g.life.wallet;
+    g.setClockSpeed(3);
+    for (let i = 0; i < 400 && A.shift; i++) g.update(0.05);
+    expect(A.shift).toBeNull();
+    expect(g.life.wallet - w).toBeGreaterThanOrEqual(g.economy.shiftPay("office", 400));
+    expect(g.economy.shiftPay("office", 400)).toBeGreaterThan(400);
+    expect(g.economy.shifts.office).toBe(1);
+  });
+
   it("job shifts pay after an in-game hour nearby; achievements unlock once and survive a save", () => {
     const { g, s } = town();
     const A = g.activities;

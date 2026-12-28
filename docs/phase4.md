@@ -889,3 +889,95 @@ The QA sweep (`qa.mjs`) now includes the Region sheet: 11 PASS, 256 controls nam
 
 The QA sweep now includes the Transit sheet: 11 PASS, 274 controls named. Unit tests: 215 pass.
 Screenshots: `docs/phase4/s1-transit-sheet.png`, `s1-monorail.png`.
+
+## Checkpoint T — economy and work
+
+### T1 Sectors, goods, markets, brands, rents and wages (done, simple model)
+- `src/game/economy.ts` runs once each morning and is saved in `ext.economy`. It is pure logic with no DOM,
+  Three.js or `Math.random`.
+- **Sectors**: retail, offices, industry and trade, tourism and leisure, and public services. Each building's
+  jobs belong to one sector. Workers fill the jobs in proportion. A sector's output depends on its inputs:
+  - shops need goods (the phase-3 goods supply);
+  - offices need educated workers and internet coverage;
+  - tourism needs visitors.
+- **Imports and exports**: shops need goods in proportion to their jobs. A harbour or container port supplies
+  some of them. The rest is imported, which costs a little income. Spare port goods are exported, which earns a
+  little.
+- **Markets**: food, clothes and books, furniture and electronics. Each has a daily price (100 is normal) that
+  moves towards demand over supply, plus a small seeded wobble. Prices stay between 70 and 160.
+- **Brands**: every shop belongs to one of three local brands of its kind. The brand is seeded by the building,
+  so nothing extra is saved. The report shows the shops each brand has. Brand names are invented
+  (`brand.0`–`brand.8`, in three languages).
+- **Rent and wages**: rent per home follows land value. Each sector has a wage that also rises a little with
+  land value. The report shows rent as a share of a typical wage.
+- **Unemployment** is the share of workers without a job.
+- **Feedback into the city is gentle** (`sim.economyIncome`, `sim.economyHappiness`):
+  - high prices and exports add a little income, and imports cost a little;
+  - busy offices add a little income;
+  - unemployment above 8 % costs up to 4 points of happiness;
+  - rent above 35 % of a wage costs up to 3 points.
+- **Report → Economy** shows the sectors (jobs filled and wage), unemployment, rent, imports and exports, the
+  effect on city income, market prices and brand shares.
+
+### T2 Careers and a player business (done)
+- **Careers** (My life → Work and career): shopkeeper, office worker, dock worker, teacher, nurse and chef.
+  - Each career lists its workplaces.
+  - In walk mode, a career workplace offers a shift first, between 8:00 and 20:00.
+  - A shift there pays the sector's wage rate (never less than an ordinary shift), plus 25 % for each level.
+  - Levels 2 to 5 come after 3, 8, 15 and 25 shifts, with a news line on each promotion.
+  - "No career" keeps the old behaviour: any workplace, flat pay.
+- **Business** (My life → My business):
+  - the five shops nearest to you are listed with their brand and price (2.5 × the building cost + 2,000);
+  - you buy one with your own wallet, not the city's money, and own one business at a time;
+  - each morning its profit goes into the wallet: customers (shop size, land value, town size, tourists)
+    times the margin (market price, goods supply), minus rent and running costs;
+  - the upgrades are a sign (+30 % customers, 2,000), better stock (+25 % margin, 3,000) and staff (+40 %
+    sales and 120 a day in wages, 5,000);
+  - selling returns 80 % of the price;
+  - if the building is removed, the business is dropped with a news line;
+  - in a 1,500-person town a plain café makes about 230 a day and a fully upgraded one about 500, so it pays
+    back in about a month.
+
+### T balance check
+The balance harness ran on checkpoint S and again with T, using the same 26 runs (`balance-after.json` is
+refreshed). Results on Normal, town scale, day 60, comparing S with T:
+- **Net income** for zoner, builder and spender changed by −2 % to +13 % (for example zoner seed 7: +454 → +515
+  a day; zoner seed 20261220: +540 → +534). Autogrow is −3 %.
+- **Population** at day 60 changed by −8 % to +5 %. Zoner seed 424242 went 3,638 → 3,332 and spender seed 7
+  went 2,293 → 2,417. Happiness ended within 2 points.
+- **Idle town** (homes and shops only, about 60 % unemployed) loses 4 points of happiness (0.35 → 0.31). This
+  is the unemployment term doing its job: the advisor already says to zone work.
+- **No new soft-locks.** The two Challenging stalls (builder and spender) were already stalled at S.
+- A first draft paid +10–20 % more net income. Its feedback terms were halved before this commit.
+
+### T tests and checks
+- `tests/game/economy.test.ts` (10 tests):
+  - sectors and unemployment;
+  - imports without a harbour and exports with a port;
+  - prices rise when shops are scarce and fall back, staying inside the band;
+  - rent follows land value;
+  - stable brands and shares that add up;
+  - career levels and pay;
+  - buying, profit, upgrades and selling;
+  - a business dropped when its building goes;
+  - the save round trip and bad blocks;
+  - a whole-game save and an old save without the block.
+- `tests/game/activities.test.ts` checks that a career workplace offers a shift in walk mode, pays the career
+  rate and counts towards the level.
+- `content.test.ts` checks that every career, sector, market, upgrade and brand name exists in all three
+  languages.
+- The browser check (`tshot.mjs`, 12 PASS) chose a career, bought a shop, bought the sign upgrade and saw the
+  morning profit arrive. It found the report's Economy section in English, Chinese and Japanese, with no raw
+  keys and no page errors.
+- The QA sweep still gives 11 PASS.
+- Screenshots: `docs/phase4/t-life.png` and `t-economy.png`.
+- Unit tests: 226 pass, 1 skipped. No new buildings or meshes were added, so draw calls and triangles do not
+  change.
+
+### Not done in T
+- The supply chain is one goods pool. There are no separate factories, farms or warehouses, and no trucks
+  carry goods.
+- Brands do not compete or open new shops by themselves; they are labels with shares.
+- Only one business is allowed, and it must be an existing shop. You cannot found a new kind of business.
+- Careers have no interviews, qualifications or schedule. Any shift at a workplace counts.
+- Market prices do not change what the shops in "My life" charge you.

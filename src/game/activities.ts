@@ -107,7 +107,7 @@ const BUILDING_REACH = 1.3;
 const HUNT_RADIUS = 28;
 const GROW_HOURS = 12;
 const SHIFT_HOURS = 1;
-const SHIFT_PAY = 400;
+export const SHIFT_PAY = 400;
 const DELIVERY_PAY = 150;
 const TREASURE: (string | number)[] = ["ammonite", "trilobite", 300, 500, 800, 300];
 
@@ -125,6 +125,10 @@ export class Activities implements GameSystem {
   pet: Species | null = null;
   delivery: { from: number; to: number; resident: string; day: number } | null = null;
   shift: { building: number; hours: number } | null = null;
+  /** Careers (phase 4, T), set by the game: the career's workplaces, shift pay, and a finished shift. */
+  careerPlaces: () => BuildingKind[] = () => [];
+  shiftPay: (kind: BuildingKind, base: number) => number = (_k, base) => base;
+  onShift: (kind: BuildingKind) => void = () => {};
   garden: { planted: number; watered: boolean } | null = null;
   unlocked: Record<string, number> = {};
   /** Today's festival stalls (empty on ordinary days). */
@@ -229,9 +233,11 @@ export class Activities implements GameSystem {
         this.shift.hours += hours;
         if (this.shift.hours >= SHIFT_HOURS) {
           this.shift = null;
-          this.life.wallet += SHIFT_PAY;
+          const pay = this.shiftPay(b.kind, SHIFT_PAY);
+          this.life.wallet += pay;
           this.stats.shifts++;
-          this.lastMessage = { ok: true, message: `Shift done: you earned ${SHIFT_PAY}.` };
+          this.onShift(b.kind);
+          this.lastMessage = { ok: true, message: `Shift done: you earned ${pay}.` };
         }
       }
     }
@@ -299,6 +305,12 @@ export class Activities implements GameSystem {
     if (stall) return { type: "stall", stall };
     const g = this.gardenTile();
     if (g && Math.hypot(g[0] + 0.5 - px, g[1] + 0.5 - pz) < REACH) return { type: "garden" };
+    // A career's own workplace offers a shift first (phase 4, T), even at a shop that also sends deliveries.
+    if (!this.shift) {
+      const places = this.careerPlaces();
+      const job = places.length ? this.nearBuilding(px, pz, (k) => places.includes(k) && isOpen(k, hour, day) && hour >= 8 && hour < 20) : -1;
+      if (job >= 0) return { type: "shift", building: job };
+    }
     if (this.delivery) {
       const to = this.delivery.to;
       if (this.distToBuilding(to, px, pz) < BUILDING_REACH) return { type: "deliveryEnd", building: to };
