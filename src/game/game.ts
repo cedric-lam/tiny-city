@@ -179,6 +179,8 @@ export class Game {
     this.gov.spellOn = (day) => this.climate.extremeOn(day);
     this.gov.addTrouble = (kind, id) => this.civics.addTrouble(kind, id, this.clock.day);
     this.gov.townNames = () => this.region.neighbours.map((n) => n.name);
+    this.gov.linkedTowns = () => this.region.neighbours.filter((n) => { const l = this.region.links[n.side]; return l.road || l.rail || l.sea || l.air; }).map((n) => n.name);
+    this.gov.reputationNow = () => this.civics.reputation;
     this.gov.reputation = (d) => (this.civics.reputation = Math.min(100, Math.max(0, this.civics.reputation + d)));
     this.creator = new Creator(this.city);
     this.records = new Records(this.city, this.sim);
@@ -189,6 +191,7 @@ export class Game {
     this.sim.onNews = (n) => this.journal.observe(n);
     this.records.extra = () => ({ tourists: this.culture.visitors, biodiversity: this.climate.biodiversity, emissions: this.climate.emissions });
     this.challenge = new Challenge(this.sim);
+    this.scenario.metric = (o, start) => this.scenarioMetric(o, start);
     this.challenge.read = () => ({ population: this.sim.population, happiness: this.sim.happiness, crisisDays: this.gov.crisisDays, reputation: this.civics.reputation, biodiversity: this.climate.biodiversity, culture: this.civics.culture });
     this.challenge.neighbours = () => this.region.neighbours.map((n) => ({ name: n.name, population: n.population, spec: n.spec }));
     this.homeplan = new HomePlan(this.city, this.life);
@@ -310,7 +313,27 @@ export class Game {
   }
 
   /** Start a scenario: load its city if it has one (same map only), set the money, start the clock on it. */
-  startScenario(sc: Scenario): Result {
+  startScenario(sc: Scenario): Result & { needsMap?: boolean } {
+    // Format 2 (phase 5, AB): a scenario with a map of its own needs the page to restart on that map.
+    if (sc.map && (sc.map.seed !== this.city.seed || sc.map.size !== this.city.size || sc.map.style !== this.city.mapStyle)) return { ...this.say(false, "This scenario has a map of its own: the town will restart on it."), needsMap: true };
+    if (sc.setup) {
+      const seed = [...(sc.key ?? sc.name)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 100000;
+      if (sc.setup === "empty") this.newCity(this.sim.difficulty);
+      else {
+        this.generateCity(seed, { maxBuildings: sc.setupSize ?? 900, services: true });
+        this.update(0.01);
+      }
+      if (sc.setup === "ageing") {
+        this.folk.update(this.clock.day);
+        this.folk.ageTown(0.75);
+      }
+      if (sc.setup === "bust") {
+        // The boom built more than the town can pay for: little money left, a crisis, and the loan already used.
+        this.sim.money = 500;
+        this.sim.setFunding(1.2);
+        this.gov.crisis = { since: this.clock.day, choice: "loan", good: 0 };
+      }
+    }
     if (sc.city) {
       const r = this.importText(sc.city);
       if (!r.ok) return this.say(false, `This scenario's city could not be loaded: ${r.message}`);
@@ -426,6 +449,25 @@ export class Game {
     // A head start for the city that grows with the round: +20 % money a round, up to +60 %.
     this.sim.money = Math.round(this.sim.money * (1 + Math.min(0.6, 0.2 * this.challenge.ngPlus)));
     return true;
+  }
+
+  /** Values of the format-2 scenario objectives (phase 5, AB). */
+  private scenarioMetric(o: { type: string }, startDay: number): number {
+    const s = this.sim;
+    switch (o.type) {
+      case "transit": return Math.round((s.transitRiders / Math.max(1, s.population)) * 100);
+      case "biodiversity": return Math.round(this.climate.biodiversity * 100);
+      case "cleanPower": return s.population > 0 ? Math.round(this.climate.cleanShare * 100) : 0;
+      case "visitors": return this.culture.visitors;
+      case "rating": return Math.round(this.culture.rating * 10) / 10;
+      case "festivals": return this.journal.entries.filter((e) => e.kind === "festival" && e.day >= startDay).length;
+      case "children": return this.folk.childCount();
+      case "twinTowns": return this.gov.twinTowns.length;
+      case "exports": return this.economy.exports;
+      case "connected": return this.region.connected;
+      case "trails": return this.climate.trails;
+      default: return 0;
+    }
   }
 
   /** Set by the UI: a scenario was won or lost (phase 4, Y: custom campaigns move on). */
@@ -554,6 +596,8 @@ export class Game {
   }
 
   private do_placeBuilding(kind: BuildingKind, hoverX: number, hoverZ: number, rot: number): Result {
+    // Scenario rules (phase 5, AB).
+    if (this.scenario.forbids(kind)) return this.say(false, `This scenario does not allow a ${CATALOG[kind].label}.`);
     if (!this.sim.isUnlocked(kind)) return this.say(false, `${CATALOG[kind].label} unlocks at ${this.sim.unlockedAt(kind)} residents.`);
     const cost = this.sim.costOf(kind);
     if (!this.sim.canAfford(kind)) return this.say(false, `Not enough money: ${CATALOG[kind].label} costs ${cost}. Income arrives every morning; zoned land grows for free.`);
@@ -601,6 +645,13 @@ export class Game {
 
   private do_placeRoad(ax: number, az: number, bx: number, bz: number): Result {
     const path = this.city.planRoad(ax, az, bx, bz);
+    const maxRoads = this.scenario.rules?.maxRoads;
+    if (maxRoads !== undefined) {
+      let have = 0;
+      for (const v of this.city.roads) if (v) have++;
+      const fresh = path.filter(([x, z]) => this.city.inBounds(x, z) && !this.city.isRoad(x, z)).length;
+      if (have + fresh > maxRoads) return this.say(false, `This scenario allows at most ${maxRoads} road tiles (${have} laid).`);
+    }
     const cost = this.roadCost(path);
     if (this.sim.money < cost) return this.say(false, `Not enough money: this road costs ${cost}. Income arrives every morning.`);
     const r = this.city.placeRoad(path);

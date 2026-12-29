@@ -12,6 +12,7 @@ import { FESTIVALS, GENRES, TITLE_WORDS } from "../../src/game/culture";
 import { CRISIS_CHOICES, QUESTIONS, SECTORS as GOV_SECTORS } from "../../src/game/governance";
 import { RANK_CATEGORIES } from "../../src/game/challenge";
 import { JOURNAL_KINDS } from "../../src/game/journal";
+import { OBJECTIVE_TYPES, PACK2_SCENARIOS } from "../../src/game/scenario";
 import { POLICIES } from "../../src/game/sim";
 
 // Node's fs, loaded at run time (the project's type settings are for the browser).
@@ -88,6 +89,10 @@ describe("content (phase 4, N3)", () => {
     for (const e of ["won", "crisis", "sad", "reputation", "time", "gaveUp"]) keys.push(`challenge.end.${e}`);
     for (const r of RANK_CATEGORIES) keys.push(`rank.${r}`);
     for (const st of ["growing", "presented", "accepted", "declined", "done", "failed"]) keys.push(`petition.${st}`);
+    // Phase 5, AB: every goal type in the scenario editor, the creator and the score bonus text; pack-2 names.
+    for (const ty of OBJECTIVE_TYPES) keys.push(`sc.type.${ty}`, `sc.goal.${ty}`, `creator.obj.${ty}`, ...(ty === "kind" ? [] : [`sc.metric.${ty}`]));
+    for (const sc of PACK2_SCENARIOS) keys.push(`scn.${sc.key}.name`, `scn.${sc.key}.desc`);
+    for (const st of ["grown", "ageing", "bust"]) keys.push(`sc.setup.${st}`);
     // Phase 5, AA: journal kinds and story names.
     for (const k of JOURNAL_KINDS) keys.push(`journal.kind.${k}`);
     for (const a of ARC_IDS) keys.push(`journal.arcName.${a}`);

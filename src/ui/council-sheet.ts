@@ -177,7 +177,13 @@ export class CouncilSheet {
       button(r, t("council.campaignNo", { cost: fmt(CAMPAIGN_COST) }), () => G.campaign(-1), V.campaign === -1).dataset.campaign = "no";
       button(r, t("council.neutral"), () => G.campaign(0), V.campaign === 0);
       vt.append(r);
-    } else vt.append(el("div", { class: "dim" }, t("council.noVote", { days: ((20 - (day % 40)) % 40 + 40) % 40 })));
+    } else {
+      // Twinning on request (phase 5, AB) with a linked neighbour.
+      const tr = el("div", { class: "row wrap" });
+      for (const town of G.linkedTowns()) if (!G.twinTowns.includes(town)) button(tr, t("council.proposeTwin", { town: t(`region.town.${town}` as StringKey) }), () => G.proposeTwin(town)).dataset.twin = String(town);
+      if (tr.childElementCount) vt.append(tr);
+    }
+    if (!V) vt.append(el("div", { class: "dim" }, t("council.noVote", { days: ((20 - (day % 40)) % 40 + 40) % 40 })));
     for (const res of [...G.results].reverse().slice(0, 3)) vt.append(el("div", { class: "dim" }, t(res.passed ? "council.resultYes" : "council.resultNo", { q: t(`vote.short.${res.question}` as StringKey, { town: t(`region.town.${res.town}` as StringKey) }), pct: res.yes, day: res.day + 1 })));
 
     // Petitions.

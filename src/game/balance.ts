@@ -1,13 +1,14 @@
 // Balance harness (phase 4, M): scripted players run a city for many in-game days, through the public Game
 // actions a player uses, and every day the numbers that matter are recorded. Used by the balance regression
 // tests and the balance report. Pure logic (no DOM): it runs in Node.
-import { CATALOG, type BuildingKind } from "./catalog";
+import { CATALOG, WATERFRONT, type BuildingKind } from "./catalog";
 import { ZONE_HOME, ZONE_OFFICE, ZONE_SHOP } from "./city";
 import { DISTRICTS } from "./districts";
 import type { DifficultyId } from "./difficulty";
 import { Game } from "./game";
 import { Rng } from "./rng";
 import { Tile } from "./terrain";
+import type { Scenario } from "./scenario";
 
 /**
  * How the scripted player plays:
@@ -312,7 +313,7 @@ class Player {
   }
 
   /** Services and landmarks go in the grid too, or just outside it. */
-  private placeNear(kind: BuildingKind): boolean {
+  placeNear(kind: BuildingKind): boolean {
     if (this.placeInGrid(kind)) return true;
     const c = this.g.city;
     const r = (this.grid.rings + 1) * SPACING + 2;
@@ -421,4 +422,155 @@ export function summarise(r: RunResult): Record<string, number | string | boolea
 /** Rough cost of everything a scripted player can buy (for checks that costs stay in proportion). */
 export function priceList(): Record<string, number> {
   return Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.cost]));
+}
+
+// ---- scenarios (phase 5, AB) -----------------------------------------------------------------------------
+
+export type ScenarioStyle = "zoner" | "spender" | "helper";
+export interface ScenarioRun {
+  key: string;
+  style: ScenarioStyle;
+  status: "won" | "lost";
+  days: number;
+  score: number;
+  stars: number;
+  /** Each goal's final value and target. */
+  goals: { type: string; value: number; target: number }[];
+  ms: number;
+}
+
+/** A free spot on the given tile kind within `r` tiles of (x, z) for a building, as a hover tile. */
+function spotNear(g: Game, kind: BuildingKind, x0: number, z0: number, r: number): [number, number] | null {
+  const c = g.city;
+  for (let d = 0; d <= r; d += 2)
+    for (let z = z0 - d; z <= z0 + d; z += 2)
+      for (let x = x0 - d; x <= x0 + d; x += 2) {
+        if (!c.inBounds(x, z)) continue;
+        const rot = c.bestFacing(kind, x, z, 0);
+        const a = c.anchorFor(kind, x, z, rot);
+        if (c.canPlace(kind, a.x, a.z, rot).ok) return [x, z];
+      }
+  return null;
+}
+
+/**
+ * Play a scenario with a scripted player: "zoner" and "spender" are the balance styles and know nothing of the
+ * goals; "helper" is the zoner plus a few goal-minded moves (it builds the kinds a goal names, wind power for
+ * clean energy, a trail into the hills, bus lines once the town is big enough, harbours by the water, and it
+ * proposes twinning). A human can do better than all three; the report says how far each got.
+ */
+export function runScenario(sc: Scenario, style: ScenarioStyle, difficulty: DifficultyId = "normal"): ScenarioRun {
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
+  const g = sc.map ? new Game(sc.map.seed, sc.map.size, sc.map.style) : new Game(20261220);
+  g.setDifficulty(difficulty);
+  const r = g.startScenario(sc);
+  if (!r.ok) throw new Error(r.message);
+  const spec: RunSpec = { seed: 7, style: style === "spender" ? "spender" : "zoner", days: sc.days || 120, difficulty, scale: "town" };
+  const p = new Player(g, spec);
+  p.start();
+  g.setClockSpeed(3);
+  let lastDay = g.clock.day;
+  const help = style === "helper";
+  for (let h = 0; h < (sc.days || 120) * 30 && g.scenario.active?.status === "playing"; h++) {
+    g.update(3);
+    if (g.clock.day === lastDay) continue;
+    lastDay = g.clock.day;
+    p.day();
+    if (help && g.clock.day % 3 === 0) helperDay(g, p, sc);
+  }
+  const a = g.scenario.active!;
+  const res = a.result ?? g.scenario.score(g.clock.day, false);
+  return {
+    key: sc.key ?? sc.name, style, status: a.status === "won" ? "won" : "lost", days: res.days, score: res.score, stars: res.stars,
+    goals: sc.objectives.map((o) => ({ type: o.type === "kind" ? `kind:${o.kind}` : o.type === "coverage" ? `coverage:${o.service}` : o.type, value: g.scenario.value(o), target: o.target })),
+    ms: Math.round((typeof performance !== "undefined" ? performance.now() : 0) - t0),
+  };
+}
+
+/** Place a shore kind on the nearest free spot by the water (every second tile beside water, nearest first). */
+function placeOnShore(g: Game, kind: BuildingKind, cx: number, cz: number): boolean {
+  const c = g.city, spots: [number, number, number][] = [];
+  for (let z = 1; z < c.size - 1; z += 2)
+    for (let x = 1; x < c.size - 1; x += 2) {
+      if (c.tile(x, z) !== Tile.Grass && c.tile(x, z) !== Tile.Beach) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => c.inBounds(x + dx, z + dz) && (c.tile(x + dx, z + dz) === Tile.Sea || c.tile(x + dx, z + dz) === Tile.River))) continue;
+      spots.push([x, z, Math.abs(x - cx) + Math.abs(z - cz)]);
+    }
+  spots.sort((a, b) => a[2] - b[2]);
+  for (const [x, z] of spots.slice(0, 400)) {
+    const rot = c.bestFacing(kind, x, z, 0);
+    const an = c.anchorFor(kind, x, z, rot);
+    if (c.canPlace(kind, an.x, an.z, rot).ok && g.placeBuilding(kind, x, z, rot).ok) return true;
+  }
+  return false;
+}
+
+function helperDay(g: Game, p: Player, sc: Scenario): void {
+  const s = g.sim, c = g.city;
+  const cx = p.grid.x0, cz = p.grid.z0;
+  const count = (k: BuildingKind) => [...c.buildings.values()].filter((b) => b.kind === k).length;
+  for (const o of sc.objectives) {
+    if (g.scenario.value(o) >= o.target) continue;
+    if (o.type === "kind" && o.kind && g.sim.isUnlocked(o.kind) && s.money > CATALOG[o.kind].cost * 1.2) {
+      if (WATERFRONT.has(o.kind)) placeOnShore(g, o.kind, cx, cz);
+      else {
+        const spot = spotNear(g, o.kind, cx, cz, 70);
+        if (spot) g.placeBuilding(o.kind, spot[0], spot[1], 0);
+      }
+    }
+    if (o.type === "cleanPower" && s.money > 8000 && g.climate.cleanCapacity < s.population * 1.15) {
+      const spot = spotNear(g, "wind", cx + 30, cz + 30, 40);
+      if (spot) g.placeBuilding("wind", spot[0], spot[1], 0);
+    }
+    if ((o.type === "biodiversity" || o.type === "festivals" || o.type === "visitors" || o.type === "rating") && s.money > 9000) {
+      const k: BuildingKind = o.type === "biodiversity" ? "reserve" : count("theatre") < 1 ? "theatre" : count("cinema") < 1 ? "cinema" : count("museum") < 1 ? "museum" : (["shrine", "temple", "plaza", "onsen", "nightmarket"] as BuildingKind[]).find((x) => count(x) < 2 && g.sim.isUnlocked(x)) ?? "plaza";
+      if (g.sim.isUnlocked(k)) {
+        const spot = spotNear(g, k, cx - 25, cz - 25, 50);
+        if (spot) g.placeBuilding(k, spot[0], spot[1], 0);
+      }
+      if (o.type === "biodiversity") for (let i = 0; i < 40; i++) {
+        const x = cx - 30 + ((i * 7) % 60), z = cz + 28 + Math.floor(i / 9);
+        if (c.checkTree(x, z).ok) g.placeTree(x, z);
+      }
+    }
+    if (o.type === "trails" && s.money > 2000) {
+      // A path from the nearest grass into the mountains, a few tiles at a time.
+      for (let x = Math.max(2, cx - 60); x < Math.min(c.size - 2, cx + 60); x += 3) {
+        let z = cz;
+        while (z > 2 && c.tile(x, z) !== Tile.Mountain) z--;
+        if (z <= 2 || c.tile(x, z + 1) !== Tile.Grass) continue;
+        if (g.placePath(x, z + 1, x, Math.max(1, z - 6)).ok) break;
+      }
+    }
+    if ((o.type === "connected" || o.type === "exports") && s.money > 18000 && g.sim.isUnlocked("harbour") && count("harbour") < 2) {
+      placeOnShore(g, "harbour", cx, cz);
+      g.region.computeLinks();
+    }
+    if (o.type === "twinTowns") {
+      g.region.computeLinks();
+      for (const town of g.gov.linkedTowns()) if (g.gov.proposeTwin(town).ok) {
+        g.gov.campaign(1);
+        break;
+      }
+    }
+    if (o.type === "money" && s.funding > 0.85) {
+      // A town in the red: trim funding and use the tax room the rules allow.
+      s.setFunding(0.85);
+      const mt = sc.constraints?.maxTax;
+      if (mt !== undefined) s.setTax(mt / 100);
+    }
+    if (o.type === "transit" && s.population > 400 && s.money > 6000 && g.lines.lines.length < 6) {
+      const stops: number[] = [];
+      for (let k = 0; k < 8; k++) {
+        const rad = 10 + g.lines.lines.length * 7;
+        const spot = spotNear(g, "busstop", cx + Math.round(Math.cos(k + g.lines.lines.length) * rad), cz + Math.round(Math.sin(k + g.lines.lines.length) * rad), 8);
+        if (spot && g.placeBuilding("busstop", spot[0], spot[1], 0).ok) stops.push([...c.buildings.values()].filter((b) => b.kind === "busstop").pop()!.id);
+      }
+      const line = stops.length >= 3 ? g.lines.create("bus") : null;
+      if (line) {
+        for (const id of stops) g.lines.toggleStop(line.id, id);
+        g.lines.recompute();
+      }
+    }
+  }
 }

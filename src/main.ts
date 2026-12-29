@@ -14,7 +14,8 @@ import { Tutorial } from "./ui/tutorial";
 import { GamepadInput } from "./ui/gamepad";
 import { PackEditor } from "./ui/pack-editor";
 import { encodeShare } from "./game/share";
-import { ScenarioSheet } from "./ui/scenarios";
+import { PENDING_SCENARIO_KEY, ScenarioSheet, journeysResult } from "./ui/scenarios";
+import { PACK2_SCENARIOS } from "./game/scenario";
 import { TownHall } from "./ui/townhall";
 import { radioLines } from "./game/radio";
 import { generatorSection, savedMap, takePending } from "./ui/generator";
@@ -81,7 +82,18 @@ const ngPlus = (() => {
     return null;
   }
 })();
-const startMap = ngPlus ? { seed: ngPlus.seed, size: ngPlus.size, style: ngPlus.style } : pendingGen ? { seed: pendingGen.map, size: pendingGen.size, style: pendingGen.style } : savedMap(WORLD_SEED);
+// A pack-2 scenario with a map of its own (phase 5, AB): the page restarts on that map.
+const pendingScenario = (() => {
+  try {
+    const raw = localStorage.getItem(PENDING_SCENARIO_KEY);
+    localStorage.removeItem(PENDING_SCENARIO_KEY);
+    const key = raw ? JSON.parse(raw)?.key : null;
+    return PACK2_SCENARIOS.find((s) => s.key === key && s.map) ?? null;
+  } catch {
+    return null;
+  }
+})();
+const startMap = pendingScenario?.map ? { seed: pendingScenario.map.seed, size: pendingScenario.map.size, style: pendingScenario.map.style } : ngPlus ? { seed: ngPlus.seed, size: ngPlus.size, style: ngPlus.style } : pendingGen ? { seed: pendingGen.map, size: pendingGen.size, style: pendingGen.style } : savedMap(WORLD_SEED);
 const game = new Game(startMap.seed, startMap.size, startMap.style);
 const view = new CityRenderer(app, game);
 const input = new BoardInput(game, view, view.renderer.domElement);
@@ -568,6 +580,10 @@ creatorSheet.onPhoto = (caption) => {
 };
 game.onScenarioEnd = (o) => {
   if (o === "won") CreatorSheet.chapterWon();
+  // The Journeys campaign (phase 5, AB): stars, best score, the next chapter and a keepsake.
+  const a = game.scenario.active;
+  const gift = a ? journeysResult(a.scenario.key, o === "won", a.result?.stars ?? 0, a.result?.score ?? 0) : null;
+  if (gift) game.life.give(gift);
 };
 hud.addSideButton("creator.open", () => creatorSheet.toggle(), "open-creator");
 const statsSheet = new StatsSheet(game);
@@ -623,7 +639,10 @@ hud.setQuality(quality);
 
 // Load the saved city if there is one.
 try {
-  if (ngPlus) {
+  if (pendingScenario) {
+    game.startScenario(pendingScenario);
+    saveNow();
+  } else if (ngPlus) {
     game.applyCarry(ngPlus.carry);
     game.message = { ok: true, message: "New Game Plus: a fresh town, with your own life carried over." };
     saveNow();

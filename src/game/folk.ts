@@ -615,6 +615,32 @@ export class Folk implements GameSystem {
     return { key: `gossip.${e.type}`, vars: { a: e.a, b: e.b } };
   }
 
+  /** Scenario setup (phase 5, AB "ageing town"): most residents are 62–84 with grown-up families; a few
+   *  young adults remain, single, with no children yet. */
+  ageTown(share: number): void {
+    const ppl = [...this.people.values()].sort((a, b) => a.id - b.id);
+    ppl.forEach((p, i) => {
+      if (hash2(p.id, 77, 1391) < share) {
+        p.age = 62 + Math.floor(hash2(p.id, 78, 1391) * 23);
+        p.kids = [];
+      } else {
+        p.age = 24 + Math.floor(hash2(p.id, 79, 1391) * 14);
+        p.kids = [];
+        p.partner = 0;
+        p.dating = p.married = -1;
+      }
+      void i;
+    });
+    for (const p of ppl) if (p.partner && !this.people.get(p.partner)?.partner) (p.partner = 0), (p.dating = p.married = -1);
+  }
+
+  /** Children (under 18) in town. */
+  childCount(): number {
+    let n = 0;
+    for (const p of this.people.values()) n += p.kids.length;
+    return n;
+  }
+
   // ---- helpers ----------------------------------------------------------------------
 
   private remember(p: Person, day: number, key: string, vars?: Record<string, string | number>): void {

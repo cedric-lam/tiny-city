@@ -9,7 +9,8 @@ describe("scenarios", () => {
   it("validates files", () => {
     for (const sc of SAMPLE_SCENARIOS) expect(parseScenario(JSON.stringify(sc)).ok).toBe(true);
     expect(parseScenario("nope").ok).toBe(false);
-    expect(parseScenario({ ...simple(), v: 2 }).ok).toBe(false);
+    // Format 2 is current since phase 5 (AB); 3 is from the future.
+    expect(parseScenario({ ...simple(), v: 3 }).ok).toBe(false);
     expect(parseScenario({ ...simple(), objectives: [] }).ok).toBe(false);
     expect(parseScenario({ ...simple(), objectives: [{ type: "kind", target: 1, kind: "myhouse" }] }).ok).toBe(false);
     expect(parseScenario({ ...simple(), objectives: [{ type: "happiness", target: 140 }] }).ok).toBe(false);

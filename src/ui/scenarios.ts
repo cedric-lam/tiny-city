@@ -3,7 +3,7 @@
 // scenario files to export and import. Files are validated by parseScenario before anything uses them.
 import { BUILDING_KINDS, type BuildingKind, type ServiceType } from "../game/catalog";
 import type { Game } from "../game/game";
-import { OBJECTIVE_TYPES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, parseScenario, type Objective, type ObjectiveType, type Scenario } from "../game/scenario";
+import { OBJECTIVE_TYPES, PACK2_SCENARIOS, PCT_OBJECTIVES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, parseScenario, type Objective, type ObjectiveType, type Scenario } from "../game/scenario";
 import { el } from "./hud";
 import { STRINGS, kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
@@ -19,7 +19,53 @@ function scenarioDesc(sc: Scenario): string {
   return sc.key && `scn.${sc.key}.desc` in STRINGS ? t(`scn.${sc.key}.desc` as StringKey) : sc.description;
 }
 
-const PCT = new Set<ObjectiveType>(["happiness", "coverage", "landValue"]);
+const PCT: Set<ObjectiveType> = PCT_OBJECTIVES;
+
+/** The Journeys campaign (phase 5, AB): pack 2 in order of difficulty (from the balance report), each win
+ *  opening the next and giving a keepsake. Gentle: a chapter lost twice can be skipped. Kept in this browser. */
+export const JOURNEYS = ["greenCity", "boomBust", "ageingTown", "mountainTown", "sisterCity", "transitFirst", "festivalCity", "islandStart"] as const;
+const JOURNEY_GIFTS = ["bonsai", "daruma", "kimono", "aquarium", "records", "screen", "vase", "happi"];
+export const JOURNEYS_KEY = "tiny-city.journeys";
+export const PENDING_SCENARIO_KEY = "tiny-city.pending-scenario";
+export interface Journeys {
+  done: number;
+  stars: Record<string, number>;
+  best: Record<string, number>;
+  losses: Record<string, number>;
+}
+export function readJourneys(): Journeys {
+  try {
+    const d = JSON.parse(localStorage.getItem(JOURNEYS_KEY) ?? "null");
+    if (d && typeof d === "object" && Number.isInteger(d.done)) return { done: Math.min(JOURNEYS.length, Math.max(0, d.done)), stars: d.stars ?? {}, best: d.best ?? {}, losses: d.losses ?? {} };
+  } catch {
+    // Fall through.
+  }
+  return { done: 0, stars: {}, best: {}, losses: {} };
+}
+function writeJourneys(j: Journeys): void {
+  try {
+    localStorage.setItem(JOURNEYS_KEY, JSON.stringify(j));
+  } catch {
+    // Not kept; the game goes on.
+  }
+}
+/** A scenario ended: record stars and score; a win (or a skip) on the current chapter opens the next. Returns
+ *  the keepsake item given, if any. */
+export function journeysResult(key: string | undefined, won: boolean, stars: number, score: number, skip = false): string | null {
+  const j = readJourneys();
+  const i = JOURNEYS.indexOf(key as (typeof JOURNEYS)[number]);
+  if (i < 0) return null;
+  j.stars[key!] = Math.max(j.stars[key!] ?? 0, won ? stars : 0);
+  j.best[key!] = Math.max(j.best[key!] ?? 0, score);
+  if (!won && !skip) j.losses[key!] = (j.losses[key!] ?? 0) + 1;
+  let gift: string | null = null;
+  if ((won || skip) && i === j.done) {
+    j.done++;
+    if (won) gift = JOURNEY_GIFTS[i];
+  }
+  writeJourneys(j);
+  return gift;
+}
 
 export class ScenarioSheet {
   readonly root: HTMLElement;
@@ -76,8 +122,33 @@ export class ScenarioSheet {
     return t(`sc.goal.${o.type}` as StringKey, { n: o.target.toLocaleString(), what });
   }
 
-  private start(sc: Scenario): void {
+  /** The rules of a format-2 scenario as lines of text. */
+  private rulesText(sc: Scenario): string[] {
+    const out: string[] = [];
+    const c = sc.constraints;
+    if (c?.banned?.length) out.push(t("sc.rule.banned", { kinds: c.banned.map(kindName).join(", ") }));
+    if (c?.maxRoads !== undefined) out.push(t("sc.rule.maxRoads", { n: c.maxRoads.toLocaleString() }));
+    if (c?.maxTax !== undefined) out.push(t("sc.rule.maxTax", { n: c.maxTax }));
+    if (sc.map) out.push(t("sc.rule.map", { style: t(`gen.mapStyle.${sc.map.style}` as StringKey) }));
+    if (sc.setup && sc.setup !== "empty") out.push(t(`sc.setup.${sc.setup}` as StringKey));
+    if (sc.bonus) out.push(t("sc.rule.bonus", { what: t(`sc.metric.${sc.bonus.type}` as StringKey) }));
+    return out;
+  }
+
+  private async start(sc: Scenario): Promise<void> {
+    // Format 2 setups replace the town; a scenario with its own map restarts the page on it.
+    if ((sc.setup || sc.map) && !(await confirmBox(t("sc.replaceTown"), t("sc.start")))) return;
     const r = this.game.startScenario(sc);
+    if (r.needsMap) {
+      try {
+        localStorage.setItem(PENDING_SCENARIO_KEY, JSON.stringify({ key: sc.key }));
+        location.reload();
+      } catch {
+        this.status = t("sc.storageBlocked");
+        this.render();
+      }
+      return;
+    }
     this.status = translateMessage(r.message);
     if (r.ok) this.onStarted();
     this.render();
@@ -103,6 +174,10 @@ export class ScenarioSheet {
       now.append(el("div", { class: "who" }, scenarioName(a.scenario)), el("div", { class: "note" }, scenarioDesc(a.scenario)));
       const left = S.daysLeft(g.clock.day);
       now.append(el("div", { class: a.status === "won" ? "ok" : a.status === "lost" ? "bad" : "dim" }, t(`sc.status.${a.status}` as StringKey, { days: left ?? "∞" })));
+      // Format 2: rules, score and stars.
+      for (const line of this.rulesText(a.scenario)) now.append(el("div", { class: "dim" }, line));
+      const res = a.result ?? S.score(g.clock.day, false);
+      now.append(el("div", { id: "sc-score" }, t(a.result ? "sc.finalScore" : "sc.scoreNow", { score: res.score.toLocaleString(), stars: "★".repeat(res.stars) + "☆".repeat(3 - res.stars) })));
       for (const o of a.scenario.objectives) {
         const v = S.value(o);
         const r = el("div", { class: "bar" });
@@ -122,13 +197,46 @@ export class ScenarioSheet {
     }
     if (this.status) now.append(el("div", { class: "note", role: "status" }, this.status));
 
+    // Scenario pack 2 and the Journeys campaign (phase 5, AB).
+    const jr = section("sc.journeys");
+    jr.id = "sc-journeys";
+    jr.append(el("div", { class: "note" }, t("sc.journeysNote")));
+    const J = readJourneys();
+    JOURNEYS.forEach((key, i) => {
+      const sc = PACK2_SCENARIOS.find((x) => x.key === key)!;
+      const r = el("div", { class: "bp-row" });
+      r.dataset.chapter = key;
+      const st = J.stars[key] ?? 0;
+      const state = i < J.done ? `${"★".repeat(st)}${"☆".repeat(3 - st)}` : i === J.done ? t("sc.next") : t("sc.locked");
+      r.append(el("div", { class: "who" }, `${i + 1}. ${scenarioName(sc)} · ${state}`), el("div", { class: "dim" }, `${scenarioDesc(sc)} · ${sc.objectives.map((o) => this.goalText(o)).join(" · ")}`));
+      for (const line of this.rulesText(sc)) r.append(el("div", { class: "dim" }, line));
+      if (J.best[key]) r.append(el("div", { class: "dim" }, t("sc.best", { score: J.best[key].toLocaleString() })));
+      const row = el("div", { class: "row wrap" });
+      if (i <= J.done) {
+        const go = el("button", {}, t("sc.start"));
+        go.addEventListener("click", () => void this.start(sc));
+        row.append(go);
+      }
+      if (i === J.done && (J.losses[key] ?? 0) >= 2) {
+        const skip = el("button", {}, t("sc.skip"));
+        skip.addEventListener("click", () => {
+          journeysResult(key, false, 0, 0, true);
+          this.render();
+        });
+        row.append(skip);
+      }
+      r.append(row);
+      jr.append(r);
+    });
+    if (J.done >= JOURNEYS.length) jr.append(el("div", { class: "wish" }, t("sc.journeysDone")));
+
     const ex = section("sc.examples");
     for (const sc of SAMPLE_SCENARIOS) {
       const r = el("div", { class: "bp-row" });
       r.append(el("div", { class: "who" }, scenarioName(sc)), el("div", { class: "dim" }, `${scenarioDesc(sc)} · ${sc.objectives.map((o) => this.goalText(o)).join(" · ")}`));
       const row = el("div", { class: "row wrap" });
       const go = el("button", {}, t("sc.start"));
-      go.addEventListener("click", () => this.start(sc));
+      go.addEventListener("click", () => void this.start(sc));
       const edit = el("button", {}, t("sc.edit"));
       edit.addEventListener("click", () => {
         this.draft = JSON.parse(JSON.stringify(sc));
@@ -228,7 +336,7 @@ export class ScenarioSheet {
     const startBtn = el("button", { id: "sc-start" }, t("sc.startMine"));
     startBtn.addEventListener("click", () => {
       const sc = build();
-      if (sc) this.start(sc);
+      if (sc) void this.start(sc);
     });
     const exp = el("button", { id: "sc-export" }, t("sc.export"));
     exp.addEventListener("click", () => {
@@ -262,7 +370,7 @@ export class ScenarioSheet {
         return this.render();
       }
       this.draft = { ...r.scenario, city: undefined };
-      this.start(r.scenario);
+      void this.start(r.scenario);
     });
     const imp = el("button", { id: "sc-import" }, t("sc.import"));
     imp.addEventListener("click", () => file.click());

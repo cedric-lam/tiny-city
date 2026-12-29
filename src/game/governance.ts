@@ -119,6 +119,9 @@ export class Governance implements GameSystem {
   addTrouble: (kind: "fire" | "pipe" | "powerCut", buildingId: number) => boolean = () => false;
   townNames: () => number[] = () => [0, 1, 2, 3];
   reputation: (delta: number) => void = () => {};
+  /** Set by the game (phase 5, AB): neighbouring towns linked to ours (name indexes), and the reputation. */
+  linkedTowns: () => number[] = () => [];
+  reputationNow: () => number = () => 50;
   /** Money in and out of the city treasury (crisis loan, campaigns, negotiation). */
   money: { get(): number; add(n: number): void };
 
@@ -176,6 +179,16 @@ export class Governance implements GameSystem {
     p.state = "declined";
     this.reputation(-2);
     return { ok: true, message: "Petition declined." };
+  }
+
+  /** Propose twinning with a linked neighbour (phase 5, AB): a referendum on it in 7 days. Needs reputation 50. */
+  proposeTwin(town: number): Result {
+    if (this.vote) return { ok: false, message: "Wait until the current vote is counted." };
+    if (this.twinTowns.includes(town)) return { ok: false, message: "We are already twinned with that town." };
+    if (!this.linkedTowns().includes(town)) return { ok: false, message: "Link our town to theirs by road, rail, sea or air first." };
+    if (this.reputationNow() < 50) return { ok: false, message: "The council needs a reputation of 50 to propose twinning." };
+    this.vote = { question: "twinTown", day: this.lastDay + 7, campaign: 0, town };
+    return { ok: true, message: "Twinning proposed: the town votes in 7 days." };
   }
 
   vaccinate(): Result {
