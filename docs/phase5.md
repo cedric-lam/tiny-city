@@ -152,3 +152,68 @@ What changed in tuning (first run → final):
   QA sweep: 11 PASS, 383 named controls. Screenshot: `docs/phase5/ab-journeys.png`.
 - **Not done in AB**: Island start has no human playtest yet; the campaign's keepsakes are existing items, not
   new ones.
+
+## Checkpoint AC — resident depth 2 (done)
+`src/game/folk.ts` grows. The new fields are saved in the same compact `ext.folk` rows, and rows from U1 and AB
+saves load with defaults (tested).
+- **Hobbies**: every resident has one of ten (gardening, fishing, painting, running, baking, music, board
+  games, birdwatching, photography, reading). A hobby with a club (gardening, running → football, reading →
+  books, music, baking → cooking, photography) leads to that club when the town has its venue.
+- **Friendships between residents**: three people a day look for a friend among club-mates and near
+  neighbours. Friendship is mutual, at most three friends each, never with a rival. There is a memory, a town
+  event and gossip ("… have become good friends"). Rivalries (U1) stay as they were.
+- **Part-time jobs for students**: residents aged 15–17 find a job at the nearest café, bakery, grocery,
+  bookshop, cinema or night market (within 30 tiles of home). They earn 30–59 every Saturday, and the job
+  ends at 18. The card shows the place and the earnings.
+- **Retirement life**: residents over 65 show "retired, spends the days on …". Their diary has retirement
+  lines for each hobby: volunteering at the library, pruning roses, baking for the grandchildren and so on.
+- **Family trees across generations**:
+  - a grown-up child who moves into a new home (U1) now keeps their parents' names and is the next
+    generation;
+  - **Family tree** on a resident's card shows grandparents, parents (or "moved away"), the resident and
+    their generation, partner, children at home with ages, grown-up children living in town, and
+    grandchildren;
+  - first-generation residents say their story starts in this town.
+- **Diaries**: **Diary** on a card shows the last seven days, newest first.
+  - Days with a memory show it (birthdays, weddings, a new friend, a part-time job, club nights…).
+  - Other days get a line from their life: a club night, rain or snow, time with a friend by name, a Saturday
+    shift, retirement pastimes, their hobby, or their stage of life. There are 3 variants of each and 60 lines
+    in all, in three languages.
+  - Diaries are **derived when you read them**: the same each time, nothing extra in the save, nothing in the
+    daily loop.
+- **Follow this resident**:
+  - **Follow** on a card closes the sheet and keeps the camera centred on where they are now: at home, at work
+    or school, out at their favourite kind of place, or on the way (between home and work, by the time);
+  - a tag above them says who and where, with a Stop button (Esc also stops);
+  - it works in both looks; walk mode takes over the camera while you walk.
+- **Profile, before → after** (60 named residents, a 1,500-building town, Node):
+
+| | before AC | after AC |
+|---|---|---|
+| `folk.daily` (one morning) | 0.258 ms | 0.255 ms |
+| one in-game day of the whole game at 20× | 107.5 ms | 102.9 ms (run-to-run spread) |
+| `residentInfo` for all 60 | 3.46 ms | 3.35 ms |
+| all 60 diaries (a week each) | — | 0.10 ms |
+| `residentPosition` (one call, per frame while following) | — | 0.06 ms |
+| `ext.folk` in the save | 13.4 KB | 15.0 KB |
+
+  The daily work is bounded: three friendship tries a day, teens only for jobs. The demo-city save stays under
+  the 100 KB test limit.
+- **Tests**: `tests/game/folk2.test.ts` (5 tests):
+  - hobbies, and mutual friendships capped at three and never with a rival, with the town event;
+  - a teen's job near home, Saturday pay, the job ending at 18;
+  - a grown-up child's parents and generation, the tree in both directions (grandchild included), through a
+    save;
+  - diaries: seven days, memories on their day, stable, nothing saved;
+  - the follow position: asleep at home, at work, on the way.
+
+  `folk.test.ts` checks the movers' new form. `content.test.ts` covers every hobby and diary line. Unit tests:
+  295 pass, 2 skipped.
+- The browser check (`acshot.mjs`, 9 PASS) read a card with hobby and friends, a week's diary and a family tree,
+  then followed a resident. The camera ended 0.25 tiles from them, moved 6.8 tiles, and stayed with them when
+  the clock moved to 14:00. Stop ended it, and both languages were checked. QA sweep: 11 PASS. Screenshots:
+  `docs/phase5/ac-cards.png` and `ac-follow.png`.
+- **Not done in AC**:
+  - followed residents are not drawn as their own figure; the tag marks where they are;
+  - children at home are names on the family card, not separate residents;
+  - part-time pay does not reach the city's economy.

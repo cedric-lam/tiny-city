@@ -433,6 +433,22 @@ export class CityRenderer {
     this.walkSet = allowed;
   }
 
+  /** Phase 5, AC: a point the camera keeps centred on (a resident being followed); null when not following. */
+  followTarget: (() => { x: number; z: number } | null) | null = null;
+
+  private followPoint(dt: number): void {
+    if (!this.followTarget || this.game.player.active) return;
+    const p = this.followTarget();
+    if (!p) return;
+    const t = this.controls.target;
+    const k = 1 - Math.exp(-8 * Math.min(dt, 0.1));
+    const dx = (p.x - t.x) * k, dz = (p.z - t.z) * k;
+    t.x += dx;
+    t.z += dz;
+    this.camera.position.x += dx;
+    this.camera.position.z += dz;
+  }
+
   private followPlayer(dt: number): void {
     const p = this.game.player;
     const c = this.game.city;
@@ -461,6 +477,7 @@ export class CityRenderer {
     const t0 = performance.now();
     const game = this.game;
     this.followPlayer(dt);
+    this.followPoint(dt);
     // Per-building lights (phase 4) read the clock in the shaders, in both looks.
     // A blackout (phase 4, X) puts the lights out: windows behave as at 4:00 for the night.
     toonUniforms.uHour.value = game.gov.lightHour(game.clock.hour, game.clock.day);

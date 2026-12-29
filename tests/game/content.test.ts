@@ -5,7 +5,7 @@ import { ACHIEVEMENTS, RECIPES, SPECIES } from "../../src/game/activities";
 import { MAP_STYLES } from "../../src/game/terrain";
 import { EVENTS, SEASONS, eventsOn } from "../../src/game/calendar";
 import { BRAND_NAMES, CAREERS, MARKETS, SECTORS, UPGRADES } from "../../src/game/economy";
-import { ARC_ENDINGS, ARC_IDS, CLUB_IDS } from "../../src/game/folk";
+import { ARC_ENDINGS, ARC_IDS, CLUB_IDS, DIARY_VARIANTS, HOBBIES } from "../../src/game/folk";
 import { ROOM_KINDS } from "../../src/game/homeplan";
 import { EXTREMES } from "../../src/game/climate";
 import { FESTIVALS, GENRES, TITLE_WORDS } from "../../src/game/culture";
@@ -53,7 +53,14 @@ describe("content (phase 4, N3)", () => {
       keys.push(`mem.arc.${a}`, `arc.${a}.intro`, `arc.${a}.ask`, `arc.${a}.choice.a`, `arc.${a}.choice.b`);
       for (const e of ARC_ENDINGS[a]) keys.push(`arc.${a}.end.${e}`);
     }
-    for (const ty of ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school"]) keys.push(`gossip.${ty}`);
+    for (const ty of ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school", "friends"]) keys.push(`gossip.${ty}`);
+    // Phase 5, AC: hobbies and every diary line.
+    for (const h of HOBBIES) {
+      keys.push(`hobby.${h}`, `diary.retired.${h}`);
+      for (let i = 0; i < DIARY_VARIANTS; i++) keys.push(`diary.hobby.${h}.${i}`);
+    }
+    for (let i = 0; i < DIARY_VARIANTS; i++) keys.push(`diary.weather.rain.${i}`, `diary.weather.snow.${i}`, `diary.friend.${i}`, `diary.teen.${i}`, `diary.adult.${i}`, `diary.elder.${i}`);
+    keys.push("diary.club", "diary.ptJob");
     for (const c of CLUB_IDS) keys.push(`club.${c}`);
     for (const s of ["teen", "adult", "elder"]) keys.push(`folk.stage.${s}`);
     for (let i = 0; i < 7; i++) keys.push(`folk.wd.${i}`);

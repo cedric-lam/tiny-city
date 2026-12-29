@@ -49,6 +49,16 @@ export const CLUBS: Record<ClubId, { venues: BuildingKind[]; likes: Personality[
 };
 export const PLAYER_CLUBS = 2;
 
+/** Hobbies (phase 5, AC): each resident has one; some lead to a club. */
+export type HobbyId = "gardening" | "fishing" | "painting" | "running" | "baking" | "music" | "games" | "birds" | "photo" | "reading";
+export const HOBBIES: readonly HobbyId[] = ["gardening", "fishing", "painting", "running", "baking", "music", "games", "birds", "photo", "reading"];
+const HOBBY_CLUB: Partial<Record<HobbyId, ClubId>> = { gardening: "garden", running: "football", reading: "books", music: "music", baking: "cooking", photo: "photo" };
+/** Where teens (15–17) find part-time work. */
+export const PART_TIME: readonly BuildingKind[] = ["cafe", "bakery", "grocery", "bookshop", "cinema", "nightmarket"];
+export const MAX_FRIENDS = 3;
+/** Diary lines (keys diary.<kind>.<variant>) a resident may write on an ordinary day. */
+export const DIARY_VARIANTS = 3;
+
 export type ArcId = "lostcat" | "letter" | "cafe" | "rivals" | "photo" | "exam";
 export const ARC_IDS: readonly ArcId[] = ["lostcat", "letter", "cafe", "rivals", "photo", "exam"];
 /** Arc endings: each arc has a and b; letter and photo have a third (c) when things go another way. */
@@ -96,9 +106,19 @@ export interface Person {
   /** A newcomer's name and personality (the home's first resident uses the seeded ones from Life). */
   name?: string;
   personality?: Personality;
+  /** Phase 5, AC. */
+  hobby: HobbyId;
+  /** Parents' full names (grown-up children of the town), and the generation (1: came from outside). */
+  parents: string[];
+  gen: number;
+  /** Friends among the residents (ids), at most three. */
+  friends: number[];
+  /** A teen's part-time job (building id, 0: none) and what they have earned. */
+  ptJob: number;
+  earned: number;
 }
 
-export type TownEventType = "dating" | "wedding" | "baby" | "retired" | "moved" | "grown" | "rival" | "newcomer" | "school";
+export type TownEventType = "dating" | "wedding" | "baby" | "retired" | "moved" | "grown" | "rival" | "newcomer" | "school" | "friends";
 export interface TownEvent {
   day: number;
   type: TownEventType;
@@ -116,8 +136,8 @@ export class Folk implements GameSystem {
   people = new Map<number, Person>();
   events: TownEvent[] = [];
   playerClubs: ClubId[] = [];
-  /** Grown-up children waiting for a home of their own in town: "First Family". */
-  movers: string[] = [];
+  /** Grown-up children waiting for a home of their own in town, with their parents and generation. */
+  movers: { name: string; parents: string[]; gen: number }[] = [];
   clubNights = 0;
   arcsFinished = 0;
   private lastDay = -1;
@@ -211,6 +231,7 @@ export class Folk implements GameSystem {
         }
         if (p.rival === id) p.rival = 0;
         if (p.arc?.other === id) p.arc = null;
+        p.friends = p.friends.filter((f) => f !== id);
       }
     }
     for (const r of this.life.residents) {
@@ -219,10 +240,13 @@ export class Folk implements GameSystem {
       this.people.set(r.id, p);
       // A grown-up child of the town moves into a new home.
       if (live && this.movers.length && r.friendship === 0 && r.talked < 0) {
-        const name = this.movers.shift()!;
+        const m = this.movers.shift()!;
+        const name = m.name;
         p.name = name;
         p.age = GROWN_AGE;
         p.kids = [];
+        p.parents = m.parents.slice(0, 2);
+        p.gen = m.gen;
         r.name = name;
         this.remember(p, day, "mem.ownHome");
         this.log(day, "grown", name, "", [r.id]);
@@ -238,7 +262,7 @@ export class Folk implements GameSystem {
     const role0 = h(1);
     const base = hash2(id, 1, 911);
     const age = base < 0.14 ? 13 + Math.floor(role0 * 5) : base < 0.3 ? 65 + Math.floor(role0 * 18) : 20 + Math.floor(role0 * 44);
-    const p: Person = { id, age, birthday: Math.floor(h(2) * LIFE_YEAR_DAYS), partner: 0, dating: -1, married: -1, kids: [], club: null, rival: 0, memories: [], arc: null, arcsDone: [], unhappy: 0 };
+    const p: Person = { id, age, birthday: Math.floor(h(2) * LIFE_YEAR_DAYS), partner: 0, dating: -1, married: -1, kids: [], club: null, rival: 0, memories: [], arc: null, arcsDone: [], unhappy: 0, hobby: HOBBIES[Math.floor(h(11) * HOBBIES.length)], parents: [], gen: 1, friends: [], ptJob: 0, earned: 0 };
     // Some adults already have children (born before the game started).
     if (age >= 26 && age < 60 && h(3) < 0.4) {
       const n = 1 + Math.floor(h(4) * 2);
@@ -246,7 +270,10 @@ export class Folk implements GameSystem {
     }
     // Clubs by personality, if the town has the venue.
     const pers = r?.personality;
-    if (pers && h(9) < 0.55) {
+    // A hobby with a club leads there first (phase 5, AC); otherwise by personality.
+    const hc = HOBBY_CLUB[p.hobby];
+    if (hc && this.hasVenue(hc) && h(12) < 0.6) p.club = hc;
+    else if (pers && h(9) < 0.55) {
       const likes = CLUB_IDS.filter((c) => CLUBS[c].likes.includes(pers) && this.hasVenue(c));
       if (likes.length) p.club = likes[Math.floor(h(10) * likes.length)];
     }
@@ -282,7 +309,8 @@ export class Folk implements GameSystem {
           const full = `${k.name} ${this.family(p.id)}`;
           this.remember(p, day, "mem.kidGrown", { kid: k.name });
           // They take the next new home in town; with no new home within a month they move away.
-          this.movers.push(full);
+          const partnerName = p.partner ? this.nameOf(p.partner) : "";
+          this.movers.push({ name: full, parents: [r.name, ...(partnerName ? [partnerName] : [])], gen: p.gen + 1 });
           if (this.movers.length > 4) this.movers.shift();
           this.news.push({ key: "news.grownUp", vars: { name: full, parent: r.name } });
         }
@@ -370,6 +398,9 @@ export class Folk implements GameSystem {
       p.unhappy = h < 0.3 && s.population > 0 ? p.unhappy + 1 : 0;
       if (p.unhappy >= UNHAPPY_DAYS && r.friendship < 20) this.moveAway(p, r, day);
     }
+    // Phase 5, AC: friendships between residents, teens' part-time jobs, retirement life. Bounded: a few
+    // people a day, and a home-position table built once a morning.
+    this.dailyLife(day, ppl);
     // Story arcs: a friend may tell you about something going on in their life.
     let active = ppl.filter((p) => p.arc).length;
     for (const p of ppl) {
@@ -384,9 +415,97 @@ export class Folk implements GameSystem {
     }
     if (this.movers.length && hash2(day, 9, 1331) < 0.04) {
       // A grown-up child found nothing in town for a while: they move to a neighbouring town.
-      const name = this.movers.shift()!;
+      const name = this.movers.shift()!.name;
       this.news.push({ key: "news.movedOn", vars: { name, town: this.townFor(day) } });
     }
+  }
+
+  private dailyLife(day: number, ppl: Person[]): void {
+    if (!ppl.length) return;
+    // New friendships: three people a day look among club-mates and near neighbours.
+    for (let k = 0; k < 3; k++) {
+      const p = ppl[Math.floor(hash2(day, 100 + k, 1401) * ppl.length)];
+      if (p.friends.length >= MAX_FRIENDS) continue;
+      const cands = ppl.filter((q) => q !== p && q.friends.length < MAX_FRIENDS && !p.friends.includes(q.id) && p.rival !== q.id && ((p.club && q.club === p.club) || this.homeDistance(p.id, q.id) < 16));
+      if (!cands.length) continue;
+      const q = cands[Math.floor(hash2(day, 200 + k, 1402) * cands.length)];
+      p.friends.push(q.id);
+      q.friends.push(p.id);
+      this.remember(p, day, "mem.newFriend", { name: this.nameOf(q.id) });
+      this.remember(q, day, "mem.newFriend", { name: this.nameOf(p.id) });
+      this.log(day, "friends", this.nameOf(p.id), this.nameOf(q.id), [p.id, q.id]);
+    }
+    // Teens find part-time work at 15 and earn on Saturdays; it ends at 18.
+    const sat = ((day % 7) + 7) % 7 === 5;
+    for (const p of ppl) {
+      if (p.age >= GROWN_AGE) {
+        p.ptJob = 0;
+        continue;
+      }
+      if (p.age < 15) continue;
+      if (p.ptJob && !this.city.buildings.has(p.ptJob)) p.ptJob = 0;
+      if (!p.ptJob && hash2(p.id, day, 1403) < 0.15) {
+        const home = this.city.buildings.get(this.resident(p.id)?.home ?? 0);
+        let best = 0, bd = 30;
+        if (home) for (const b of this.city.buildings.values()) {
+          if (!PART_TIME.includes(b.kind)) continue;
+          const d = Math.abs(b.x - home.x) + Math.abs(b.z - home.z);
+          if (d < bd) (bd = d), (best = b.id);
+        }
+        if (best) {
+          p.ptJob = best;
+          this.remember(p, day, "mem.ptJob", { kind: this.city.buildings.get(best)!.kind });
+        }
+      }
+      if (p.ptJob && sat) p.earned += 30 + Math.floor(hash2(p.id, day, 1404) * 30);
+    }
+  }
+
+  /** A resident's family tree: grandparents, parents, partner, children (at home and grown up in town) and
+   *  grandchildren, as names with whether they live in town (id) and ages where known. */
+  tree(id: number): { name: string; gen: number; parents: { name: string; id: number; parents: string[] }[]; partner: string; kids: { name: string; age: number; id: number; kids: string[] }[] } | null {
+    const p = this.people.get(id);
+    if (!p) return null;
+    const day = this.lastDay < 0 ? 0 : this.lastDay;
+    const byName = (n: string) => [...this.people.values()].find((q) => this.nameOf(q.id) === n);
+    const name = this.nameOf(id);
+    const parents = p.parents.map((n) => {
+      const q = byName(n);
+      return { name: n, id: q?.id ?? 0, parents: q?.parents ?? [] };
+    });
+    const grown = [...this.people.values()].filter((q) => q.parents.includes(name)).map((q) => ({ name: this.nameOf(q.id), age: q.age, id: q.id, kids: q.kids.map((k) => k.name) }));
+    const home = p.kids.map((k) => ({ name: k.name, age: this.kidAge(k, day), id: 0, kids: [] as string[] }));
+    return { name, gen: p.gen, parents, partner: p.partner ? this.nameOf(p.partner) : "", kids: [...home, ...grown] };
+  }
+
+  /**
+   * A resident's diary for the last `n` days, newest first. Days with something in their memories use that;
+   * other days get a line from their life (stage, hobby, part-time job, club day, a friend, the weather).
+   * Derived on reading, so it costs nothing in the save or the daily loop.
+   */
+  diary(id: number, today: number, weatherOf: (day: number) => string, n = 7): { day: number; key: string; vars: Record<string, string | number> }[] {
+    const p = this.people.get(id);
+    if (!p) return [];
+    const out: { day: number; key: string; vars: Record<string, string | number> }[] = [];
+    for (let d = today; d > today - n && d >= 0; d--) {
+      const mem = [...p.memories].reverse().find((m) => m.day === d);
+      if (mem) {
+        out.push({ day: d, key: mem.key, vars: { ...(mem.vars ?? {}) } });
+        continue;
+      }
+      const r = hash2(id, d, 1411), v = Math.floor(hash2(d, id, 1412) * DIARY_VARIANTS);
+      const st = stageOf(p.age), w = weatherOf(d);
+      const club = p.club && ((d % 7) + 7) % 7 === CLUBS[p.club].day;
+      const friend = p.friends.length ? this.nameOf(p.friends[Math.floor(r * p.friends.length)]) : "";
+      if (club) out.push({ day: d, key: "diary.club", vars: { club: p.club! } });
+      else if (w === "rain" || w === "snow" || w === "storm") out.push({ day: d, key: `diary.weather.${w === "storm" ? "rain" : w}.${v}`, vars: {} });
+      else if (friend && r < 0.3) out.push({ day: d, key: `diary.friend.${v}`, vars: { name: friend } });
+      else if (p.ptJob && ((d % 7) + 7) % 7 === 5) out.push({ day: d, key: "diary.ptJob", vars: { kind: this.city.buildings.get(p.ptJob)?.kind ?? "cafe" } });
+      else if (st === "elder" && r < 0.6) out.push({ day: d, key: `diary.retired.${p.hobby}`, vars: {} });
+      else if (r < 0.7) out.push({ day: d, key: `diary.hobby.${p.hobby}.${v}`, vars: {} });
+      else out.push({ day: d, key: `diary.${st}.${v}`, vars: {} });
+    }
+    return out;
   }
 
   private homeDistance(a: number, b: number): number {
@@ -438,6 +557,7 @@ export class Folk implements GameSystem {
     for (const o of this.people.values()) {
       if (o.rival === p.id) o.rival = 0;
       if (o.arc?.other === p.id) o.arc = null;
+      o.friends = o.friends.filter((f) => f !== p.id);
     }
     const nc = newcomer(r.home + day, day * 7 + 1);
     r.name = nc.name;
@@ -670,10 +790,10 @@ export class Folk implements GameSystem {
     const mem = (m: Memory) => (m.vars ? [m.day, m.key.slice(4), m.vars] : [m.day, m.key.slice(4)]);
     return {
       v: 2,
-      people: [...this.people.values()].map((p) => [p.id, p.age, p.birthday, p.partner, p.dating, p.married, p.kids.map((k) => [k.name, k.born]), p.club ?? 0, p.rival, p.memories.map(mem), p.arc ? [p.arc.id, p.arc.step, p.arc.choice ?? 0, p.arc.day, p.arc.other] : 0, p.arcsDone.join(","), p.unhappy, p.name ?? 0, p.personality ?? 0]),
+      people: [...this.people.values()].map((p) => [p.id, p.age, p.birthday, p.partner, p.dating, p.married, p.kids.map((k) => [k.name, k.born]), p.club ?? 0, p.rival, p.memories.map(mem), p.arc ? [p.arc.id, p.arc.step, p.arc.choice ?? 0, p.arc.day, p.arc.other] : 0, p.arcsDone.join(","), p.unhappy, p.name ?? 0, p.personality ?? 0, HOBBIES.indexOf(p.hobby), p.parents.length ? p.parents : 0, p.gen, p.friends, p.ptJob, p.earned]),
       events: this.events.map((e) => [e.day, e.type, e.a, e.b, e.ids]),
       clubs: this.playerClubs.slice(),
-      movers: this.movers.slice(),
+      movers: this.movers.map((m) => ({ ...m, parents: m.parents.slice() })),
       nights: this.clubNights,
       arcs: this.arcsFinished,
       lastDay: this.lastDay,
@@ -705,6 +825,8 @@ export class Folk implements GameSystem {
         arc: Array.isArray(a) ? { id: a[0], step: a[1], choice: a[2], day: a[3], other: a[4] } : null,
         arcsDone: typeof r[11] === "string" ? r[11].split(",") : [],
         unhappy: r[12], name: r[13], personality: r[14],
+        // Phase 5, AC (older rows end at 14 and get the defaults).
+        hobby: typeof r[15] === "number" ? HOBBIES[r[15]] : undefined, parents: r[16], gen: r[17], friends: r[18], ptJob: r[19], earned: r[20],
       };
     };
     if (Array.isArray(d.people)) {
@@ -725,6 +847,12 @@ export class Folk implements GameSystem {
           arc: null,
           arcsDone: Array.isArray(raw.arcsDone) ? (raw.arcsDone as unknown[]).filter((a): a is ArcId => ARC_IDS.includes(a as ArcId)) : [],
           unhappy: num(raw.unhappy, 0, 1000, 0),
+          hobby: HOBBIES.includes(raw.hobby as HobbyId) ? (raw.hobby as HobbyId) : HOBBIES[Math.floor(hash2(id, 11, 1291) * HOBBIES.length)],
+          parents: Array.isArray(raw.parents) ? (raw.parents as unknown[]).map((x) => str(x, 40)).filter(Boolean).slice(0, 2) : [],
+          gen: num(raw.gen, 1, 99, 1),
+          friends: Array.isArray(raw.friends) ? [...new Set((raw.friends as unknown[]).filter((x): x is number => Number.isInteger(x) && here.has(x as number) && x !== id))].slice(0, MAX_FRIENDS) : [],
+          ptJob: num(raw.ptJob, 0, 1e9, 0),
+          earned: num(raw.earned, 0, 1e9, 0),
         };
         const a = raw.arc as Record<string, unknown> | null;
         if (a && typeof a === "object" && ARC_IDS.includes(a.id as ArcId)) p.arc = { id: a.id as ArcId, step: num(a.step, 0, 2, 0), choice: a.choice === "a" || a.choice === "b" ? a.choice : null, day: num(a.day, -1, 1e7, -1), other: num(a.other, 0, 1e9, 0) };
@@ -748,10 +876,15 @@ export class Folk implements GameSystem {
         if (r && p.personality) r.personality = p.personality;
       }
     }
-    const types: TownEventType[] = ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school"];
+    const types: TownEventType[] = ["dating", "wedding", "baby", "retired", "moved", "grown", "rival", "newcomer", "school", "friends"];
     if (Array.isArray(d.events)) this.events = (d.events as unknown[]).map((e) => (Array.isArray(e) ? { day: e[0], type: e[1], a: e[2], b: e[3], ids: e[4] } : e) as Record<string, unknown>).slice(-EVENTS).filter((e) => e && types.includes(e.type as TownEventType)).map((e) => ({ day: num(e.day, 0, 1e7, 0), type: e.type as TownEventType, a: str(e.a), b: str(e.b), ids: Array.isArray(e.ids) ? (e.ids as unknown[]).filter((x): x is number => Number.isInteger(x)).slice(0, 2) : [] }));
     if (Array.isArray(d.clubs)) this.playerClubs = [...new Set((d.clubs as unknown[]).filter((c): c is ClubId => CLUB_IDS.includes(c as ClubId)))].slice(0, PLAYER_CLUBS);
-    if (Array.isArray(d.movers)) this.movers = (d.movers as unknown[]).map((m) => str(m, 40)).filter(Boolean).slice(0, 4);
+    // Movers were names (U1); since AC they carry their parents and generation.
+    if (Array.isArray(d.movers))
+      this.movers = (d.movers as unknown[])
+        .map((m) => (typeof m === "string" ? { name: str(m, 40), parents: [], gen: 2 } : m && typeof m === "object" ? { name: str((m as Record<string, unknown>).name, 40), parents: Array.isArray((m as Record<string, unknown>).parents) ? ((m as Record<string, unknown>).parents as unknown[]).map((x) => str(x, 40)).filter(Boolean).slice(0, 2) : [], gen: num((m as Record<string, unknown>).gen, 1, 99, 2) } : { name: "", parents: [], gen: 2 }))
+        .filter((m) => m.name)
+        .slice(0, 4);
     this.clubNights = num(d.nights, 0, 1e7, 0);
     this.arcsFinished = num(d.arcs, 0, 1e7, 0);
     this.lastDay = num(d.lastDay, -1, 1e7, -1);

@@ -54,7 +54,10 @@ describe("resident life (phase 4, U1)", () => {
     p.kids = [{ name: "Aki", born: day - GROWN_AGE * LIFE_YEAR_DAYS }];
     F.daily(day);
     expect(p.kids).toEqual([]);
-    expect(F.movers[0]).toMatch(/^Aki /);
+    expect(F.movers[0].name).toMatch(/^Aki /);
+    // Phase 5, AC: the grown-up child remembers their parents and is the next generation.
+    expect(F.movers[0].parents[0]).toBe(g.life.residents.find((r) => r.id === p.id)!.name);
+    expect(F.movers[0].gen).toBe(p.gen + 1);
     expect(F.takeNews().some((n) => n.key === "news.grownUp")).toBe(true);
     // A new home: the grown-up child takes it.
     const homes = [...g.city.buildings.values()].filter((b) => b.kind === "house" || b.kind === "apartment").length;

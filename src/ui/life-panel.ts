@@ -19,6 +19,10 @@ export class LifePanel {
   private said: { id: number; text: string } | null = null;
   /** Set by main: open the home interior. */
   onOpenHome: () => void = () => {};
+  /** Set by main: follow a resident with the camera (phase 5, AC). */
+  onFollow: (id: number) => void = () => {};
+  /** Which resident's diary or family tree is open (phase 5, AC). */
+  private reading: { id: number; what: "diary" | "tree" } | null = null;
   private open = false;
   private attempts = 0;
   private timer = 0;
@@ -74,6 +78,33 @@ export class LifePanel {
   private act(r: { ok: boolean; item?: string }, okKey: StringKey = "life.ok"): void {
     this.status = r.ok ? t(okKey, { item: r.item ? this.name(r.item) : icon("✔") }) : t("life.no");
     this.render();
+  }
+
+  /** A resident's diary for the last week (phase 5, AC). */
+  private diaryBox(id: number, text: (ln: Line) => string): HTMLElement {
+    const g = this.game;
+    const box = el("div", { class: "diary", role: "region", "aria-label": t("folk.diary") });
+    const lines = g.folk.diary(id, g.clock.day, (d) => g.climate.extremeOn(d) === "storm" ? "storm" : g.calendar.weather(d, g.dayOfYearOn(d)));
+    for (const ln of lines) box.append(el("div", {}, `${t("dash.dayN", { day: ln.day + 1 })} · ${text(ln)}`));
+    return box;
+  }
+
+  /** A resident's family tree across the generations the town has seen (phase 5, AC). */
+  private treeBox(id: number): HTMLElement {
+    const T = this.game.folk.tree(id);
+    const box = el("div", { class: "diary tree", role: "region", "aria-label": t("folk.tree") });
+    if (!T) return box;
+    const line = (key: StringKey, list: string[]) => box.append(el("div", {}, t(key, { names: list.length ? list.join(", ") : "—" })));
+    const grand = T.parents.flatMap((p) => p.parents);
+    if (grand.length) line("folk.tree.grandparents", grand);
+    line("folk.tree.parents", T.parents.map((p) => p.name + (p.id ? "" : ` (${t("folk.tree.away")})`)));
+    box.append(el("div", { class: "who" }, `${T.name} · ${t("folk.gen", { n: T.gen })}`));
+    if (T.partner) line("folk.tree.partner", [T.partner]);
+    line("folk.tree.children", T.kids.map((k) => t("folk.kid", { name: k.name, age: k.age })));
+    const gk = T.kids.flatMap((k) => k.kids);
+    if (gk.length) line("folk.tree.grandchildren", gk);
+    if (!T.parents.length) box.append(el("div", { class: "note" }, t("folk.tree.firstGen")));
+    return box;
   }
 
   /** A resident's story (phase 4, U1): what it is about, and the two answers when they are waiting for one. */
@@ -293,6 +324,7 @@ export class LifePanel {
     const lineText = (ln: Line): string => {
       const v = { ...(ln.vars ?? {}) };
       if (typeof v.club === "string") v.club = t(`club.${v.club}` as StringKey);
+      if (typeof v.kind === "string") v.kind = kindName(v.kind);
       if (ln.key.startsWith("gossip.")) return t("talk.gossip", { text: t(ln.key as StringKey, v) });
       return t(ln.key as StringKey, v);
     };
@@ -354,6 +386,11 @@ export class LifePanel {
         if (f.kids.some((k) => F.kidAge(k, day) >= 6) && !F.hasSchool()) bits.push(t("folk.kidsNoSchool"));
         if (f.club) bits.push(t("folk.inClub", { club: t(`club.${f.club}` as StringKey) }));
         if (f.rival) bits.push(t("folk.rival", { name: F.nameOf(f.rival) }));
+        // Phase 5, AC: hobby, friends, a teen's part-time job, retirement life.
+        bits.push(t(stageOf(f.age) === "elder" ? "folk.retiredLife" : "folk.hobbyIs", { hobby: t(`hobby.${f.hobby}` as StringKey) }));
+        if (f.friends.length) bits.push(t("folk.friends", { names: f.friends.map((x) => F.nameOf(x)).join(", ") }));
+        if (f.ptJob) bits.push(t("folk.ptJobAt", { kind: kindName(g.city.buildings.get(f.ptJob)?.kind ?? "cafe"), n: f.earned }));
+        if (f.gen > 1) bits.push(t("folk.gen", { n: f.gen }));
         card.append(el("div", { class: "dim folk" }, bits.join(" · ")));
         const mem = f.memories[f.memories.length - 1];
         if (mem) card.append(el("div", { class: "dim" }, t("folk.remembers", { text: lineText(mem) })));
@@ -377,6 +414,20 @@ export class LifePanel {
         this.render();
       }, false);
       if (giftable) button(r, t("life.gift", { item: this.name(giftable) }), () => this.act(L.gift(p.id, giftable, day)), p.gifted === day);
+      if (f) {
+        const toggle = (what: "diary" | "tree") => {
+          this.reading = this.reading?.id === p.id && this.reading.what === what ? null : { id: p.id, what };
+          this.render();
+        };
+        const dbtn = button(r, t("folk.diary"), () => toggle("diary"));
+        dbtn.dataset.diary = String(p.id);
+        dbtn.setAttribute("aria-expanded", String(this.reading?.id === p.id && this.reading.what === "diary"));
+        const tbtn = button(r, t("folk.tree"), () => toggle("tree"));
+        tbtn.dataset.tree = String(p.id);
+        tbtn.setAttribute("aria-expanded", String(this.reading?.id === p.id && this.reading.what === "tree"));
+        button(r, t("folk.follow"), () => this.onFollow(p.id)).dataset.follow = String(p.id);
+        if (this.reading?.id === p.id) card.append(this.reading.what === "diary" ? this.diaryBox(p.id, lineText) : this.treeBox(p.id));
+      }
       ppl.append(card);
     }
   }

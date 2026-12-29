@@ -408,6 +408,45 @@ export class Game {
     return { profile: pr, now: whereNow(pr, this.clock.hour, this.clock.day) };
   }
 
+  /**
+   * Where a named resident is now (phase 5, AC, for "follow this resident"): at home, at work or school, out at
+   * their favourite kind of place near home, or on the way (between home and work, by the time of day).
+   */
+  residentPosition(id: number): { x: number; z: number; now: Place } | null {
+    const info = this.residentInfo(id);
+    const r = this.life.residents.find((p) => p.id === id);
+    const home = r ? this.city.buildings.get(r.home) : undefined;
+    if (!info || !home) return null;
+    const centre = (b: { x: number; z: number; w: number; d: number }) => ({ x: b.x + b.w / 2, z: b.z + b.d / 2 });
+    const h = centre(home);
+    const place = info.profile.placeId ? this.city.buildings.get(info.profile.placeId) : undefined;
+    const p = place ? centre(place) : h;
+    const hour = this.clock.hour, pr = info.profile;
+    switch (info.now) {
+      case "work":
+      case "school":
+        return { ...p, now: info.now };
+      case "commute": {
+        const going = hour < 12;
+        const t0 = going ? pr.leave : pr.back;
+        const f = Math.min(1, Math.max(0, (hour - t0) / 0.5));
+        const a = going ? h : p, b = going ? p : h;
+        return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, now: "commute" };
+      }
+      case "out": {
+        let best = h, bd = 1e9;
+        for (const b of this.city.buildings.values()) {
+          if (b.kind !== pr.leisure) continue;
+          const d = Math.abs(b.x - home.x) + Math.abs(b.z - home.z);
+          if (d < bd) (bd = d), (best = centre(b));
+        }
+        return { ...best, now: "out" };
+      }
+      default:
+        return { ...h, now: info.now };
+    }
+  }
+
   /** Chat with a named resident: friendship, what they say, and (phase 4, U1) their life, gossip and story. */
   chat(id: number): { ok: boolean; message: string; lines: Line[] } {
     const day = this.clock.day;

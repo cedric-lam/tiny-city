@@ -588,6 +588,43 @@ game.onScenarioEnd = (o) => {
 hud.addSideButton("creator.open", () => creatorSheet.toggle(), "open-creator");
 const statsSheet = new StatsSheet(game);
 hud.addSideButton("stats.open", () => statsSheet.toggle(), "open-stats");
+// Follow a resident (phase 5, AC): the camera keeps them in the middle, with a tag that says who and where.
+const followTag = document.createElement("div");
+followTag.id = "follow-tag";
+followTag.className = "panel";
+followTag.setAttribute("role", "status");
+followTag.style.display = "none";
+const followText = document.createElement("span");
+const followStop = document.createElement("button");
+followTag.append(followText, followStop);
+document.body.append(followTag);
+let followId = 0;
+function stopFollowing(): void {
+  followId = 0;
+  view.followTarget = null;
+  followTag.style.display = "none";
+}
+followStop.addEventListener("click", stopFollowing);
+lifePanel.onFollow = (id) => {
+  followId = id;
+  view.followTarget = () => (followId ? game.residentPosition(followId) : null);
+  lifePanel.toggle(false);
+  followTag.style.display = "flex";
+};
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && followId && !document.querySelector(".sheet[style*='flex']")) stopFollowing();
+});
+function updateFollowTag(): void {
+  if (!followId) return;
+  const r = game.life.residents.find((p) => p.id === followId);
+  const pos = game.residentPosition(followId);
+  if (!r || !pos) return stopFollowing();
+  followText.textContent = t("folk.followingNow", { name: r.name, now: t(`life.now.${pos.now}` as StringKey) });
+  followStop.textContent = t("folk.stopFollow");
+  const sp = view.toScreen(pos.x, game.city.surfaceY(pos.x, pos.z) + 1.5, pos.z);
+  followTag.style.left = `${Math.round(sp.x)}px`;
+  followTag.style.top = `${Math.round(sp.y)}px`;
+}
 const journalSheet = new JournalSheet(game);
 hud.addSideButton("journal.open", () => journalSheet.toggle(), "open-journal");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
@@ -720,6 +757,7 @@ function frame(now: number): void {
   cultureSheet.update(dt);
   mediaSheet.update(dt);
   councilSheet.update(dt);
+  updateFollowTag();
   transitSheet.update(dt);
   updateTownLife(dt);
   minimap.update(dt);
