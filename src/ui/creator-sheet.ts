@@ -4,7 +4,8 @@
 // Quests are scenarios; campaigns are lists of them; both travel as share codes.
 import type { Game } from "../game/game";
 import { GLYPHS, LOOK_BASES, PACK_FORMAT, ROOF_STYLES, parsePack, validatePack } from "../game/content-pack";
-import { OBJECTIVE_TYPES, SCENARIO_FORMAT, SERVICE_TYPES, parseScenario, type Objective, type Scenario } from "../game/scenario";
+import { OBJECTIVE_TYPES, SCENARIO_FORMAT, SERVICE_TYPES, needsFormat2, parseScenario, type Objective, type Scenario } from "../game/scenario";
+import { checkerPanel } from "./check-text";
 import { BUILDING_KINDS } from "../game/catalog";
 import { decodeShare, encodeShare } from "../game/share";
 import { el } from "./hud";
@@ -13,8 +14,8 @@ import { codeBox } from "./share-ui";
 import { FRAME_KINDS, type FrameKind } from "./photo-frames";
 import { applyPacks, installPack } from "./settings";
 
-type Tab = "looks" | "outfits" | "furniture" | "radio" | "quests" | "campaigns" | "photo" | "share";
-const TABS: Tab[] = ["looks", "outfits", "furniture", "radio", "quests", "campaigns", "photo", "share"];
+type Tab = "looks" | "outfits" | "furniture" | "radio" | "quests" | "campaigns" | "kits" | "photo" | "share" | "check";
+const TABS: Tab[] = ["looks", "outfits", "furniture", "radio", "quests", "campaigns", "kits", "photo", "share", "check"];
 const MY_PACK = "my_creations";
 const CREATIONS_KEY = "tiny-city.creations";
 export const CAMPAIGNS_KEY = "tiny-city.campaigns";
@@ -76,6 +77,9 @@ export class CreatorSheet {
   /** Set by main: paint a look onto buildings (null: back to the usual look); open photo mode. */
   onPaint: (look: string | null) => void = () => {};
   onPhoto: (caption: string, frame: FrameKind) => void = () => {};
+  /** Phase 5, AE: pick a building to customise; open the district-kit editor (null: a new kit). */
+  onCustomise: () => void = () => {};
+  onKitEditor: () => void = () => {};
 
   constructor(private game: Game) {
     this.root = el("div", { id: "creator", class: "sheet", role: "dialog" });
@@ -217,7 +221,29 @@ export class CreatorSheet {
           this.onPaint(null);
           this.toggle(false);
         });
-        sec.append(clear, el("div", { class: "note" }, t("creator.animeOnly")));
+        sec.append(clear);
+        // Phase 5, AE: one building's own colours and sign words.
+        sec.append(el("h3", {}, t("cust.title")), el("div", { class: "dim" }, t("cust.how")));
+        const cust = el("button", { id: "creator-customise" }, t("cust.pick"));
+        cust.addEventListener("click", () => {
+          this.onCustomise();
+          this.toggle(false);
+        });
+        sec.append(cust, el("div", { class: "note" }, t("creator.animeOnly")));
+        break;
+      }
+      case "kits": {
+        sec.append(el("div", { class: "note" }, t("kit.studioNote")));
+        const go = el("button", { id: "creator-open-kits" }, t("kit.editor"));
+        go.addEventListener("click", () => {
+          this.toggle(false);
+          this.onKitEditor();
+        });
+        sec.append(go);
+        break;
+      }
+      case "check": {
+        sec.append(checkerPanel("check"));
         break;
       }
       case "outfits":
@@ -307,7 +333,7 @@ export class CreatorSheet {
         });
         const build = (): Scenario | string => {
           sync();
-          const sc = { format: SCENARIO_FORMAT, v: 1, name: Q.name.trim() || "Quest", description: Q.description, days: Q.days, ...(Q.startMoney ? { startMoney: Q.startMoney } : {}), objectives: Q.objectives };
+          const sc = { format: SCENARIO_FORMAT, v: needsFormat2({ objectives: Q.objectives }) ? 2 : 1, name: Q.name.trim() || "Quest", description: Q.description, days: Q.days, ...(Q.startMoney ? { startMoney: Q.startMoney } : {}), objectives: Q.objectives };
           const r = parseScenario(sc);
           return r.ok ? r.scenario : r.message;
         };

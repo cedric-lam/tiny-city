@@ -26,6 +26,8 @@ export type Tool =
   | { type: "junction" }
   // Phase 4, Y1: paint a pack building look onto buildings (null: back to the usual look).
   | { type: "look"; look: string | null }
+  // Phase 5, AE: click a building to give it its own colours and sign.
+  | { type: "customise" }
   | { type: "build"; kind: BuildingKind };
 
 export interface ToolButton {

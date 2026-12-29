@@ -60,13 +60,19 @@ export const SIGNS = {
 } satisfies Record<string, SignStyle>;
 
 export type SignName = keyof typeof SIGNS;
+/** Phase 5, AE: slots for the words players put on customised buildings, redrawn when they change. */
+export type SignKey = SignName | `custom${number}`;
+export const CUSTOM_SIGN_SLOTS = 48;
+const SLOT_W = 336, SLOT_H = 72;
 
 const FONT = '"Yu Gothic UI", "Yu Gothic", "Meiryo", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
 const ATLAS = 2048;
 
 class Atlas {
   readonly texture: THREE.CanvasTexture;
-  readonly uv = new Map<SignName, [number, number, number, number]>();
+  readonly uv = new Map<SignKey, [number, number, number, number]>();
+  private g: CanvasRenderingContext2D;
+  private slots: [number, number][] = [];
 
   constructor() {
     const canvas = document.createElement("canvas");
@@ -90,9 +96,31 @@ class Atlas {
       x += w + 4;
       rowH = Math.max(rowH, h);
     }
+    // Custom slots on the rows below the fixed signs.
+    y += rowH + 8;
+    x = 0;
+    for (let i = 0; i < CUSTOM_SIGN_SLOTS; i++) {
+      if (x + SLOT_W > ATLAS) { x = 0; y += SLOT_H + 4; }
+      if (y + SLOT_H > ATLAS) break;
+      this.slots.push([x, y]);
+      this.uv.set(`custom${i}`, [x / ATLAS, 1 - (y + SLOT_H) / ATLAS, (x + SLOT_W) / ATLAS, 1 - y / ATLAS]);
+      x += SLOT_W + 4;
+    }
+    this.g = g;
     this.texture = new THREE.CanvasTexture(canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
+  }
+
+  /** Draw the custom words into their slots (empty slots are cleared). */
+  setCustom(list: SignStyle[]): number {
+    const n = Math.min(list.length, this.slots.length);
+    this.slots.forEach(([x, y], i) => {
+      this.g.clearRect(x, y, SLOT_W, SLOT_H);
+      if (i < n) this.draw(this.g, list[i], x, y, SLOT_W, SLOT_H);
+    });
+    this.texture.needsUpdate = true;
+    return n;
   }
 
   private draw(g: CanvasRenderingContext2D, st: SignStyle, x: number, y: number, w: number, h: number): void {
@@ -146,11 +174,16 @@ function getAtlas(): Atlas {
   return (atlas ??= new Atlas());
 }
 
+/** Phase 5, AE: the words on customised buildings, one slot each (as many as fit; returns how many). */
+export function setCustomSignTexts(list: SignStyle[]): number {
+  return getAtlas().setCustom(list);
+}
+
 /** Directions of the four faces in quarter-turn order: +z, +x, -z, -x (Shape.add turns +z towards +x). */
 const FACE: [number, number][] = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 interface SignQuad {
-  name: SignName;
+  name: SignKey;
   x: number;
   y: number;
   z: number;
@@ -165,7 +198,7 @@ export class SignList {
   readonly items: SignQuad[] = [];
 
   /** A sign on a wall facing `face` (0 +z, 1 +x, 2 -z, 3 -x), centred at (x, y, z). */
-  wall(name: SignName, x: number, y: number, z: number, w: number, h: number, face = 0): this {
+  wall(name: SignKey, x: number, y: number, z: number, w: number, h: number, face = 0): this {
     this.items.push({ name, x, y, z, w, h, face, flat: false });
     return this;
   }
@@ -214,7 +247,9 @@ export class SignList {
       // Right-hand direction when looking at the sign from the front.
       const rx = nz;
       const rz = -nx;
-      const [u0, v0, u1, v1] = a.uv.get(it.name)!;
+      const uvs = a.uv.get(it.name);
+      if (!uvs) continue;
+      const [u0, v0, u1, v1] = uvs;
       const base = pos.length / 3;
       // Fit the sign inside the given box without stretching the text.
       const aspect = (u1 - u0) / (v1 - v0);

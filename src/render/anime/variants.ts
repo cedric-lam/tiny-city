@@ -632,7 +632,7 @@ export function ryokan(c: Ctx): void {
 
 /** A pack building look (phase 4, Y1): a body of `floors` storeys on the footprint, windows, a flat, gable or
  *  hipped roof, an optional awning and sign board, in the look's colours. */
-export function customLook(c: Ctx, look: { floors: number; walls: string; roof: string; trim: string; roofStyle: string; awning: string | null; sign: string | null }, w: number, d: number): void {
+export function customLook(c: Ctx, look: { floors: number; walls: string; roof: string; trim: string; roofStyle: string; awning: string | null; sign: string | null }, w: number, d: number, signSlot?: number): void {
   const { s, f, detail } = c;
   const col = (h: string) => parseInt(h.slice(1), 16);
   const walls = col(look.walls), roof = col(look.roof), trim = col(look.trim);
@@ -647,4 +647,9 @@ export function customLook(c: Ctx, look: { floors: number; walls: string; roof: 
   else s.box(0, top, -0.05, bw + 0.04, 0.05, bd + 0.04, trim);
   if (look.awning) s.box(0, 0.36, bd / 2 - 0.05 + 0.12, bw * 0.9, 0.04, 0.26, col(look.awning));
   if (look.sign) faceQuad(f, 0, 0, bd / 2 - 0.05 + 0.005, -bw * 0.3, bw * 0.3, Math.min(h - 0.05, 0.42), Math.min(h, 0.62), col(look.sign), A_GLOW_LIGHT, 0.006);
+  // Phase 5, AE: the words a player chose, on the board.
+  if (look.sign && signSlot !== undefined) {
+    const y0 = Math.min(h - 0.05, 0.42), y1 = Math.min(h, 0.62);
+    c.signs.wall(`custom${signSlot}`, 0, (y0 + y1) / 2, bd / 2 - 0.05 + 0.008, bw * 0.6, y1 - y0, 0);
+  }
 }

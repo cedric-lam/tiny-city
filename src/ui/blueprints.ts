@@ -42,6 +42,8 @@ export class BlueprintLibrary {
   private open = false;
   /** Set by main: start stamping the chosen blueprint. */
   onUse: (bp: Blueprint) => void = () => {};
+  /** Phase 5, AE: open a blueprint in the district-kit editor (null: a new kit; index: its slot here). */
+  onEdit: (bp: Blueprint | null, index: number | null) => void = () => {};
 
   constructor() {
     this.root = el("div", { id: "blueprints", class: "sheet", role: "dialog" });
@@ -77,6 +79,19 @@ export class BlueprintLibrary {
     }
   }
 
+  /** Replace the blueprint in a slot (the kit editor saving back); falls back to adding. */
+  put(index: number | null, bp: Blueprint): { ok: boolean; message: string; index?: number } {
+    const list = loadBlueprints();
+    if (index === null || !list[index]) {
+      const r = this.add(bp);
+      return { ...r, index: r.ok ? loadBlueprints().length - 1 : undefined };
+    }
+    list[index] = { ...bp, name: bp.name || list[index].name };
+    if (!storeBlueprints(list)) return { ok: false, message: translateMessage("Could not save: the browser refused (storage full or blocked).") };
+    if (this.open) this.render();
+    return { ok: true, message: t("bp.saved", { name: list[index].name }), index };
+  }
+
   /** Keep a blueprint; returns the message to show. */
   add(bp: Blueprint): { ok: boolean; message: string } {
     const list = loadBlueprints();
@@ -97,6 +112,12 @@ export class BlueprintLibrary {
     // Built-in district kits (phase 4, N2).
     const kits = el("section", { id: "bp-kits" });
     kits.append(el("h2", {}, t("kits.title")), el("div", { class: "note" }, t("kits.note")));
+    const fresh = el("button", { id: "bp-new-kit" }, t("kit.new"));
+    fresh.addEventListener("click", () => {
+      this.toggle(false);
+      this.onEdit(null, null);
+    });
+    kits.append(fresh);
     for (const id of KIT_IDS) {
       const k = kit(id);
       const row = el("div", { class: "bp-row" });
@@ -105,7 +126,14 @@ export class BlueprintLibrary {
         this.toggle(false);
         this.onUse({ ...kit(id), name: t(`kit.${id}` as StringKey) });
       });
-      row.append(el("b", {}, t(`kit.${id}` as StringKey)), el("div", { class: "dim" }, `${t(`kit.${id}.desc` as StringKey)} · ${t("bp.info", { w: k.w, d: k.d, n: k.buildings.length, roads: k.roads.length })}`), use);
+      const ed = el("button", { class: "bp-edit", id: `kit-edit-${id}` }, t("kit.editCopy"));
+      ed.addEventListener("click", () => {
+        this.toggle(false);
+        this.onEdit({ ...kit(id), name: t(`kit.${id}` as StringKey) }, null);
+      });
+      const acts = el("div", { class: "row wrap" });
+      acts.append(use, ed);
+      row.append(el("b", {}, t(`kit.${id}` as StringKey)), el("div", { class: "dim" }, `${t(`kit.${id}.desc` as StringKey)} · ${t("bp.info", { w: k.w, d: k.d, n: k.buildings.length, roads: k.roads.length })}`), acts);
       kits.append(row);
     }
     b.append(kits);
@@ -152,7 +180,12 @@ export class BlueprintLibrary {
         const code = await encodeShare("blueprint", loadBlueprints()[i] ?? bp);
         row.append(codeBox(code));
       });
-      actions.append(use, down, share, del);
+      const ed = el("button", { class: "bp-edit" }, t("kit.edit"));
+      ed.addEventListener("click", () => {
+        this.toggle(false);
+        this.onEdit(loadBlueprints()[i] ?? bp, i);
+      });
+      actions.append(use, ed, down, share, del);
       row.append(name, info, actions);
       sec.append(row);
     });

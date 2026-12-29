@@ -3,7 +3,10 @@
 // scenario files to export and import. Files are validated by parseScenario before anything uses them.
 import { BUILDING_KINDS, type BuildingKind, type ServiceType } from "../game/catalog";
 import type { Game } from "../game/game";
-import { OBJECTIVE_TYPES, PACK2_SCENARIOS, PCT_OBJECTIVES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, parseScenario, type Objective, type ObjectiveType, type Scenario } from "../game/scenario";
+import { OBJECTIVE_TYPES, PACK2_SCENARIOS, PCT_OBJECTIVES, SAMPLE_SCENARIOS, SCENARIO_FORMAT, SERVICE_TYPES, SETUPS, needsFormat2, parseScenario, type Objective, type ObjectiveType, type Scenario, type ScenarioSetup } from "../game/scenario";
+import { MAP_SIZES, MAP_STYLES, type MapStyle } from "../game/terrain";
+import { explainError } from "../game/validator";
+import { describeProblem } from "./check-text";
 import { el } from "./hud";
 import { STRINGS, kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { confirmBox } from "./modal";
@@ -319,14 +322,17 @@ export class ScenarioSheet {
     incBox.addEventListener("change", () => (this.includeCity = incBox.checked));
     inc.append(incBox, el("span", {}, t("sc.includeCity")));
     ed.append(add, inc);
+    this.renderFormat2(ed, d);
 
     const build = (): Scenario | null => {
       const sc: Scenario = { ...d, name: d.name || t("sc.untitled"), objectives: d.objectives.map((o) => ({ ...o })) };
       if (this.includeCity) sc.city = g.exportText();
       else delete sc.city;
+      // Format 2 when anything needs it (phase 5, AE), so every goal type in the list can be used.
+      sc.v = needsFormat2(sc) ? 2 : 1;
       const r = parseScenario(sc);
       if (!r.ok) {
-        this.status = translateMessage(r.message);
+        this.status = r.problem ? describeProblem(explainError(`${r.problem.path}: ${r.problem.reason}`)) : translateMessage(r.message);
         this.render();
         return null;
       }
@@ -397,5 +403,91 @@ export class ScenarioSheet {
       this.render();
     }, "sc-paste");
     ed.append(row, paste, el("div", { class: "note" }, t("sc.note")));
+  }
+
+  /** Format 2 options (phase 5, AE): a map of its own, how the town starts, rules, and a score bonus. */
+  private renderFormat2(ed: HTMLElement, d: Scenario): void {
+    const box = el("fieldset", { id: "sc-v2", class: "box" });
+    box.style.cssText = "min-width:0;max-width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:6px 10px";
+    box.append(el("legend", {}, t("sc.v2.title")), el("div", { class: "dim", id: "sc-format" }, t("sc.v2.format", { v: needsFormat2(d) ? 2 : 1 })));
+    const line = (label: string, ...inputs: HTMLElement[]) => {
+      const l = el("div", { class: "row wrap" });
+      const lab = el("span", { class: "grow" }, label);
+      // The first control is named by the line's words.
+      const first = inputs[0];
+      if (first && !first.getAttribute("aria-label")) first.setAttribute("aria-label", label);
+      for (const i of inputs) i.style.maxWidth = "100%";
+      l.append(lab, ...inputs);
+      box.append(l);
+    };
+    const num = (id: string, value: number | undefined, min: number, max: number, placeholder: string, set: (n: number | undefined) => void) => {
+      const i = el("input", { type: "number", id, min: String(min), max: String(max), value: value === undefined ? "" : String(value), placeholder }) as HTMLInputElement;
+      i.addEventListener("change", () => { set(i.value === "" ? undefined : Math.max(min, Math.min(max, Math.round(Number(i.value) || 0)))); this.render(); });
+      return i;
+    };
+    // A map of its own.
+    const own = el("input", { type: "checkbox", id: "sc-ownmap" }) as HTMLInputElement;
+    own.checked = !!d.map;
+    own.addEventListener("change", () => { d.map = own.checked ? { style: "mainland", size: 256, seed: Math.floor(Math.random() * 100000) } : undefined; this.render(); });
+    line(t("sc.v2.ownMap"), own);
+    if (d.map) {
+      const m = d.map;
+      const style = el("select", { id: "sc-map-style" }) as HTMLSelectElement;
+      for (const s of MAP_STYLES) style.append(el("option", { value: s }, t(`gen.mapStyle.${s}` as StringKey)));
+      style.value = m.style;
+      style.addEventListener("change", () => (m.style = style.value as MapStyle));
+      const size = el("select", { id: "sc-map-size" }) as HTMLSelectElement;
+      for (const s of MAP_SIZES) size.append(el("option", { value: String(s) }, `${s} × ${s}`));
+      size.value = String(m.size);
+      size.addEventListener("change", () => (m.size = Number(size.value)));
+      line(t("sc.v2.map"), style, size, num("sc-map-seed", m.seed, 0, 2147483647, "", (n) => (m.seed = n ?? 0)));
+    }
+    // How the town starts.
+    const setup = el("select", { id: "sc-setup" }) as HTMLSelectElement;
+    setup.append(el("option", { value: "" }, t("sc.v2.asItIs")));
+    for (const s of SETUPS) setup.append(el("option", { value: s }, t(`sc.setup.${s}` as StringKey)));
+    setup.value = d.setup ?? "";
+    setup.addEventListener("change", () => { d.setup = (setup.value || undefined) as ScenarioSetup | undefined; if (!d.setup || d.setup === "empty") delete d.setupSize; this.render(); });
+    line(t("sc.v2.setup"), setup);
+    if (d.setup && d.setup !== "empty") line(t("sc.v2.setupSize"), num("sc-setup-size", d.setupSize, 50, 4500, "1500", (n) => (d.setupSize = n)));
+    // Rules.
+    // Rules live on the draft only while one is set (an empty rules object would make the file format 2).
+    const C = () => (d.constraints ??= {});
+    const c = d.constraints ?? {};
+    const tidy = () => { const x = d.constraints; if (!x) return; if (!x.banned?.length) delete x.banned; if (!Object.keys(x).length) delete d.constraints; };
+    const ban = el("select", { id: "sc-ban-add", "aria-label": t("sc.v2.ban") }) as HTMLSelectElement;
+    ban.append(el("option", { value: "" }, t("sc.v2.ban")));
+    for (const k of BUILDING_KINDS) if (k !== "myhouse" && !c.banned?.includes(k)) ban.append(el("option", { value: k }, kindName(k)));
+    ban.addEventListener("change", () => { if (ban.value) (C().banned ??= []).push(ban.value as BuildingKind); tidy(); this.render(); });
+    const chips = el("span", { id: "sc-banned" });
+    for (const k of c.banned ?? []) {
+      const chip = el("button", { class: "chip", "aria-label": t("sc.v2.unban", { kind: kindName(k) }) }, `${kindName(k)} ✕`);
+      chip.addEventListener("click", () => { C().banned = (C().banned ?? []).filter((x) => x !== k); tidy(); this.render(); });
+      chips.append(chip);
+    }
+    line(t("sc.v2.banned"), ban, chips);
+    line(t("sc.v2.maxRoads"), num("sc-maxroads", c.maxRoads, 10, 100000, t("sc.v2.noLimit"), (n) => { if (n === undefined) delete C().maxRoads; else C().maxRoads = n; tidy(); }));
+    line(t("sc.v2.maxTax"), num("sc-maxtax", c.maxTax, 0, 20, t("sc.v2.noLimit"), (n) => { if (n === undefined) delete C().maxTax; else C().maxTax = n; tidy(); }));
+    // Score bonus.
+    const bt = el("select", { id: "sc-bonus-type" }) as HTMLSelectElement;
+    bt.append(el("option", { value: "" }, t("sc.v2.noBonus")));
+    for (const ty of OBJECTIVE_TYPES) if (ty !== "kind") bt.append(el("option", { value: ty }, t(`sc.type.${ty}` as StringKey)));
+    bt.value = d.bonus?.type ?? "";
+    bt.addEventListener("change", () => { d.bonus = bt.value ? { type: bt.value as ObjectiveType, weight: d.bonus?.weight ?? 100, ...(bt.value === "coverage" ? { service: "parks" as ServiceType } : {}) } : undefined; this.render(); });
+    const inputs: HTMLElement[] = [bt];
+    if (d.bonus) {
+      const b = d.bonus;
+      if (b.type === "coverage") {
+        const sv = el("select", { id: "sc-bonus-service" }) as HTMLSelectElement;
+        for (const s of SERVICE_TYPES) sv.append(el("option", { value: s }, t(`svc.${s}` as StringKey)));
+        sv.value = b.service ?? "parks";
+        sv.addEventListener("change", () => (b.service = sv.value as ServiceType));
+        inputs.push(sv);
+      }
+      inputs.push(num("sc-bonus-weight", b.weight, 0, 1000, "100", (n) => (b.weight = n ?? 0)));
+    }
+    line(t("sc.v2.bonus"), ...inputs);
+    box.append(el("div", { class: "note" }, t("sc.v2.note")));
+    ed.append(box);
   }
 }

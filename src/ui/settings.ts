@@ -1,5 +1,7 @@
 // Settings sheet (G4) and world test controls (D1, F2): text size, reduce motion, reduce flashing; date, season
 // look, weather and "jump to event". Saved in localStorage. All text from i18n.
+import { explainError } from "../game/validator";
+import { describeProblem } from "./check-text";
 import { EVENTS, NIGHT_MARKET, SEASONS, WEATHERS, eventsOn, isRainySeason, monthDay, type EventId, type Season, type Weather } from "../game/calendar";
 import type { Game } from "../game/game";
 import { el } from "./hud";
@@ -376,7 +378,8 @@ export class SettingsSheet {
     if (this.packErrors.length) {
       packs.append(el("div", { class: "note status", role: "alert" }, t("pack.rejected")));
       const ul = el("ul", { class: "news", id: "pack-errors" });
-      for (const e of this.packErrors) ul.append(el("li", {}, e));
+      // Phase 5, AE: each error explained in the player's language, with where it is in the file.
+      for (const e of this.packErrors) ul.append(el("li", {}, describeProblem(explainError(e))));
       packs.append(ul);
     }
     b.append(packs);

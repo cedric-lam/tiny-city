@@ -318,3 +318,93 @@ date. None of these are saved, so saves are unchanged.
   - umbrellas on walkers in the rain were not attempted;
   - instanced street trees do not blossom (only the real cherry trees do);
   - the leaf piles do not build up over the weeks.
+
+## Checkpoint AE — creator tools 2 (done; the customiser shows only in the anime look)
+- **District-kit editor** (`src/game/kit-editor.ts` model, `src/ui/kit-editor.ts` sheet). It opens from the
+  blueprint library (**＋ New district kit**, **Edit** on your blueprints, **Edit a copy** on the ten built-in
+  kits) or from Creator studio → District kits.
+  - It is a grid of 4 to 32 tiles each way. You paint roads, paths, homes, shops and office zones, trees and an
+    eraser, and set any building kind (except your house) turned four ways. Buildings must fit, stay off roads
+    and paths, and not overlap; the editor says why when one doesn't fit.
+  - Mouse: click or drag. Keyboard: arrows move a cursor, Space or Enter paints or sets, Shift+arrows paints a
+    line, R turns, Delete erases. The status line reads out the cell under the cursor.
+  - **Save to my blueprints** writes back to the library entry it was opened from. **Stamp it in the city**
+    uses the usual blueprint stamp (checked, priced, one undo step). **Download** saves a JSON file, **Share
+    code** makes a TCB code, and **Open a kit file** reads one, explaining exactly what is wrong if it is
+    damaged.
+  - A kit is an ordinary blueprint, made through `parseBlueprint`. Every built-in kit opens and re-saves with
+    the same buildings and roads (tested). Rail in a copied area is not paintable, so it is dropped when such
+    an area is opened in the editor.
+- **Building customiser** (`src/ui/customiser.ts`, `Creator.customise`). Use Creator studio → Buildings →
+  **Pick a building to customise**, then click a home, shop or office.
+  - You set wall, roof and trim colours, roof style, floors (1–8), an awning, a sign board and up to 12
+    characters of **sign words**. Changes show at once.
+  - Customs are kept in the save (`ext.creator.custom`, at most 500), checked on load (bad entries skipped), and
+    dropped when the building goes. Older saves load unchanged.
+  - The words are drawn on the sign board from 48 slots added to the sign atlas. When more than 48 different
+    words are in use, the extra boards show without words.
+  - The classic look keeps the usual model (as with pack looks).
+- **Scenario editor, format 2** (Scenarios sheet). New "More options" section:
+  - a map of its own (shape, size, seed);
+  - how the town starts (empty, grown, ageing, bust; buildings at the start);
+  - rules (banned building kinds, most road tiles, highest tax);
+  - a score bonus (goal type, weight).
+
+  The file is saved as format 2 exactly when something needs it, so the format 2 goal types in the list now
+  work; before, they failed as "damaged". The creator studio's quick quests use the same rule. Problems name the
+  field ("Line … · constraints.maxRoads: must be a whole number from 10 to 100000").
+- **Pack validator with clear messages** (`src/game/validator.ts`, Creator studio → Check a file; see
+  `docs/content-packs.md`):
+  - it works on packs, scenarios, blueprints and kits, and campaigns;
+  - a small JSON scanner gives the line of every value and the line and column of a syntax error;
+  - each problem says its place in the file, what is expected and the value found, in three languages;
+  - `parseScenario` and `parseBlueprint` now also return their first problem with its JSON path, while their
+    old messages are unchanged;
+  - code-named fields refuse a pack with their own message, and HTML-like text is noted as shown as text;
+  - Settings' pack errors use the same words.
+- **No code in packs, ever**: nothing was added that runs pack content. The checks are:
+  - a pack with `script` or `onload` fields is refused (unit test and browser);
+  - a pack whose name and item are `<img src=x onerror=…>` and `<script>…</script>` installs, shows as literal
+    text, creates no `img` element and runs nothing (browser check: `window.__pwned` stays unset).
+- **Tests**: `tests/game/creator2.test.ts` (12 tests):
+  - syntax errors located;
+  - pack problems with path, line and value;
+  - code fields refused and HTML text noted;
+  - scenarios, blueprints and campaigns checked to the field;
+  - every validator reason mapped to a code with words in three languages;
+  - the checker agrees with the real parsers on 150 damaged files (800 with `FUZZ_ROUNDS=800`);
+  - the kit editor's paint and placement rules;
+  - blueprint round trips and all ten built-in kits;
+  - a kit stamped into a city and undone;
+  - custom checks (colours, floors, words cut at 12 characters, control characters removed);
+  - customs through a save, winning over a painted look, and dropped with the building;
+  - format 2 detection.
+
+  Unit tests: 315 pass, 2 skipped. Fuzz at 800 rounds: 13 pass.
+- **Browser check** (`aeshot.mjs`, 20 PASS):
+  - kit editor:
+    - painting by mouse drag and by keys (12 road, 3 zoned, 1 tree, 2 buildings; a second house on the same
+      tile refused with a reason);
+    - saved to the library, downloaded (671 bytes), a share code made;
+    - stamped into the city (704 → 706 buildings), reopened from the library;
+  - customiser: a bookshop customised (walls, roof, words さくら珈琲), drawn in the anime look, kept through
+    export and import;
+  - scenario editor: a format 2 scenario exported with map, setup, ban, tax limit and bonus;
+  - checker:
+    - English: "Line 11 · items[0].price: must be a whole number from 1 to 100000 (it is 0).";
+    - the code field explained;
+    - a missing comma found at line 6, column 3;
+    - the kit file accepted;
+    - the same in Japanese;
+  - Settings explaining pack errors, and the HTML pack staying text;
+  - the kit editor and customiser in all three languages with no raw keys and every control named;
+  - no page errors.
+
+  QA sweep: 11 PASS, 430 named controls (was 419); the baseline screenshot differs by 0.55 %.
+- **Screenshots**: `docs/phase5/ae-tools.jpg` (kit editor, checker, scenario options) and `ae-custom.jpg` (the
+  customised bookshop).
+- **Not done in AE**:
+  - no undo inside the kit editor (Clear all, then the eraser, instead), and customising is not on the city's
+    undo stack;
+  - the scenario editor has no visual map preview of a seed;
+  - packs still cannot add new building shapes, only the parametric looks of phase 4.

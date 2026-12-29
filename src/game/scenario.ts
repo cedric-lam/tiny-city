@@ -78,7 +78,12 @@ export interface ScenarioState {
 
 const MAX_OBJECTIVES = 10;
 
-export function parseScenario(input: unknown): { ok: true; scenario: Scenario } | { ok: false; message: string } {
+/** True if a scenario uses anything from format 2 (phase 5, AE: the editors pick the format by this). */
+export function needsFormat2(sc: Pick<Scenario, "objectives" | "map" | "setup" | "constraints" | "bonus">): boolean {
+  return !!(sc.map || sc.setup || sc.constraints || sc.bonus || sc.objectives.some((o) => V2_OBJECTIVES.has(o.type)));
+}
+
+export function parseScenario(input: unknown): { ok: true; scenario: Scenario } | { ok: false; message: string; problem?: { path: string; reason: string } } {
   let raw = input;
   if (typeof input === "string") {
     if (input.length > 6_000_000) return { ok: false, message: "That scenario file is too large." };
@@ -92,75 +97,76 @@ export function parseScenario(input: unknown): { ok: true; scenario: Scenario } 
   if (!o || typeof o !== "object" || o.format !== SCENARIO_FORMAT) return { ok: false, message: "That file is not a Tiny City scenario." };
   if (o.v !== 1 && o.v !== 2) return { ok: false, message: "That scenario was made by a newer version of Tiny City." };
   const v2 = o.v === 2;
-  const bad = { ok: false as const, message: "That scenario is damaged." };
+  // Phase 5, AE: the first problem found, with its JSON path, for the file checker.
+  const fail = (path: string, reason: string) => ({ ok: false as const, message: "That scenario is damaged.", problem: { path, reason } });
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, max) : "");
-  if (!Array.isArray(o.objectives) || !o.objectives.length || o.objectives.length > MAX_OBJECTIVES) return bad;
+  if (!Array.isArray(o.objectives) || !o.objectives.length || o.objectives.length > MAX_OBJECTIVES) return fail("scenario.objectives", `list of 1 to ${MAX_OBJECTIVES}`);
   const objectives: Objective[] = [];
   for (const ob of o.objectives as Record<string, unknown>[]) {
-    if (!ob || typeof ob !== "object" || !OBJECTIVE_TYPES.includes(ob.type as ObjectiveType)) return bad;
+    if (!ob || typeof ob !== "object" || !OBJECTIVE_TYPES.includes(ob.type as ObjectiveType)) return fail(`scenario.objectives[${objectives.length}].type`, `one of ${OBJECTIVE_TYPES.join(", ")}`);
     const type = ob.type as ObjectiveType;
-    if (V2_OBJECTIVES.has(type) && !v2) return bad;
+    if (V2_OBJECTIVES.has(type) && !v2) return fail(`scenario.objectives[${objectives.length}].type`, "needs version 2");
     const pct = PCT_OBJECTIVES.has(type) || type === "rating";
     const target = ob.target;
-    if (typeof target !== "number" || !Number.isFinite(target) || target < 0 || target > (pct ? 100 : 1e9)) return bad;
+    if (typeof target !== "number" || !Number.isFinite(target) || target < 0 || target > (pct ? 100 : 1e9)) return fail(`scenario.objectives[${objectives.length}].target`, `number 0 to ${pct ? 100 : 1e9}`);
     const out: Objective = { type, target: Math.round(target) };
     if (type === "kind") {
-      if (typeof ob.kind !== "string" || ob.kind === "myhouse" || !BUILDING_KINDS.includes(ob.kind as BuildingKind)) return bad;
+      if (typeof ob.kind !== "string" || ob.kind === "myhouse" || !BUILDING_KINDS.includes(ob.kind as BuildingKind)) return fail(`scenario.objectives[${objectives.length}].kind`, "a building kind (not your house)");
       out.kind = ob.kind as BuildingKind;
     }
     if (type === "coverage") {
-      if (!SERVICE_TYPES.includes(ob.service as ServiceType)) return bad;
+      if (!SERVICE_TYPES.includes(ob.service as ServiceType)) return fail(`scenario.objectives[${objectives.length}].service`, `one of ${SERVICE_TYPES.join(", ")}`);
       out.service = ob.service as ServiceType;
     }
     objectives.push(out);
   }
   const days = o.days === undefined ? 0 : o.days;
-  if (typeof days !== "number" || !Number.isInteger(days) || days < 0 || days > 3650) return bad;
+  if (typeof days !== "number" || !Number.isInteger(days) || days < 0 || days > 3650) return fail("scenario.days", "whole number 0 to 3650");
   const sc: Scenario = { format: SCENARIO_FORMAT, v: v2 ? 2 : 1, name: text(o.name, 60) || "Scenario", description: text(o.description, 400), days, objectives };
   if (o.startMoney !== undefined) {
-    if (typeof o.startMoney !== "number" || !Number.isFinite(o.startMoney) || o.startMoney < 0 || o.startMoney > 1e9) return bad;
+    if (typeof o.startMoney !== "number" || !Number.isFinite(o.startMoney) || o.startMoney < 0 || o.startMoney > 1e9) return fail("scenario.startMoney", "number 0 to 1000000000");
     sc.startMoney = Math.round(o.startMoney);
   }
   if (o.city !== undefined) {
-    if (typeof o.city !== "string" || o.city.length > 5_500_000) return bad;
+    if (typeof o.city !== "string" || o.city.length > 5_500_000) return fail("scenario.city", "a city file as text");
     sc.city = o.city;
   }
-  if (!v2 && (o.map !== undefined || o.setup !== undefined || o.constraints !== undefined || o.bonus !== undefined)) return bad;
+  if (!v2 && (o.map !== undefined || o.setup !== undefined || o.constraints !== undefined || o.bonus !== undefined)) return fail(`scenario.${["map", "setup", "constraints", "bonus"].find((k) => o[k] !== undefined)}`, "needs version 2");
   if (o.map !== undefined) {
     const m = o.map as Record<string, unknown>;
-    if (!m || typeof m !== "object" || !MAP_STYLES.includes(m.style as MapStyle) || !(MAP_SIZES as readonly number[]).includes(m.size as number) || !Number.isInteger(m.seed) || (m.seed as number) < 0 || (m.seed as number) >= 2 ** 31) return bad;
+    if (!m || typeof m !== "object" || !MAP_STYLES.includes(m.style as MapStyle) || !(MAP_SIZES as readonly number[]).includes(m.size as number) || !Number.isInteger(m.seed) || (m.seed as number) < 0 || (m.seed as number) >= 2 ** 31) return fail("scenario.map", `style one of ${MAP_STYLES.join(", ")}; size one of ${MAP_SIZES.join(", ")}; seed whole number 0 to 2147483647`);
     sc.map = { style: m.style as MapStyle, size: m.size as number, seed: m.seed as number };
   }
   if (o.setup !== undefined) {
-    if (!SETUPS.includes(o.setup as ScenarioSetup)) return bad;
+    if (!SETUPS.includes(o.setup as ScenarioSetup)) return fail("scenario.setup", `one of ${SETUPS.join(", ")}`);
     sc.setup = o.setup as ScenarioSetup;
   }
   if (o.setupSize !== undefined) {
-    if (!Number.isInteger(o.setupSize) || (o.setupSize as number) < 50 || (o.setupSize as number) > 4500) return bad;
+    if (!Number.isInteger(o.setupSize) || (o.setupSize as number) < 50 || (o.setupSize as number) > 4500) return fail("scenario.setupSize", "whole number 50 to 4500");
     sc.setupSize = o.setupSize as number;
   }
   if (o.constraints !== undefined) {
     const c = o.constraints as Record<string, unknown>;
-    if (!c || typeof c !== "object") return bad;
+    if (!c || typeof c !== "object") return fail("scenario.constraints", "must be an object");
     const out: Constraints = {};
     if (c.banned !== undefined) {
-      if (!Array.isArray(c.banned) || c.banned.length > 30 || !c.banned.every((k) => BUILDING_KINDS.includes(k as BuildingKind) && k !== "myhouse")) return bad;
+      if (!Array.isArray(c.banned) || c.banned.length > 30 || !c.banned.every((k) => BUILDING_KINDS.includes(k as BuildingKind) && k !== "myhouse")) return fail("scenario.constraints.banned", "list of at most 30 building kinds (not your house)");
       out.banned = [...new Set(c.banned as BuildingKind[])];
     }
     if (c.maxRoads !== undefined) {
-      if (!Number.isInteger(c.maxRoads) || (c.maxRoads as number) < 10 || (c.maxRoads as number) > 100000) return bad;
+      if (!Number.isInteger(c.maxRoads) || (c.maxRoads as number) < 10 || (c.maxRoads as number) > 100000) return fail("scenario.constraints.maxRoads", "whole number 10 to 100000");
       out.maxRoads = c.maxRoads as number;
     }
     if (c.maxTax !== undefined) {
-      if (!Number.isInteger(c.maxTax) || (c.maxTax as number) < 0 || (c.maxTax as number) > 20) return bad;
+      if (!Number.isInteger(c.maxTax) || (c.maxTax as number) < 0 || (c.maxTax as number) > 20) return fail("scenario.constraints.maxTax", "whole number 0 to 20");
       out.maxTax = c.maxTax as number;
     }
     sc.constraints = out;
   }
   if (o.bonus !== undefined) {
     const b = o.bonus as Record<string, unknown>;
-    if (!b || typeof b !== "object" || !OBJECTIVE_TYPES.includes(b.type as ObjectiveType) || b.type === "kind" || typeof b.weight !== "number" || !Number.isFinite(b.weight) || b.weight < 0 || b.weight > 1000) return bad;
-    if (b.type === "coverage" && !SERVICE_TYPES.includes(b.service as ServiceType)) return bad;
+    if (!b || typeof b !== "object" || !OBJECTIVE_TYPES.includes(b.type as ObjectiveType) || b.type === "kind" || typeof b.weight !== "number" || !Number.isFinite(b.weight) || b.weight < 0 || b.weight > 1000) return fail("scenario.bonus", "type (not kind) and weight 0 to 1000");
+    if (b.type === "coverage" && !SERVICE_TYPES.includes(b.service as ServiceType)) return fail("scenario.bonus.service", `one of ${SERVICE_TYPES.join(", ")}`);
     sc.bonus = { type: b.type as ObjectiveType, weight: b.weight, ...(b.type === "coverage" ? { service: b.service as ServiceType } : {}) };
   }
   // A built-in scenario keeps its translation key through save and load (phase 4, P).

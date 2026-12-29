@@ -46,6 +46,8 @@ import { CreatorSheet } from "./ui/creator-sheet";
 import { StatsSheet } from "./ui/stats-sheet";
 import { JournalSheet } from "./ui/journal-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
+import { Customiser } from "./ui/customiser";
+import { KitEditor } from "./ui/kit-editor";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
 setTextFilter(plainText);
@@ -666,6 +668,21 @@ input.onOpenLibrary = () => library.toggle();
 input.onSaveBlueprint = (bp) => {
   game.message = library.add(bp);
 };
+// Phase 5, AE: the district-kit editor (from the library or the creator studio) and the building customiser.
+const kitEditor = new KitEditor();
+library.onEdit = (bp, index) => kitEditor.edit(bp, index);
+kitEditor.onSave = (bp, index) => library.put(index, bp);
+kitEditor.onUse = (bp) => input.useBlueprint(bp);
+creatorSheet.onKitEditor = () => kitEditor.edit(null);
+const customiser = new Customiser(game);
+const customiseTool = () => {
+  const tool = { type: "customise" as const };
+  input.setTool(tool);
+  hud.setTool(tool);
+  game.message = { ok: true, message: "Click a home, shop or office to customise it. Esc to stop." };
+};
+creatorSheet.onCustomise = customiseTool;
+input.onCustomise = (x, z) => void customiser.openAt(x, z);
 hud.setTool(input.tool);
 view.setPreviewDayShadows(dayShadows);
 hud.setDayShadows(dayShadows);

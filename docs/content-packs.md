@@ -64,3 +64,18 @@ nothing is run as code, and text is always shown as text.
 - Items: `"colour": "#rrggbb"` on clothing (the player's outfit colour) and `"glyph"` on furniture. The glyph is
   one of 20 allowed pictures (listed in `GLYPHS` in `src/game/content-pack.ts`) shown in the home sheet.
 - Packs and campaigns also travel as share codes (`TCP1.…` and `TCC1.…`).
+
+## Checking a file (phase 5, AE)
+**Creator studio → Check a file** reads a pack, scenario, blueprint (or district kit) or campaign, pasted or
+opened. It says whether the game would load it. If not, it lists each problem with its line, its place in the
+file (for example `items[3].price`), what is expected and the value found there, in English, 繁體中文 or 日本語.
+The same validators decide as when loading, so the checker and the game always agree (tested on 800 damaged
+files).
+- A field named like code (`script`, `onload`, `eval`, …) refuses a pack, with its own explanation. In a scenario,
+  blueprint or campaign, unknown fields are skipped, and the checker says so.
+- Text that looks like HTML or script is allowed but noted. It is only ever shown as plain text (`textContent`),
+  never as HTML, and never run.
+- Pack errors in Settings use the same explanations.
+
+Per-building customs (colours, roof, floors, awning, sign board and up to 12 characters of sign words) are kept in
+the save, not in packs. Pack building looks cannot carry sign words.

@@ -89,7 +89,9 @@ export function blueprintOrigin(bp: Blueprint, hoverX: number, hoverZ: number): 
 }
 
 /** Check a blueprint read from a file or storage. Untrusted: every field is validated and bounded. */
-export function parseBlueprint(input: unknown): { ok: true; bp: Blueprint } | { ok: false; message: string } {
+export function parseBlueprint(input: unknown): { ok: true; bp: Blueprint } | { ok: false; message: string; problem?: { path: string; reason: string } } {
+  // Phase 5, AE: the first problem found, with its JSON path, for the file checker.
+  const fail = (path: string, reason: string) => ({ ok: false as const, message: "That blueprint is damaged.", problem: { path, reason } });
   let raw: unknown = input;
   if (typeof input === "string") {
     if (input.length > 2_000_000) return { ok: false, message: "That blueprint file is too large." };
@@ -104,32 +106,38 @@ export function parseBlueprint(input: unknown): { ok: true; bp: Blueprint } | { 
   if (o.v !== 1) return { ok: false, message: "That blueprint was made by a newer version of Tiny City." };
   const w = o.w, d = o.d;
   if (!Number.isInteger(w) || !Number.isInteger(d) || (w as number) < 1 || (d as number) < 1 || (w as number) > BLUEPRINT_MAX || (d as number) > BLUEPRINT_MAX) {
-    return { ok: false, message: "That blueprint is damaged." };
+    return fail(Number.isInteger(w) && (w as number) >= 1 && (w as number) <= BLUEPRINT_MAX ? "blueprint.d" : "blueprint.w", `whole number 1 to ${BLUEPRINT_MAX}`);
   }
   const W = w as number, Dd = d as number;
   const inside = (x: unknown, z: unknown) => Number.isInteger(x) && Number.isInteger(z) && (x as number) >= 0 && (z as number) >= 0 && (x as number) < W && (z as number) < Dd;
-  const cells = (v: unknown, max: number): Cell[] | null => {
+  let cellProblem: { path: string; reason: string } | null = null;
+  const cells = (v: unknown, max: number, field: string): Cell[] | null => {
     if (v === undefined) return [];
-    if (!Array.isArray(v) || v.length > W * Dd) return null;
+    if (!Array.isArray(v) || v.length > W * Dd) return (cellProblem ??= { path: `blueprint.${field}`, reason: `list of at most ${W * Dd}` }), null;
     const out: Cell[] = [];
-    for (const c of v) {
-      if (!Array.isArray(c) || c.length !== 3 || !inside(c[0], c[1]) || !Number.isInteger(c[2]) || c[2] < 1 || c[2] > max) return null;
+    for (const [i, c] of v.entries()) {
+      if (!Array.isArray(c) || c.length !== 3 || !inside(c[0], c[1]) || !Number.isInteger(c[2]) || c[2] < 1 || c[2] > max) {
+        cellProblem ??= { path: `blueprint.${field}[${i}]`, reason: `[x, z, value]: x 0 to ${W - 1}, z 0 to ${Dd - 1}, value 1 to ${max}` };
+        return null;
+      }
       out.push([c[0], c[1], c[2]]);
     }
     return out;
   };
-  const roads = cells(o.roads, BRIDGE), ways = cells(o.ways, WAY_RAIL_BRIDGE), zones = cells(o.zones, ZONE_OFFICE), trees = cells(o.trees, 8);
-  if (!roads || !ways || !zones || !trees) return { ok: false, message: "That blueprint is damaged." };
+  const roads = cells(o.roads, BRIDGE, "roads"), ways = cells(o.ways, WAY_RAIL_BRIDGE, "ways"), zones = cells(o.zones, ZONE_OFFICE, "zones"), trees = cells(o.trees, 8, "trees");
+  if (!roads || !ways || !zones || !trees) return fail(cellProblem!.path, cellProblem!.reason);
   const buildings: Blueprint["buildings"] = [];
-  if (!Array.isArray(o.buildings) || o.buildings.length > W * Dd) return { ok: false, message: "That blueprint is damaged." };
-  for (const b of o.buildings) {
-    if (!Array.isArray(b) || b.length !== 5) return { ok: false, message: "That blueprint is damaged." };
+  if (!Array.isArray(o.buildings) || o.buildings.length > W * Dd) return fail("blueprint.buildings", `list of at most ${W * Dd}`);
+  for (const [i, b] of o.buildings.entries()) {
+    const p = `blueprint.buildings[${i}]`;
+    if (!Array.isArray(b) || b.length !== 5) return fail(p, "[kind, x, z, turn, look]");
     const [kind, x, z, rot, variant] = b;
-    if (typeof kind !== "string" || kind === "myhouse" || !BUILDING_KINDS.includes(kind as BuildingKind)) return { ok: false, message: "That blueprint is damaged." };
+    if (typeof kind !== "string" || kind === "myhouse" || !BUILDING_KINDS.includes(kind as BuildingKind)) return fail(`${p}[0]`, "a building kind (not your house)");
     const spec = CATALOG[kind as BuildingKind];
-    if (!Number.isInteger(rot) || rot < 0 || rot > 3 || !Number.isInteger(variant) || variant < 0 || variant >= spec.variants) return { ok: false, message: "That blueprint is damaged." };
+    if (!Number.isInteger(rot) || rot < 0 || rot > 3) return fail(`${p}[3]`, "whole number 0 to 3");
+    if (!Number.isInteger(variant) || variant < 0 || variant >= spec.variants) return fail(`${p}[4]`, `whole number 0 to ${spec.variants - 1}`);
     const fw = rot % 2 === 0 ? spec.w : spec.d, fd = rot % 2 === 0 ? spec.d : spec.w;
-    if (!inside(x, z) || x + fw > W || z + fd > Dd) return { ok: false, message: "That blueprint is damaged." };
+    if (!inside(x, z) || x + fw > W || z + fd > Dd) return fail(p, `must fit inside the ${W} x ${Dd} area`);
     buildings.push([kind as BuildingKind, x, z, rot, variant]);
   }
   const name = typeof o.name === "string" ? o.name.replace(/[\u0000-\u001f]/g, "").slice(0, MAX_NAME) : "";

@@ -33,6 +33,8 @@ export interface BuildingLook {
   roofStyle: RoofStyle;
   awning: string | null;
   sign: string | null;
+  /** Phase 5, AE: words on the sign board (per-building customs only; packs cannot set it). */
+  text?: string;
 }
 const SEMVER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
 export const PACK_MAX_BYTES = 200_000;

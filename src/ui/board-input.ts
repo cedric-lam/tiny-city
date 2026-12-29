@@ -30,6 +30,8 @@ export class BoardInput {
   onOpenLibrary: () => void = () => {};
   /** Keep a copied area in the library. */
   onSaveBlueprint: (bp: Blueprint) => void = () => {};
+  /** Phase 5, AE: the customise tool picked a tile (main opens the customiser for the building there). */
+  onCustomise: (x: number, z: number) => void = () => {};
   /** The chosen rectangle of the Select tool (inclusive corners). */
   selection: { x0: number; z0: number; x1: number; z1: number } | null = null;
   /** What the Stamp tool places, already turned by `stampTurns`. */
@@ -237,6 +239,9 @@ export class BoardInput {
         break;
       case "look":
         game.message = game.creator.apply(t.x, t.z, tool.look);
+        break;
+      case "customise":
+        this.onCustomise(t.x, t.z);
         break;
       case "build":
         game.placeBuilding(tool.kind, t.x, t.z, this.rotation(tool.kind, t.x, t.z));
