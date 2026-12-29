@@ -37,7 +37,7 @@ with simulated input.
 | Y1 Creator studio and share codes | done; building looks anime only | e355122 |
 | Y2 Statistics, replay, exports, printable guide | done | e355122 |
 | Y2 Local co-op | **partial**: hot-seat turns only, no split screen, no network | e355122 |
-| Z Hardening and this report | done (this commit) | |
+| Z Hardening and this report | done | 2fe11ab |
 
 ### Performance (headless, same grown demo city and views as phase 3)
 Render JS time is for `view.render` only. SwiftShader has no GPU, so fps must be measured on the Surface.

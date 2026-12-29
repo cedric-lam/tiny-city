@@ -26,4 +26,4 @@ Details, numbers and screenshots: `docs/phase4.md`.
 - [x] W Culture, sport and events: theatre, cinema, university, stadium and league, marathon, town festivals, hotels and ryokan, reviews, overtourism; paper, TV, town feed and forecasts (d573907)
 - [x] X Budget crises, strikes, referendums, petitions, earthquakes, flu, blackouts, policy trade-offs; challenge mode, rankings, campaign, New Game Plus (c13ad89)
 - [x] Y Creator studio (looks, outfits, furniture, radio, quests, campaigns, photo studio, pack and campaign share codes), statistics, replay, map export, printable guide, hot-seat co-op (partial) (e355122)
-- [x] Z Final hardening, performance matrix against phase 3, final report, guides (this commit)
+- [x] Z Final hardening, performance matrix against phase 3, final report, guides (2fe11ab)
