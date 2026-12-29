@@ -540,8 +540,13 @@ export class Simulation {
     this.say(key, vars, this.lastDay);
   }
 
+  /** Set by the game (phase 5, AA): every news line also goes to the journal. */
+  onNews: (n: NewsItem) => void = () => {};
+
   private say(key: string, vars?: Record<string, string | number>, day = this.lastDay, hour = 0): void {
-    this.news.push({ day: Math.max(0, day), hour, key, vars });
+    const item = { day: Math.max(0, day), hour, key, vars };
+    this.news.push(item);
+    this.onNews(item);
     if (this.news.length > 40) this.news.splice(0, this.news.length - 40);
   }
 

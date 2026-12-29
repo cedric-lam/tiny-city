@@ -41,6 +41,7 @@ import { MediaSheet } from "./ui/media-sheet";
 import { CouncilSheet, NGPLUS_KEY } from "./ui/council-sheet";
 import { CreatorSheet } from "./ui/creator-sheet";
 import { StatsSheet } from "./ui/stats-sheet";
+import { JournalSheet } from "./ui/journal-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
@@ -571,6 +572,8 @@ game.onScenarioEnd = (o) => {
 hud.addSideButton("creator.open", () => creatorSheet.toggle(), "open-creator");
 const statsSheet = new StatsSheet(game);
 hud.addSideButton("stats.open", () => statsSheet.toggle(), "open-stats");
+const journalSheet = new JournalSheet(game);
+hud.addSideButton("journal.open", () => journalSheet.toggle(), "open-journal");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;

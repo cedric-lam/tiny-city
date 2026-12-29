@@ -11,6 +11,7 @@ import { EXTREMES } from "../../src/game/climate";
 import { FESTIVALS, GENRES, TITLE_WORDS } from "../../src/game/culture";
 import { CRISIS_CHOICES, QUESTIONS, SECTORS as GOV_SECTORS } from "../../src/game/governance";
 import { RANK_CATEGORIES } from "../../src/game/challenge";
+import { JOURNAL_KINDS } from "../../src/game/journal";
 import { POLICIES } from "../../src/game/sim";
 
 // Node's fs, loaded at run time (the project's type settings are for the browser).
@@ -87,6 +88,9 @@ describe("content (phase 4, N3)", () => {
     for (const e of ["won", "crisis", "sad", "reputation", "time", "gaveUp"]) keys.push(`challenge.end.${e}`);
     for (const r of RANK_CATEGORIES) keys.push(`rank.${r}`);
     for (const st of ["growing", "presented", "accepted", "declined", "done", "failed"]) keys.push(`petition.${st}`);
+    // Phase 5, AA: journal kinds and story names.
+    for (const k of JOURNAL_KINDS) keys.push(`journal.kind.${k}`);
+    for (const a of ARC_IDS) keys.push(`journal.arcName.${a}`);
     for (const p of POLICIES) {
       keys.push(`pol.${p === "freeBuilding" ? "greenRoofs" : p}`);
       if (p !== "freeBuilding") keys.push(`pol.short.${p}`, `pol.pro.${p}`, `pol.con.${p}`);

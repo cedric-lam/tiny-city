@@ -124,6 +124,8 @@ export class Folk implements GameSystem {
   private news: News[] = [];
   /** Set by the game: the town a resident moves away to (a neighbour name index). */
   townFor: (id: number) => number = () => 0;
+  /** Set by the game (phase 5, AA): a resident's story ended. */
+  onArcEnd: (day: number, name: string, arc: string, ending: string) => void = () => {};
   /** Set by the game: an old photo given to the museum raises the town's reputation. */
   onMuseumPhoto: () => boolean = () => false;
 
@@ -583,6 +585,7 @@ export class Folk implements GameSystem {
         break;
     }
     this.remember(p, day, `mem.arc.${A.id}`);
+    this.onArcEnd(day, r.name, A.id, end);
     p.arcsDone.push(A.id);
     p.arc = null;
     this.arcsFinished++;
