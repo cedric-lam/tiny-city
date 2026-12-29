@@ -271,6 +271,8 @@ export class AnimeCity {
   private toonLift = createToonMaterial({ lift: 0.28 });
   /** Trees get their own copy that bends in the wind (colour pass only). */
   private toonTrees = createToonMaterial({ lift: 0.28, sway: true });
+  /** Phase 5, AD: the streets' own material (thin slushy snow, wetter after rain). */
+  private toonRoads = createToonMaterial({ lift: 0.28, road: true });
   /** Birds, flags and laundry (phase 3). */
   readonly ambient: AmbientLife;
   private terrainView: TerrainView;
@@ -324,7 +326,7 @@ export class AnimeCity {
     this.scene.add(water);
     this.terrainView = new TerrainView(city, terrain, this.toonLift, this.waterMat);
     this.scene.add(this.terrainView.ponds, this.terrainView.hills);
-    this.roads = new RoadLayer(city, this.toonLift);
+    this.roads = new RoadLayer(city, this.toonRoads);
     this.trees = new TreeLayer(city, this.toonTrees);
     this.ambient = new AmbientLife(city, this.toonLift);
     const roofs = new Map<string, number>();
@@ -698,7 +700,7 @@ export class AnimeCity {
     toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     const look = game.calendar.current;
     const L = this.atmosphere.update(hour, dt, camera, target, renderer, 1, look);
-    this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog);
+    this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog, { petals: look.blossom, leaves: look.leafFall * 0.8 });
     this.stats.shadowPasses = this.atmosphere.shadowPasses;
     this.exposure = this.atmosphere.exposure;
     this.signMat.color.setScalar(0.95 + L.glow * 0.5);

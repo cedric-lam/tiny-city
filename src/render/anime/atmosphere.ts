@@ -268,6 +268,52 @@ export interface WeatherLook {
   storm?: number;
   heat?: number;
   aurora?: number;
+  /** Phase 5, AD: blossom weeks, rainy season, wet streets, summer and leaf fall; missing means none. */
+  blossom?: number;
+  tsuyu?: number;
+  wet?: number;
+  summer?: number;
+  leafFall?: number;
+}
+
+/**
+ * Phase 5, AD: seasonal grading of a light, by day (`day` 1) fading out at night (0). Pink-cream haze in the blossom
+ * weeks; the rainy season cool, green-grey and close; summer a deeper sky and stronger colour; autumn a golden sun
+ * and warm haze; winter cool and a little paler, with snow lifting the light from below. Pure (for tests).
+ */
+export function seasonGrade(L: Light, w: WeatherLook, day: number, tmp = new THREE.Color()): void {
+  const b = (w.blossom ?? 0) * day, ts = w.tsuyu ?? 0, su = (w.summer ?? 0) * day * (1 - w.cloud), au = w.autumn * day, wi = w.winter * day;
+  if (b > 0.01) {
+    tmp.setRGB(1.0, 0.88, 0.9);
+    L.fog.lerp(tmp, b * 0.14);
+    L.skyHorizon.lerp(tmp, b * 0.12);
+    L.sat *= 1 + 0.04 * b;
+  }
+  if (ts > 0.01) {
+    tmp.setRGB(0.6, 0.68, 0.68).multiplyScalar(0.55 + 0.45 * day);
+    L.fog.lerp(tmp, ts * 0.22);
+    L.skyHorizon.lerp(tmp, ts * 0.15);
+    L.sun.lerp(tmp.setRGB(0.86, 0.92, 1.0), ts * 0.2);
+    L.sunIntensity *= 1 - 0.1 * ts;
+    L.fogNear *= 1 - 0.15 * ts;
+    L.fogFar *= 1 - 0.1 * ts;
+  }
+  if (su > 0.01) {
+    L.skyTop.lerp(tmp.setRGB(0.28, 0.52, 0.9), su * 0.12);
+    L.sat *= 1 + 0.05 * su;
+  }
+  if (au > 0.01) {
+    L.sun.lerp(tmp.setRGB(1.0, 0.8, 0.58), au * 0.14);
+    L.fog.lerp(tmp.setRGB(0.95, 0.87, 0.78), au * 0.08);
+  }
+  if (wi > 0.01) {
+    tmp.setRGB(0.8, 0.87, 0.97);
+    L.skyTop.lerp(tmp, wi * 0.1);
+    L.fog.lerp(tmp, wi * 0.12);
+    L.sun.lerp(tmp.setRGB(0.96, 0.97, 1.0), wi * 0.12);
+    L.sat *= 1 - 0.08 * wi;
+  }
+  if (w.snowCover > 0.01) L.hemiGround.lerp(tmp.setRGB(0.92, 0.94, 1.0), w.snowCover * 0.45 * (0.4 + 0.6 * day));
 }
 
 export interface AtmosphereOptions {
@@ -541,13 +587,21 @@ export class AnimeAtmosphere {
         L.skyHorizon.lerp(green, au * 0.12);
         L.fog.lerp(green, au * 0.05);
       }
+      seasonGrade(L, weather, 1 - L.glow * 0.85, ca);
       toonUniforms.uAutumn.value = weather.autumn;
       toonUniforms.uWinter.value = weather.winter;
       toonUniforms.uSnowCover.value = weather.snowCover;
+      toonUniforms.uBlossom.value = weather.blossom ?? 0;
+      toonUniforms.uWet.value = weather.wet ?? 0;
+      // Fresh green from the blossom weeks until the rainy season (spring only).
+      toonUniforms.uFresh.value = Math.max(0, 1 - weather.autumn - weather.winter - (weather.summer ?? 0) - (weather.tsuyu ?? 0));
     } else {
       toonUniforms.uAutumn.value = 0;
       toonUniforms.uWinter.value = 0;
       toonUniforms.uSnowCover.value = 0;
+      toonUniforms.uBlossom.value = 1;
+      toonUniforms.uWet.value = 0;
+      toonUniforms.uFresh.value = 0;
     }
     const el = THREE.MathUtils.degToRad(L.elevation);
     const az = THREE.MathUtils.degToRad(L.azimuth);

@@ -6,6 +6,8 @@ import { HomeRoom } from "./ui/home-room";
 import { slotsSection } from "./ui/slots";
 import { Minimap } from "./ui/minimap";
 import { PhotoMode } from "./ui/photo-mode";
+import { FESTIVAL_FRAME_EVENTS, frameFor } from "./ui/photo-frames";
+import { eventsOn } from "./game/calendar";
 import { Tours } from "./ui/tours";
 import { Soundscape, loadSound } from "./ui/audio";
 import { CATEGORIES } from "./ui/mixer";
@@ -388,6 +390,12 @@ photo.onShot = () => {
   game.message = { ok: true, message: t("photo.saved") };
 };
 hud.addSideButton("photo.open", () => photo.toggle(), "photo-open");
+// Phase 5, AD: the "season" frame follows the day (a festival with stalls, the rainy season, else the season).
+photo.seasonFrame = () => {
+  const look = game.calendar.current;
+  const festival = eventsOn(game.clock.dayOfYear).some((e) => FESTIVAL_FRAME_EVENTS.includes(e.id));
+  return frameFor(look.season, look.tsuyu > 0.5, festival);
+};
 /** A caption set in the photo studio (phase 4, Y1); empty: the place and day. */
 let photoCaption = "";
 photo.caption = () => {
@@ -574,9 +582,10 @@ creatorSheet.onPaint = (look) => {
   hud.setTool(tool);
   game.message = { ok: true, message: look ? "Click homes, shops or offices to give them the look. Esc to stop." : "Click a building to give it back its usual look. Esc to stop." };
 };
-creatorSheet.onPhoto = (caption) => {
+creatorSheet.onPhoto = (caption, frame) => {
   photoCaption = caption;
   if (!photo.active) photo.toggle();
+  photo.setFrame(frame);
 };
 game.onScenarioEnd = (o) => {
   if (o === "won") CreatorSheet.chapterWon();
@@ -792,5 +801,5 @@ performance.mark("tc-ready");
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours, sound, transit: transitSheet }));
+  void import("./dev-tools").then((m) => m.installDevTools(game, view, input, { tours, sound, transit: transitSheet, photo }));
 }

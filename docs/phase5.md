@@ -217,3 +217,104 @@ saves load with defaults (tested).
   - followed residents are not drawn as their own figure; the tag marks where they are;
   - children at home are names on the family card, not separate residents;
   - part-time pay does not reach the city's economy.
+
+## Checkpoint AD — seasonal art and atmosphere 2 (done; fps on the Surface untested)
+The calendar (`src/game/calendar.ts`) now marks the **blossom weeks** (22 March – 14 April), the **rainy season**
+(tsuyu, 5 June – 15 July) and the **leaf fall** (20 October – 30 November). Its eased look gains `blossom`,
+`tsuyu`, `wet`, `summer` and `leafFall`, each 0..1. A season forced in the creator photo studio wins over the
+date. None of these are saved, so saves are unchanged.
+- **Rainy season weather**: 43 % rain and 32 % cloud in tsuyu, against 20 % rain in the rest of summer. Over 20
+  seeds this is more than 1.7 times the wet days of the summer after it (tested). News on the first day of each
+  period (blossom, rainy season starts, rainy season ends, autumn colours) goes into the journal as a nature
+  card. The radio talks about the blossom and the rain, and the date line in Settings says "Rainy season".
+- **Trees** (anime look, toon shader in `src/render/anime/toon.ts`):
+  - real cherry trees (in gardens, plazas, pocket parks, your house, the old-town street) are tagged in the
+    model. They are pink only in the blossom weeks and green the rest of the year, and then turn with autumn
+    and stand bare in winter like other trees. The fallen petals under them sink out of sight when the
+    blossom ends. Paper blossoms on shopping-street lamps and arches stay pink, as they are decorations;
+  - spring leaves are a lighter, fresher green until the rainy season.
+- **Streets and roofs**: after rain, up-facing surfaces darken with a cool tint, grey paving and slate the most.
+  They dry over about 8 game hours (slower in tsuyu). Snow (phase 3) already lay on every roof, tree and
+  landmark. Streets now have their own material, so the snow on them is thin and slushy and the street plan
+  still reads in winter.
+- **Light and fog by season** (`seasonGrade` in `atmosphere.ts`, by day, fading out at night):
+  - blossom: a pink-cream haze;
+  - tsuyu: cool green-grey, a dimmer sun and closer fog;
+  - summer: a deeper blue sky and stronger colour;
+  - autumn: a golden sun and warm haze;
+  - winter: cool and a little paler, with snow lifting the light from below.
+- **In the air**: drifting cherry petals in the blossom weeks and falling leaves in the leaf fall, in one
+  draw call while shown. Rain knocks them down. With reduced motion they stand still.
+- **Shop fronts and decorations** (`src/render/decor-layer.ts`, both looks, within 40 tiles of the view):
+  - every shop gets a **noren** (door curtain) in the season's colour: pink in spring, indigo in tsuyu, pale
+    in summer, rust in autumn, deep red in winter;
+  - about half the shops have a **nobori** flag in a matching colour;
+  - on festival days, **strings of paper lanterns** hang over shop fronts and landmarks (shrine, temple,
+    station, museum, library, night market, ryokan, theatre): pink and white for hanami, red and white for the
+    shrine and summer festivals, yellow and blue for Tanabata, orange for the autumn market. They glow at
+    dusk;
+  - **leaf piles** in parks, plazas, shrines and temples and by some houses in the leaf fall;
+  - **hydrangeas** by houses and in parks in the rainy season (four at a shrine or temple).
+
+  The phase 3 decorations (kadomatsu, pumpkins, wreaths, Tanabata bamboo, snowmen) stay.
+- **Photo frames** (`src/ui/photo-frames.ts`): photo mode has a **Frame** menu with No frame, Today's season,
+  Cherry blossom, Rainy season, Summer festival, Autumn leaves and Snow.
+  - The frame shows live over the view and is drawn onto the saved photo and the postcard.
+  - "Today's season" picks the lanterns on a summer-type festival day (New Year, shrine festival, Tanabata,
+    summer festival, fireworks, school festival), the rain frame in tsuyu, and otherwise the season's frame.
+  - The creator photo studio has the same menu (default: Today's season) and opens photo mode with it.
+  - Frames are drawn from fixed shapes with a seeded scatter, so a frame always looks the same.
+- **Classic look**: the decorations are shared and show in both looks (checked). The shader effects (blossom,
+  wet, slush, grading, drifting petals) are anime only, as the classic look has no weather.
+- **Cost, headless, before → after** (grown demo city, Balanced, default view at 80; the same date, weather and
+  hour on both builds; `adprof.mjs`):
+
+| Scene | Draw calls | Triangles | Render JS mean (ms) |
+|---|---|---|---|
+| Blossom, 2 Apr 14:00 | 113 → 117 | 880k → 902k | 2.42 → 2.47 |
+| Rainy season, 20 Jun, rain | 115 → 118 | 910k → 925k | 2.11 → 2.19 |
+| Summer, 25 Jul | 115 → 117 | 910k → 915k | 1.97 → 2.05 |
+| Summer festival, 12 Aug 18:36 | 125 → 128 | 939k → 962k | 2.23 → 2.31 |
+| Leaf fall, 10 Nov | 121 → 126 | 906k → 930k | 2.00 → 1.97 |
+| Snow, 20 Jan | 122 → 123 | 929k → 933k | 1.86 → 1.85 |
+| Classic look, festival | 81 → 84 | 500k → 521k | 1.70 → 1.61 |
+| Classic look, blossom | 76 → 79 | 478k → 500k | 1.66 → 1.72 |
+
+  The first version was 1.26–1.35 M triangles: round lanterns and hydrangeas, shown out to 70–120 tiles. The
+  shipped pieces are low-poly (12–80 triangles each) and stop at 40 tiles, where they are a few pixels. The
+  worst scene adds 5 draw calls and 24k triangles. The 1.0 M Balanced budget still holds at the default
+  view. Frame rate on the Surface (day, dusk, rain, festival night) is **untested on hardware**.
+- **Tests**: `tests/game/seasons2.test.ts` (8 tests):
+  - the periods' dates;
+  - tsuyu's rain share against the rest of summer;
+  - the eased look (bloom, tsuyu, summer, leaf fall), wet streets that dry over hours, and a forced season;
+  - the season news reaching the journal as nature cards;
+  - the grading (pink haze, closer tsuyu fog and dimmer sun, golden autumn sun, paler winter, none at night);
+  - every frame drawn inside its picture, the same each time, and "none" drawing nothing;
+  - today's frame choice;
+  - shop-front colours by season, with lanterns, leaf piles and hydrangeas coming and going, on an auto-grown
+    town.
+
+  Unit tests: 303 pass, 2 skipped. Fuzz at 800 rounds: 13 pass.
+- **Browser checks**:
+  - `adphoto.mjs` (20 PASS):
+    - the seven frame choices;
+    - each frame covering 77–84 % of the top band and none of the middle;
+    - "Today's season" resolving to sakura, tsuyu, festival, leaves and snow on 2 Apr, 20 Jun, 12 Aug, 10 Nov
+      and 20 Jan;
+    - the saved photo's corner is the snow frame band;
+    - the postcard;
+    - the studio menu opening photo mode with the festival frame;
+    - Japanese and Chinese labels;
+    - no page errors.
+  - QA sweep: 11 PASS, 419 named controls; the baseline screenshot differs by 0.51 % (limit 1 %).
+- **Screenshots**:
+  - `docs/phase5/ad-seasons.jpg`: the same streets on six dates;
+  - `ad-close.jpg`: close-ups of noren, flags, lanterns and a hydrangea;
+  - `ad-frames.jpg`: the five frames and the classic look on a festival evening.
+- **Not done in AD**:
+  - the classic look has no weather or season colours (as before);
+  - no puddle reflections or wet-road light streaks;
+  - umbrellas on walkers in the rain were not attempted;
+  - instanced street trees do not blossom (only the real cherry trees do);
+  - the leaf piles do not build up over the weeks.

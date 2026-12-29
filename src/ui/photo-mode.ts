@@ -1,7 +1,9 @@
 // Photo mode (phase 3, I): hides the interface, offers looks (filters) and saves a PNG of the view.
 // The capture is taken straight after a frame is drawn (the renderer keeps no drawing buffer).
+// Phase 5, AD: seasonal frames (photo-frames.ts), shown live on an overlay and drawn onto photos and postcards.
 import { el } from "./hud";
 import { t } from "./i18n";
+import { FRAME_KINDS, drawFrame, type FrameKind } from "./photo-frames";
 import { codeBox } from "./share-ui";
 
 export const FILTERS: Record<string, string> = {
@@ -24,11 +26,49 @@ export class PhotoMode {
   viewCode: (message: string) => Promise<string> = async () => "";
   private wantCard = false;
   private message = "";
+  /** The chosen frame; "season" follows the day (set by main through seasonFrame). */
+  frame: FrameKind = "none";
+  /** Set by main: today's frame for "season". */
+  seasonFrame: () => Exclude<FrameKind, "none" | "season"> = () => "sakura";
+  private overlay: HTMLCanvasElement;
+  private overlayKey = "";
 
   constructor(private canvas: HTMLCanvasElement) {
     this.bar = el("div", { id: "photo-bar", class: "panel", role: "toolbar" });
     this.bar.style.display = "none";
-    document.body.append(this.bar);
+    this.overlay = el("canvas", { id: "photo-frame", "aria-hidden": "true" }) as HTMLCanvasElement;
+    this.overlay.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5;display:none";
+    document.body.append(this.overlay, this.bar);
+  }
+
+  /** The frame drawn now ("season" resolved). */
+  get frameNow(): FrameKind {
+    return this.frame === "season" ? this.seasonFrame() : this.frame;
+  }
+
+  setFrame(kind: FrameKind): void {
+    this.frame = FRAME_KINDS.includes(kind) ? kind : "none";
+    this.overlayKey = "";
+    this.drawOverlay();
+    const sel = this.bar.querySelector<HTMLSelectElement>("#photo-frame-select");
+    if (sel) sel.value = this.frame;
+  }
+
+  /** Redraw the live frame when it or the window size changes. */
+  private drawOverlay(): void {
+    const kind = this.active ? this.frameNow : "none";
+    const w = window.innerWidth, h = window.innerHeight;
+    const key = `${kind}:${w}x${h}`;
+    if (key === this.overlayKey) return;
+    this.overlayKey = key;
+    this.overlay.style.display = kind === "none" ? "none" : "block";
+    if (kind === "none") return;
+    this.overlay.width = w;
+    this.overlay.height = h;
+    const ctx = this.overlay.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    drawFrame(ctx, kind, 0, 0, w, h);
   }
 
   private render(): void {
@@ -40,6 +80,10 @@ export class PhotoMode {
       this.filter = sel.value;
       this.canvas.style.filter = FILTERS[this.filter];
     });
+    const fr = el("select", { id: "photo-frame-select", "aria-label": t("photo.frame") }) as HTMLSelectElement;
+    for (const k of FRAME_KINDS) fr.append(el("option", { value: k }, t(`photo.fr.${k}` as never)));
+    fr.value = this.frame;
+    fr.addEventListener("change", () => this.setFrame(fr.value as FrameKind));
     const shot = el("button", { id: "photo-shot" }, t("photo.shot"));
     shot.addEventListener("click", () => (this.wantShot = true));
     const msg = el("input", { type: "text", id: "postcard-message", maxlength: "120", placeholder: t("photo.message"), "aria-label": t("photo.message"), value: this.message }) as HTMLInputElement;
@@ -48,7 +92,7 @@ export class PhotoMode {
     card.addEventListener("click", () => (this.wantCard = true));
     const exit = el("button", { id: "photo-exit" }, t("photo.exit"));
     exit.addEventListener("click", () => this.toggle(false));
-    this.bar.append(el("span", { class: "dim" }, t("photo.hint")), sel, shot, msg, card, exit);
+    this.bar.append(el("span", { class: "dim" }, t("photo.hint")), sel, fr, shot, msg, card, exit);
   }
 
   toggle(on = !this.active): void {
@@ -57,10 +101,13 @@ export class PhotoMode {
     this.bar.style.display = on ? "flex" : "none";
     this.canvas.style.filter = on ? FILTERS[this.filter] : "none";
     if (on) this.render();
+    this.overlayKey = "";
+    this.drawOverlay();
   }
 
   /** Call right after the frame is drawn. */
   afterRender(): void {
+    if (this.active) this.drawOverlay();
     if (this.wantCard) {
       this.wantCard = false;
       this.postcard();
@@ -73,6 +120,8 @@ export class PhotoMode {
     const ctx = out.getContext("2d")!;
     ctx.filter = FILTERS[this.filter];
     ctx.drawImage(this.canvas, 0, 0);
+    ctx.filter = "none";
+    drawFrame(ctx, this.frameNow, 0, 0, out.width, out.height);
     out.toBlob((blob) => {
       if (!blob) return;
       const a = el("a", { href: URL.createObjectURL(blob), download: `tiny-city-photo-${Date.now()}.png` });
@@ -97,6 +146,7 @@ export class PhotoMode {
     ctx.filter = FILTERS[this.filter];
     ctx.drawImage(src, 40, 40, w - 80, ph);
     ctx.filter = "none";
+    drawFrame(ctx, this.frameNow, 40, 40, w - 80, ph);
     ctx.fillStyle = "#3a2e22";
     ctx.font = "600 34px sans-serif";
     ctx.fillText(this.caption(), 40, ph + 88);

@@ -3,8 +3,11 @@
 //   it goes dark when the place closes (business hours, game/hours.ts).
 // - Seasonal: kadomatsu by the doors at New Year, pumpkins at Halloween, wreaths over the doors for the
 //   Christmas market, Tanabata bamboo with paper strips at shops in early July, snowmen in parks in winter.
+// - Phase 5, AD: seasonal shop fronts (noren curtains in the season's colour, nobori flags), strings of paper
+//   lanterns over shop fronts and landmarks on festival days, leaf piles in the leaf fall, hydrangeas in the
+//   rainy season.
 import * as THREE from "three";
-import { eventsOn, monthDay, seasonOf } from "../game/calendar";
+import { eventsOn, monthDay, seasonOf, type EventId, type Season } from "../game/calendar";
 import { CATALOG, type BuildingKind } from "../game/catalog";
 import type { Building, City } from "../game/city";
 import { hasHours } from "../game/hours";
@@ -15,6 +18,11 @@ import { hash2 } from "../game/rng";
 const RANGE = 70;
 /** Decorations reach further than signs so their edge is far off in the default view. */
 const DECOR_RANGE = 120;
+/**
+ * Phase 5, AD: the small seasonal pieces (noren, flags, lanterns, leaf piles, hydrangeas) are only a few pixels
+ * beyond this, so they stop here; and they are low-poly (12 to 80 triangles each).
+ */
+const SMALL_RANGE = 40;
 const MAX = 1200;
 const SIGN_COLOURS: Partial<Record<BuildingKind, number>> = {
   cafe: 0xffb060, bakery: 0xffd080, grocery: 0x80f0a0, bookshop: 0xa0c8ff, shop_clothing: 0xff90c0, shop_furniture: 0xffc890,
@@ -35,6 +43,47 @@ function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
+/** Like merge, with a vertex colour per part (the instance colour then tints it). */
+function mergeColoured(parts: [THREE.BufferGeometry, number][]): THREE.BufferGeometry {
+  const out = merge(parts.map((p) => p[0]));
+  const col: number[] = [];
+  const c = new THREE.Color();
+  for (const [p, hex] of parts) {
+    c.set(hex);
+    const n = (p.index ? p.index.count : p.getAttribute("position").count);
+    for (let i = 0; i < n; i++) col.push(c.r, c.g, c.b);
+  }
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return out;
+}
+
+/** What the season looks like for the decorations (phase 5, AD); from the calendar's eased look. */
+export interface DecorSeason {
+  season: Season;
+  tsuyu: boolean;
+  leafFall: boolean;
+}
+
+/** Noren and nobori colours by season (the rainy season has its own). */
+export const SHOPFRONT_COLOURS: Record<Season | "tsuyu", { noren: number; flag: number }> = {
+  spring: { noren: 0xf2a6c0, flag: 0xf6b8cc },
+  tsuyu: { noren: 0x3a5a9a, flag: 0x8a90e0 },
+  summer: { noren: 0xd8ecff, flag: 0x5aa8f0 },
+  autumn: { noren: 0xc0582a, flag: 0xe08a30 },
+  winter: { noren: 0xa02a2a, flag: 0xd83a30 },
+};
+/** Festival days with lantern strings, and the two lantern colours of each. */
+export const LANTERN_EVENTS: Partial<Record<EventId, [number, number]>> = {
+  hanami: [0xffc8d8, 0xfff6f0],
+  shrineFestival: [0xe8402c, 0xfff0d8],
+  tanabata: [0xffd040, 0x7ab8ff],
+  summerFestival: [0xe8402c, 0xfff0d8],
+  autumnMarket: [0xf08a30, 0xfff0d8],
+};
+const LEAF_COLOURS = [0xe05a28, 0xf08a30, 0xc8402a, 0xd8a040, 0xa8642a];
+const HYDRANGEA = [0x6a8ae8, 0x9a7ae0, 0xe890c0, 0x80b0f0];
+const LANDMARKS = new Set<BuildingKind>(["shrine", "temple", "station", "museum", "library", "nightmarket", "ryokan", "theatre"]);
+
 function inst(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMesh {
   const m = new THREE.InstancedMesh(geo, mat, MAX);
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3);
@@ -44,7 +93,8 @@ function inst(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMe
   return m;
 }
 
-type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman";
+type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea";
+const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea"];
 
 export class DecorLayer {
   readonly group = new THREE.Group();
@@ -60,6 +110,8 @@ export class DecorLayer {
   private markerKey = "";
   /** Counts shown (for checks). */
   shown = { signs: 0, decor: 0 };
+  /** Shown per decoration (phase 5, AD; for checks). */
+  shownBy: Record<string, number> = {};
 
   constructor() {
     // Additive, so a sign at zero brightness is invisible (it fades in with the dusk instead of popping in dark).
@@ -73,6 +125,16 @@ export class DecorLayer {
       wreath: inst(new THREE.TorusGeometry(0.06, 0.02, 6, 12).translate(0, 0.32, 0), toon(0x2a8a3a)),
       tanabata: inst(merge([new THREE.CylinderGeometry(0.012, 0.016, 0.6, 5).translate(0, 0.3, 0), ...[0.35, 0.45, 0.52].map((y, i) => new THREE.BoxGeometry(0.03, 0.07, 0.005).translate(i % 2 ? 0.04 : -0.04, y, 0))]), toon(0x60b050)),
       snowman: inst(merge([new THREE.SphereGeometry(0.09, 8, 6).translate(0, 0.09, 0), new THREE.SphereGeometry(0.06, 8, 6).translate(0, 0.22, 0)]), toon(0xf4f8ff)),
+      // Phase 5, AD. A noren: three cloth panels on a rod across the door (local x along the shop front). 18 tris.
+      noren: inst(mergeColoured([[new THREE.BoxGeometry(0.32, 0.012, 0.012).translate(0, 0.335, 0), 0x6a5040], ...[-0.105, 0, 0.105].map((x) => [new THREE.PlaneGeometry(0.098, 0.13).translate(x, 0.265, 0), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+      // A nobori flag on its pole, with a darker band at the top. 12 tris.
+      nobori: inst(mergeColoured([[new THREE.CylinderGeometry(0.006, 0.006, 0.44, 4, 1, true).translate(0, 0.22, 0), 0x8a8a84], [new THREE.PlaneGeometry(0.075, 0.2).translate(0.042, 0.25, 0), 0xffffff], [new THREE.PlaneGeometry(0.075, 0.03).translate(0.042, 0.365, 0.001), 0x707070]]), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+      // A string of five paper lanterns, one tile long; unlit so they read as glowing paper at night. 72 tris.
+      lanterns: inst(mergeColoured([[new THREE.BoxGeometry(1.0, 0.007, 0.007).translate(0, 0.575, 0), 0x3a3028], ...[-0.4, -0.2, 0, 0.2, 0.4].map((x) => [new THREE.CylinderGeometry(0.03, 0.03, 0.075, 6, 1, true).translate(x, 0.53, 0), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
+      // A low mound of fallen leaves. 20 tris.
+      leaves: inst(new THREE.IcosahedronGeometry(0.08, 0).scale(1.4, 0.3, 1.05), new THREE.MeshLambertMaterial({ color: 0xffffff })),
+      // A hydrangea bush: green leaves under three flower heads. 80 tris.
+      hydrangea: inst(mergeColoured([[new THREE.IcosahedronGeometry(0.06, 0).scale(1.4, 0.7, 1.2).translate(0, 0.04, 0), 0x8ab08a], ...([[-0.04, 0.09, 0.0], [0.045, 0.085, 0.02], [0.0, 0.11, -0.03]] as const).map(([x, y, z]) => [new THREE.IcosahedronGeometry(0.045, 0).translate(x, y, z), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
     };
     this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.neonHours = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
@@ -99,19 +161,21 @@ export class DecorLayer {
     this.markers.instanceColor!.needsUpdate = true;
   }
 
-  update(city: City, target: THREE.Vector3, _hour: number, day: number, dayOfYear: number, night: number): void {
+  update(city: City, target: THREE.Vector3, _hour: number, day: number, dayOfYear: number, night: number, look?: DecorSeason): void {
     const styleOf = (b: Building) => DISTRICTS[city.terrain.district[city.index(Math.floor(b.x + b.w / 2), Math.floor(b.z + b.d / 2))]]?.style;
     // Signs fade in with the dusk instead of switching on at once.
     const glow = Math.min(1, Math.max(0, (night - 0.05) * 2.5));
     (this.signs.material as THREE.MeshBasicMaterial).color.setScalar(glow);
     (this.neon.material as THREE.MeshBasicMaterial).color.setScalar(glow * 1.3);
+    (this.decor.lanterns.material as THREE.MeshBasicMaterial).color.setScalar(0.78 + glow * 0.6);
+    const season = look?.season ?? seasonOf(dayOfYear);
+    const tsuyu = look?.tsuyu ?? false, leafFall = look?.leafFall ?? false;
     // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}`;
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
     const { month, day: md } = monthDay(dayOfYear);
-    const season = seasonOf(dayOfYear);
     const theme: Decor | null = events.includes("newYear") ? "kadomatsu" : events.includes("halloween") ? "pumpkin" : events.includes("christmasMarket") ? "wreath" : month === 7 && md <= 7 ? "tanabata" : null;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -119,7 +183,11 @@ export class DecorLayer {
     const v = new THREE.Vector3();
     const one = new THREE.Vector3(1, 1, 1);
     const c = new THREE.Color();
-    const counts: Record<Decor, number> = { kadomatsu: 0, pumpkin: 0, wreath: 0, tanabata: 0, snowman: 0 };
+    const counts = Object.fromEntries(DECORS.map((k) => [k, 0])) as Record<Decor, number>;
+    const front2 = SHOPFRONT_COLOURS[tsuyu ? "tsuyu" : season];
+    const lanternEvent = events.find((e) => LANTERN_EVENTS[e]);
+    const lanternCols = lanternEvent ? LANTERN_EVENTS[lanternEvent]! : null;
+    const tint = (kind: Decor, hex: number) => this.decor[kind].setColorAt(counts[kind] - 1, c.set(hex));
     let ns = 0;
     let nn = 0;
     const NEON = [0xff4fa8, 0x4fe0ff, 0xb6ff5a, 0xffb43a, 0xa98bff];
@@ -140,6 +208,7 @@ export class DecorLayer {
       const bx = b.x + b.w / 2, bz = b.z + b.d / 2;
       if (Math.abs(bx - target.x) > DECOR_RANGE || Math.abs(bz - target.z) > DECOR_RANGE) continue;
       const near = Math.abs(bx - target.x) <= RANGE && Math.abs(bz - target.z) <= RANGE;
+      const close = Math.abs(bx - target.x) <= SMALL_RANGE && Math.abs(bz - target.z) <= SMALL_RANGE;
       const cat = CATALOG[b.kind].category;
       if (near && night > 0.05 && hasHours(b.kind) && SIGN_COLOURS[b.kind] && ns < MAX) {
         const hc = hoursCode(b.kind, b.id, b.x, b.z);
@@ -173,6 +242,48 @@ export class DecorLayer {
         } else put(theme, x, z, yaw);
       }
       if (season === "winter" && (b.kind === "park" || b.kind === "plaza") && hash2(b.x, b.z, 812) < 0.8) put("snowman", b.x + 0.5, b.z + 0.5, hash2(b.x, b.z, 813) * 6);
+      // Phase 5, AD: seasonal shop fronts near the view.
+      if (close && cat === "shops") {
+        const [x, z, yaw] = front(b, 0.03);
+        put("noren", x, z, yaw);
+        tint("noren", front2.noren);
+        if (hash2(b.x, b.z, 830) < (season === "winter" && !tsuyu ? 0.3 : 0.5)) {
+          const along = (b.rot % 2 ? b.d : b.w) / 2 - 0.12;
+          const [fx, fz] = front(b, 0.14);
+          put("nobori", fx + Math.cos(yaw) * along, fz - Math.sin(yaw) * along, yaw);
+          tint("nobori", front2.flag);
+        }
+      }
+      // Lantern strings over shop fronts and landmarks on festival days, one per tile of frontage.
+      if (lanternCols && close && (cat === "shops" || LANDMARKS.has(b.kind))) {
+        const [x, z, yaw] = front(b, 0.1);
+        const width = Math.max(1, Math.round(b.rot % 2 ? b.d : b.w));
+        for (let i = 0; i < width; i++) {
+          const o = i - (width - 1) / 2;
+          put("lanterns", x + Math.cos(yaw) * o, z - Math.sin(yaw) * o, yaw);
+          tint("lanterns", lanternCols[(i + Math.floor(hash2(b.x, b.z, 831) * 2)) % 2]);
+        }
+      }
+      // Leaf piles in parks, at shrines and temples, and by some houses; hydrangeas in the rainy season.
+      const garden = b.kind === "park" || b.kind === "plaza" || b.kind === "shrine" || b.kind === "temple";
+      const home = b.kind === "house" || b.kind === "myhouse";
+      if (leafFall && close && (garden || (home && hash2(b.x, b.z, 832) < 0.4))) {
+        const n = garden ? 3 : 1;
+        for (let i = 0; i < n; i++) {
+          const px = b.x + 0.15 + hash2(b.x + i, b.z, 833) * (b.w - 0.3), pz = b.z + 0.15 + hash2(b.x, b.z + i, 834) * (b.d - 0.3);
+          put("leaves", home ? b.x + b.w - 0.14 : px, home ? b.z + 0.14 : pz, hash2(b.x, b.z, 835 + i) * 6);
+          tint("leaves", LEAF_COLOURS[Math.floor(hash2(b.z, b.x + i, 836) * LEAF_COLOURS.length)]);
+        }
+      }
+      if (tsuyu && close && (garden || (home && hash2(b.x, b.z, 837) < 0.55))) {
+        const n = b.kind === "shrine" || b.kind === "temple" ? 4 : garden ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          const [hx, hz, yaw] = front(b, 0.1);
+          const side = (i % 2 ? 1 : -1) * ((b.rot % 2 ? b.d : b.w) / 2 - 0.12 - Math.floor(i / 2) * 0.16);
+          put("hydrangea", hx + Math.cos(yaw) * side, hz - Math.sin(yaw) * side, yaw + i);
+          tint("hydrangea", HYDRANGEA[Math.floor(hash2(b.x + i, b.z, 838) * HYDRANGEA.length)]);
+        }
+      }
     }
     this.signs.count = ns;
     this.signs.visible = ns > 0;
@@ -185,13 +296,15 @@ export class DecorLayer {
     this.signs.instanceMatrix.needsUpdate = true;
     this.signs.instanceColor!.needsUpdate = true;
     let nd = 0;
-    for (const k of Object.keys(this.decor) as Decor[]) {
+    for (const k of DECORS) {
       const mesh = this.decor[k];
       mesh.count = counts[k];
       mesh.visible = counts[k] > 0;
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
       nd += counts[k];
     }
     this.shown = { signs: ns, decor: nd };
+    this.shownBy = { ...counts };
   }
 }

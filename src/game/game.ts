@@ -9,7 +9,7 @@ import { BRIDGE, WAY_PATH, WAY_RAIL, WAY_RAIL_BRIDGE, ZONE_OFFICE } from "./city
 import { Land } from "./land";
 import { Tile, isWater } from "./terrain";
 import { captureArea, isEmpty, type Blueprint } from "./blueprint";
-import { Calendar, eventStart, eventsOn, type EventId } from "./calendar";
+import { Calendar, SEASON_NEWS, dayOfYearOf, eventStart, eventsOn, type EventId } from "./calendar";
 import { Life } from "./life";
 import { Simulation } from "./sim";
 import { Traffic } from "./traffic";
@@ -251,6 +251,9 @@ export class Game {
       const today = eventsOn(c.dayOfYear);
       this.sim.eventBoost = today.reduce((k, e) => k * e.shops, 1);
       for (const e of today) if (e.id === "nightMarket" || eventStart(e.id) === c.dayOfYear) this.sim.post(`news.event.${e.id}`);
+      // Phase 5, AD: the turns of the year the town notices (and the journal keeps).
+      const season = SEASON_NEWS.find(([m, d]) => dayOfYearOf(m, d) === c.dayOfYear);
+      if (season) this.sim.post(season[2]);
     }
     this.sim.update(this.lastHours, c.day, c.hour, dt);
     this.calendar.update(this.lastHours, c.day, c.dayOfYear, c.hour);

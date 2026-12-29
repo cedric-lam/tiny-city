@@ -83,6 +83,30 @@ export function eventStart(id: EventId): number {
   return dayOfYearOf(...e.from);
 }
 
+/**
+ * Phase 5, AD: the rainy season (tsuyu, 5 June to 15 July) and the cherry-blossom weeks (22 March to 14 April).
+ * Inclusive [month, day] ranges, like the events.
+ */
+export const RAINY_SEASON: { from: [number, number]; to: [number, number] } = { from: [6, 5], to: [7, 15] };
+export const BLOSSOM_WEEKS: { from: [number, number]; to: [number, number] } = { from: [3, 22], to: [4, 14] };
+/** Autumn colours peak and the leaves come down (20 October to 30 November): leaf piles and falling leaves. */
+export const LEAF_FALL: { from: [number, number]; to: [number, number] } = { from: [10, 20], to: [11, 30] };
+
+function inRange(dayOfYear: number, r: { from: [number, number]; to: [number, number] }): boolean {
+  const d = ((Math.floor(dayOfYear) % 365) + 365) % 365;
+  return d >= dayOfYearOf(...r.from) && d <= dayOfYearOf(...r.to);
+}
+export const isRainySeason = (dayOfYear: number): boolean => inRange(dayOfYear, RAINY_SEASON);
+export const isBlossomTime = (dayOfYear: number): boolean => inRange(dayOfYear, BLOSSOM_WEEKS);
+export const isLeafFall = (dayOfYear: number): boolean => inRange(dayOfYear, LEAF_FALL);
+/** News on the first day of each (month, day, key). */
+export const SEASON_NEWS: [number, number, string][] = [
+  [BLOSSOM_WEEKS.from[0], BLOSSOM_WEEKS.from[1], "news.season.blossom"],
+  [RAINY_SEASON.from[0], RAINY_SEASON.from[1], "news.season.tsuyuStart"],
+  [RAINY_SEASON.to[0], RAINY_SEASON.to[1] + 1, "news.season.tsuyuEnd"],
+  [LEAF_FALL.from[0], LEAF_FALL.from[1], "news.season.leaves"],
+];
+
 /** Chance of each weather by season: clear, cloudy, rain, snow. */
 const CHANCES: Record<Season, [number, number, number, number]> = {
   spring: [0.5, 0.3, 0.2, 0],
@@ -90,9 +114,11 @@ const CHANCES: Record<Season, [number, number, number, number]> = {
   autumn: [0.45, 0.35, 0.2, 0],
   winter: [0.35, 0.3, 0.1, 0.25],
 };
+/** In the rainy season close to half the days are wet (phase 5, AD). */
+const TSUYU: [number, number, number, number] = [0.25, 0.32, 0.43, 0];
 
 export function weatherOn(seed: number, day: number, dayOfYear: number): Weather {
-  const c = CHANCES[seasonOf(dayOfYear)];
+  const c = isRainySeason(dayOfYear) ? TSUYU : CHANCES[seasonOf(dayOfYear)];
   let r = hash2(day, seed & 0xffff, 77);
   for (let i = 0; i < 4; i++) {
     if (r < c[i]) return WEATHERS[i];
@@ -121,6 +147,15 @@ export interface WorldLook {
   heat: number;
   /** Phase 4, V2: an aurora in the night sky. */
   aurora: number;
+  /**
+   * Phase 5, AD. Cherry blossom on the cherry trees (and falling petals); the rainy season's cool, close air;
+   * wet streets (darker, drying over the hours after rain); summer's deep sky; falling autumn leaves.
+   */
+  blossom: number;
+  tsuyu: number;
+  wet: number;
+  summer: number;
+  leafFall: number;
 }
 
 const TARGET: Record<Weather, [number, number, number]> = { clear: [0, 0, 0], cloudy: [0.6, 0, 0], rain: [0.9, 1, 0], snow: [0.8, 0, 1] };
@@ -130,7 +165,7 @@ export class Calendar {
   /** Test controls (saved): force a weather or a season look; null = follow the calendar. */
   weatherOverride: Weather | null = null;
   seasonOverride: Season | null = null;
-  private look: WorldLook = { season: "spring", weather: "clear", cloud: 0, rain: 0, snow: 0, autumn: 0, winter: 0, snowCover: 0, fireworks: false, stalls: false, storm: 0, heat: 0, aurora: 0 };
+  private look: WorldLook = { season: "spring", weather: "clear", cloud: 0, rain: 0, snow: 0, autumn: 0, winter: 0, snowCover: 0, fireworks: false, stalls: false, storm: 0, heat: 0, aurora: 0, blossom: 0, tsuyu: 0, wet: 0, summer: 0, leafFall: 0 };
   /** Set by the game (phase 4, V2): an aurora on the night that starts on a day. */
   auroraOn: (day: number) => boolean = () => false;
   /** Set by the game (phase 4, V1): the climate's spells change the day's weather. */
@@ -179,6 +214,18 @@ export class Calendar {
     const ak = Math.min(1, hours * 0.5);
     L.autumn += ((season === "autumn" ? 1 : 0) - L.autumn) * ak;
     L.winter += ((season === "winter" ? 1 : 0) - L.winter) * ak;
+    // Phase 5, AD. A season forced in the photo studio wins over the date: spring blooms, the others don't.
+    const forced = this.seasonOverride;
+    const bloom = forced ? forced === "spring" : isBlossomTime(dayOfYear);
+    const tsuyu = !forced && isRainySeason(dayOfYear);
+    const leaves = forced ? forced === "autumn" : isLeafFall(dayOfYear);
+    L.blossom += ((bloom ? 1 : 0) - L.blossom) * ak;
+    L.tsuyu += ((tsuyu ? 1 : 0) - L.tsuyu) * ak;
+    L.summer += ((season === "summer" && !tsuyu ? 1 : 0) - L.summer) * ak;
+    L.leafFall += ((leaves ? 1 : 0) - L.leafFall) * ak;
+    // Streets wet within the hour of rain (or melting snow); they dry over about eight hours, slower in tsuyu.
+    const wetTarget = weather === "rain" || (weather === "snow" && season !== "winter") ? 1 : 0;
+    L.wet += (wetTarget - L.wet) * Math.min(1, hours * (wetTarget > L.wet ? 1.2 : tsuyu ? 0.07 : 0.13));
     L.season = season;
     L.weather = weather;
     const ev = eventsOn(dayOfYear);

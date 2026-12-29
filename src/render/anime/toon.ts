@@ -6,6 +6,10 @@ import { OUTLINE, SATURATION, SHADOW_FILTER, TOON_BANDS } from "./config";
 export const A_GLOW_LIGHT = 4; // always self-lit: signs, lanterns, shop fronts, lamps
 export const A_GLOW_WINDOW_LIT = 5; // glass by day, warm light from dusk
 export const A_GLOW_WINDOW = 6; // glass that stays dark
+/** Phase 5, AD: a real cherry tree's blossom (and the petals under it): pink in the blossom weeks only. */
+export const A_GLOW_BLOSSOM = 7;
+/** Fallen petals on the ground under a cherry tree: shown in the blossom weeks, sunk out of sight otherwise. */
+export const A_GLOW_PETALS = 8;
 
 export const toonUniforms = {
   uGlow: { value: 0 },
@@ -20,6 +24,13 @@ export const toonUniforms = {
   uAutumn: { value: 0 },
   uWinter: { value: 0 },
   uSnowCover: { value: 0 },
+  /**
+   * Phase 5, AD. Cherry trees in flower (1) or in leaf (0); fresh spring green on the leaves; wet streets and
+   * roofs after rain. The prototype district keeps its blossom (1) and dry streets.
+   */
+  uBlossom: { value: 1 },
+  uFresh: { value: 0 },
+  uWet: { value: 0 },
   uSat: { value: SATURATION },
   uSoft: { value: 0 },
   /** Clock for per-building lights (phase 4): hour 0–24 and day of the week (0 Monday). */
@@ -176,10 +187,15 @@ function gradientMap(): THREE.DataTexture {
  */
 export const windUniforms = { uWindTime: { value: 0 }, uSway: { value: 0.016 } };
 
-export function createToonMaterial(opts: { lift?: number; sway?: boolean } = {}): THREE.MeshToonMaterial {
+/**
+ * `road` (phase 5, AD): streets are ploughed and trodden, so lying snow stays thin and slushy on them (the street
+ * plan still reads in winter), and they look wetter than roofs after rain.
+ */
+export function createToonMaterial(opts: { lift?: number; sway?: boolean; road?: boolean } = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradientMap() });
   const lift = opts.lift ?? 0;
   const sway = opts.sway === true;
+  const road = opts.road === true;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, toonUniforms);
     if (sway) {
@@ -200,16 +216,18 @@ export function createToonMaterial(opts: { lift?: number; sway?: boolean } = {})
         );
     }
     if (lift > 0) shader.fragmentShader = "#define A_LIFT " + lift.toFixed(3) + "\n" + shader.fragmentShader;
+    if (road) shader.fragmentShader = "#define A_ROAD\n" + shader.fragmentShader;
     useStableShadows(shader);
     if (LIGHTS_BEGIN) {
       shader.fragmentShader = shader.fragmentShader.replace("#include <lights_toon_pars_fragment>", "#define A_CEL_SHADOW\n" + TOON_LIGHT);
       useBlendedSun(shader);
     }
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nattribute vec3 aHours;\nuniform float uHour;\nuniform float uDow;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;" + HOURS_GLSL)
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;\nvHeight = position.y;\nvLit = tcLit(aHours, uHour, uDow);");
+      .replace("#include <common>", "#include <common>\nattribute float aGlow;\nattribute vec3 aHours;\nuniform float uHour;\nuniform float uDow;\nuniform float uBlossom;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;" + HOURS_GLSL)
+      // Fallen petals (A_GLOW_PETALS) sink out of sight when the trees are in leaf.
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = aGlow;\nvHeight = position.y;\nvLit = tcLit(aHours, uHour, uDow);\nif (aGlow > 7.5) transformed.y -= (1.0 - uBlossom) * 0.06;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nuniform float uAutumn;\nuniform float uWinter;\nuniform float uSnowCover;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;")
+      .replace("#include <common>", "#include <common>\nuniform float uGlow;\nuniform float uSoft;\nuniform float uSat;\nuniform vec3 uWarm;\nuniform float uAutumn;\nuniform float uWinter;\nuniform float uSnowCover;\nuniform float uBlossom;\nuniform float uFresh;\nuniform float uWet;\nvarying float vGlow;\nvarying float vHeight;\nvarying float vLit;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -222,14 +240,21 @@ diffuseColor.rgb = max(mix(vec3(aLum), diffuseColor.rgb, uSat), 0.0);
 float aChroma = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(aLum), uSoft * 0.18 * smoothstep(0.2, 0.6, aChroma));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.95, 0.9), uSoft * 0.1 * (1.0 - aLum * 0.5));
+// Phase 5, AD. A cherry tree out of flower is a green tree, so the seasons below then turn it like any other.
+// (The fallen petals under it sink into the ground in the vertex shader.)
+float aBloom = step(6.5, vGlow) * step(vGlow, 7.5);
+vec3 aInLeaf = mix(vec3(0.36, 0.56, 0.3), vec3(0.42, 0.66, 0.3), fract(aLum * 23.0)) * (0.8 + aLum * 0.3);
+diffuseColor.rgb = mix(diffuseColor.rgb, aInLeaf, aBloom * (1.0 - uBlossom));
 // Seasons: green that stands above the ground (leaves, hedges; not lawns) turns gold and red in autumn and
-// pale and bare in winter.
+// pale and bare in winter; in spring it is a lighter, fresher green.
 float aLeaf = smoothstep(0.03, 0.12, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * smoothstep(0.06, 0.16, vHeight);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 1.1, 0.82) + vec3(0.04, 0.05, 0.0), uFresh * aLeaf * 0.6);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.5, 0.2) * (0.6 + aLum * 0.7), uAutumn * aLeaf * 0.85);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.54) * (0.7 + aLum * 0.5), uWinter * aLeaf * 0.7);
 float aSelf = 0.0;
 float aWin = 0.0;
-if (vGlow > 5.5) { aSelf = 0.18 * (1.0 - uGlow); }
+if (vGlow > 6.5) { }
+else if (vGlow > 5.5) { aSelf = 0.18 * (1.0 - uGlow); }
 else if (vGlow > 4.5) { aWin = uGlow * vLit; diffuseColor.rgb = mix(diffuseColor.rgb, uWarm, uGlow * vLit); }
 else if (vGlow > 3.5) { aSelf = 1.0; }`,
       )
@@ -238,7 +263,20 @@ else if (vGlow > 3.5) { aSelf = 1.0; }`,
         `#include <normal_fragment_maps>
 // Lying snow on everything that faces up (not on glowing signs and windows).
 float aUp = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.96, 1.0), uSnowCover * smoothstep(0.55, 0.85, aUp) * step(vGlow, 3.5));`,
+float aPlain = max(step(vGlow, 3.5), step(6.5, vGlow));
+#ifdef A_ROAD
+float aSnowK = 0.38;
+#else
+float aSnowK = 1.0;
+#endif
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.96, 1.0), uSnowCover * aSnowK * smoothstep(0.55, 0.85, aUp) * aPlain);
+// Phase 5, AD: wet after rain. Up-facing surfaces darken, grey ones (roads, paving, slate) most, with a cool sheen.
+float aGrey = 1.0 - smoothstep(0.06, 0.22, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
+float aDamp = uWet * smoothstep(0.35, 0.9, aUp) * aPlain * (1.0 - uSnowCover * aSnowK);
+#ifdef A_ROAD
+aDamp *= 1.25;
+#endif
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.7, 0.74, 0.82), aDamp * (0.35 + 0.45 * aGrey));`,
       )
       .replace(
         "#include <emissivemap_fragment>",
@@ -247,7 +285,7 @@ totalEmissiveRadiance += diffuseColor.rgb * aSelf * (0.22 + uGlow * 0.9);
 totalEmissiveRadiance += uWarm * aWin * 1.9;`,
       );
   };
-  m.customProgramCacheKey = () => (lift > 0 ? `tiny-city-toon-lift-${lift}` : "tiny-city-toon") + (sway ? "-sway" : "");
+  m.customProgramCacheKey = () => (lift > 0 ? `tiny-city-toon-lift-${lift}` : "tiny-city-toon") + (sway ? "-sway" : "") + (road ? "-road" : "");
   return m;
 }
 

@@ -1,9 +1,11 @@
-// Rain, snow and festival fireworks for the anime city. Everything moves in the vertex shader (no per-frame CPU
+// Rain, snow, festival fireworks and (phase 5, AD) drifting cherry petals or autumn leaves for the anime city. Everything moves in the vertex shader (no per-frame CPU
 // work): the particles live in a box that follows the camera target, snapped so nothing visibly jumps.
 import * as THREE from "three";
 
 const RAIN = 5000;
 const SNOW = 4000;
+/** Phase 5, AD: petals in the blossom weeks, leaves in the leaf fall; one draw call while shown. */
+const DRIFT = 1400;
 const BURSTS = 6;
 const SPARKS = 90;
 const BOX = { w: 70, h: 26 };
@@ -124,6 +126,10 @@ export class WeatherFx {
   private fire: THREE.Points;
   private rainMat = precipMaterial(0xb8c8dc, false, 1, 22, 0);
   private snowMat = precipMaterial(0xffffff, true, 2.2, 1.6, 0.6);
+  private drift: THREE.Points;
+  private driftMat = precipMaterial(0xffc4d4, true, 1.6, 0.9, 1.4);
+  /** What drifts now (for checks): "petals", "leaves" or "". */
+  drifting = "";
   private fireMat: THREE.ShaderMaterial;
   private time = 0;
   /** Fewer, dimmer fireworks (reduce flashing setting). */
@@ -132,6 +138,7 @@ export class WeatherFx {
   constructor() {
     this.rain = new THREE.LineSegments(precip(RAIN, true, 11), this.rainMat);
     this.snow = new THREE.Points(precip(SNOW, false, 23), this.snowMat);
+    this.drift = new THREE.Points(precip(DRIFT, false, 31), this.driftMat);
     const dir = new Float32Array(BURSTS * SPARKS * 3);
     const burst = new Float32Array(BURSTS * SPARKS);
     const r = seeded(5);
@@ -153,7 +160,7 @@ export class WeatherFx {
       blending: THREE.AdditiveBlending,
     });
     this.fire = new THREE.Points(fg, this.fireMat);
-    for (const o of [this.rain, this.snow, this.fire]) {
+    for (const o of [this.rain, this.snow, this.drift, this.fire]) {
       o.frustumCulled = false;
       o.visible = false;
       o.renderOrder = 5;
@@ -161,17 +168,26 @@ export class WeatherFx {
     }
   }
 
-  update(dt: number, target: THREE.Vector3, rain: number, snow: number, fireworks: boolean, light: THREE.Color): void {
+  update(dt: number, target: THREE.Vector3, rain: number, snow: number, fireworks: boolean, light: THREE.Color, season: { petals?: number; leaves?: number } = {}): void {
     this.time += dt;
     // Snap the box origin so wrapping never moves particles that are on screen.
     const ox = Math.round(target.x / 8) * 8, oz = Math.round(target.z / 8) * 8;
-    for (const m of [this.rainMat, this.snowMat]) {
+    for (const m of [this.rainMat, this.snowMat, this.driftMat]) {
       m.uniforms.uTime.value = this.time;
       m.uniforms.uOrigin.value.set(ox, 0, oz);
     }
     this.rainMat.uniforms.uAmount.value = rain * 0.45;
     this.rainMat.uniforms.uColor.value.copy(light).lerp(new THREE.Color(0xb8c8dc), 0.6);
     this.snowMat.uniforms.uAmount.value = snow * 0.9;
+    // Petals and leaves blow about in dry weather; rain knocks them down.
+    const petals = (season.petals ?? 0) * (1 - rain), leaves = (season.leaves ?? 0) * (1 - rain) * (1 - snow);
+    const amount = Math.max(petals, leaves);
+    this.drifting = amount > 0.02 ? (petals >= leaves ? "petals" : "leaves") : "";
+    this.drift.visible = amount > 0.02;
+    if (this.drift.visible) {
+      this.driftMat.uniforms.uAmount.value = amount * 0.85;
+      this.driftMat.uniforms.uColor.value.set(petals >= leaves ? 0xffc4d4 : 0xe0782a).lerp(light, 0.15);
+    }
     this.rain.visible = rain > 0.02;
     this.snow.visible = snow > 0.02;
     this.fire.visible = fireworks;

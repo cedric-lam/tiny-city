@@ -118,8 +118,8 @@ export class Shape {
     return this;
   }
 
-  /** Upright prism (cylinder) with `n` sides. Top cap included. `r1` is the top radius. */
-  cylinder(cx: number, y0: number, cz: number, r0: number, r1: number, h: number, n: number, colour: Colour, opts: { glow?: number; top?: Colour; cap?: boolean } = {}): this {
+  /** Upright prism (cylinder) with `n` sides. Top cap included. `r1` is the top radius. `glow` is the sides' glow; the cap takes `capGlow` (none by default). */
+  cylinder(cx: number, y0: number, cz: number, r0: number, r1: number, h: number, n: number, colour: Colour, opts: { glow?: number; top?: Colour; cap?: boolean; capGlow?: number } = {}): this {
     const g = opts.glow ?? GLOW_NONE;
     const y1 = y0 + h;
     for (let i = 0; i < n; i++) {
@@ -127,7 +127,7 @@ export class Shape {
       const a1 = ((i + 1) / n) * Math.PI * 2;
       const s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1);
       this.quad([cx + s0 * r0, y0, cz + c0 * r0], [cx + s1 * r0, y0, cz + c1 * r0], [cx + s1 * r1, y1, cz + c1 * r1], [cx + s0 * r1, y1, cz + c0 * r1], colour, g);
-      if (opts.cap !== false && r1 > 0) this.tri([cx + s0 * r1, y1, cz + c0 * r1], [cx + s1 * r1, y1, cz + c1 * r1], [cx, y1, cz], opts.top ?? colour);
+      if (opts.cap !== false && r1 > 0) this.tri([cx + s0 * r1, y1, cz + c0 * r1], [cx + s1 * r1, y1, cz + c1 * r1], [cx, y1, cz], opts.top ?? colour, opts.capGlow ?? GLOW_NONE);
     }
     return this;
   }

@@ -3,7 +3,7 @@
 import type { Rng } from "../../game/rng";
 import { Shape } from "../shape";
 import type { SignList, SignName } from "./signs";
-import { A_GLOW_LIGHT, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
+import { A_GLOW_BLOSSOM, A_GLOW_LIGHT, A_GLOW_PETALS, A_GLOW_WINDOW, A_GLOW_WINDOW_LIT } from "./toon";
 
 export interface Ctx {
   s: Shape;
@@ -218,9 +218,9 @@ export function cherryTree(c: Ctx, x: number, z: number, scale = 1, wx = 0, wz =
     ? [[0, 0.48, 0, 0.25], [0.18, 0.42, 0.07, 0.18], [-0.17, 0.44, -0.04, 0.19], [0.04, 0.42, -0.18, 0.17], [-0.05, 0.58, 0.12, 0.15]]
     : [[0, 0.48, 0, 0.27], [0.12, 0.42, 0.08, 0.19]];
   for (const [bx, by, bz, br] of blobs) {
-    s.ball(x + bx * k, by * k, z + bz * k, br * k, pick(r, COL.sakura), { rings: 3, segments: c.detail ? 6 : 5 });
+    s.ball(x + bx * k, by * k, z + bz * k, br * k, pick(r, COL.sakura), { rings: 3, segments: c.detail ? 6 : 5, glow: A_GLOW_BLOSSOM });
   }
-  if (c.detail) f.cylinder(x, 0.022, z, 0.36 * k, 0.36 * k, 0.002, 9, 0xf4cad6);
+  if (c.detail) f.cylinder(x, 0.022, z, 0.36 * k, 0.36 * k, 0.002, 9, 0xf4cad6, { glow: A_GLOW_PETALS, capGlow: A_GLOW_PETALS });
   c.sakura.push([x + wx, z + wz]);
 }
 

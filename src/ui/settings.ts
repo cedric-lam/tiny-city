@@ -1,6 +1,6 @@
 // Settings sheet (G4) and world test controls (D1, F2): text size, reduce motion, reduce flashing; date, season
 // look, weather and "jump to event". Saved in localStorage. All text from i18n.
-import { EVENTS, NIGHT_MARKET, SEASONS, WEATHERS, eventsOn, monthDay, type EventId, type Season, type Weather } from "../game/calendar";
+import { EVENTS, NIGHT_MARKET, SEASONS, WEATHERS, eventsOn, isRainySeason, monthDay, type EventId, type Season, type Weather } from "../game/calendar";
 import type { Game } from "../game/game";
 import { el } from "./hud";
 import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i18n";
@@ -176,6 +176,7 @@ export class SettingsSheet {
   private todayText(): string {
     const c = this.game.clock;
     const list = eventsOn(c.dayOfYear).map((e) => t(`event.${e.id}` as StringKey));
+    if (isRainySeason(c.dayOfYear)) list.push(t("season.tsuyu"));
     return `${dateLabel(c.dayOfYear)} · ${t(`season.${this.game.calendar.season(c.dayOfYear)}` as StringKey)} · ${t(`weather.${this.game.calendar.weather(c.day, c.dayOfYear)}` as StringKey)} · ${t("world.today", { list: list.length ? list.join(", ") : t("world.none") })}`;
   }
 

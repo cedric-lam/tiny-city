@@ -487,7 +487,8 @@ export class CityRenderer {
     this.transitLayer.update(dt);
     this.natureLayer.update(dt, this.camera);
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
-    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night());
+    const look = game.calendar.current;
+    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night(), { season: look.season, tsuyu: look.tsuyu > 0.5, leafFall: look.leafFall > 0.5 });
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();

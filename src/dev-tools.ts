@@ -5,8 +5,9 @@ import type { BoardInput } from "./ui/board-input";
 import type { Soundscape } from "./ui/audio";
 import type { Tours } from "./ui/tours";
 import type { TransitSheet } from "./ui/transit-sheet";
+import type { PhotoMode } from "./ui/photo-mode";
 
-export function installDevTools(game: Game, view: CityRenderer, input: BoardInput, extra: { tours: Tours; sound: Soundscape; transit: TransitSheet }): void {
+export function installDevTools(game: Game, view: CityRenderer, input: BoardInput, extra: { tours: Tours; sound: Soundscape; transit: TransitSheet; photo: PhotoMode }): void {
   const tc = {
     game,
     view,
@@ -14,6 +15,7 @@ export function installDevTools(game: Game, view: CityRenderer, input: BoardInpu
     tours: extra.tours,
     sound: extra.sound,
     transit: extra.transit,
+    photo: extra.photo,
     /** Screen position of the centre of a tile. */
     tileScreen(x: number, z: number) {
       return view.toScreen(x + 0.5, 0, z + 0.5);

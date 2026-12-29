@@ -10,6 +10,7 @@ import { decodeShare, encodeShare } from "../game/share";
 import { el } from "./hud";
 import { kindName, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { codeBox } from "./share-ui";
+import { FRAME_KINDS, type FrameKind } from "./photo-frames";
 import { applyPacks, installPack } from "./settings";
 
 type Tab = "looks" | "outfits" | "furniture" | "radio" | "quests" | "campaigns" | "photo" | "share";
@@ -74,7 +75,7 @@ export class CreatorSheet {
   private campaignName = "My campaign";
   /** Set by main: paint a look onto buildings (null: back to the usual look); open photo mode. */
   onPaint: (look: string | null) => void = () => {};
-  onPhoto: (caption: string) => void = () => {};
+  onPhoto: (caption: string, frame: FrameKind) => void = () => {};
 
   constructor(private game: Game) {
     this.root = el("div", { id: "creator", class: "sheet", role: "dialog" });
@@ -395,6 +396,9 @@ export class CreatorSheet {
         const weather = field(t("creator.weather"), select(WEATHERS.map((w) => [w, w ? t(`climate.weather.${w}` as StringKey) : t("creator.asCalendar")]), g.calendar.weatherOverride ?? "")) as HTMLSelectElement;
         const season = field(t("creator.season"), select(SEASONS.map((s) => [s, s ? t(`season.${s}` as StringKey) : t("creator.asCalendar")]), g.calendar.seasonOverride ?? "")) as HTMLSelectElement;
         const caption = field(t("creator.caption"), input("text", "", { maxlength: "60" })) as HTMLInputElement;
+        // Phase 5, AD: a seasonal frame for the photo.
+        const frame = field(t("photo.frame"), select(FRAME_KINDS.map((k) => [k, t(`photo.fr.${k}` as StringKey)]), "season")) as HTMLSelectElement;
+        frame.id = "creator-photo-frame";
         const applyLook = () => {
           g.clock.setHour(Number(hour.value));
           g.calendar.weatherOverride = (weather.value || null) as typeof g.calendar.weatherOverride;
@@ -407,7 +411,7 @@ export class CreatorSheet {
           applyLook();
           g.setClockSpeed(0);
           this.toggle(false);
-          this.onPhoto(caption.value.trim());
+          this.onPhoto(caption.value.trim(), frame.value as FrameKind);
         });
         sec.append(go);
         break;

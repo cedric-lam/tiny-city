@@ -33,6 +33,10 @@ export function radioLines(g: Game): RadioLine[] {
   const shrine = [...g.city.buildings.values()].find((b) => b.kind === "shrine");
   if (shrine) out.push({ key: "radio.shrine", vars: { place: g.city.districtName(shrine.x, shrine.z) } });
   out.push({ key: `radio.season.${g.calendar.season(c.dayOfYear)}` });
+  // Phase 5, AD: the blossom weeks and the rainy season.
+  const look = g.calendar.current;
+  if (look.blossom > 0.5) out.push({ key: "radio.blossom" });
+  if (look.tsuyu > 0.5) out.push({ key: "radio.tsuyu" });
   out.push({ key: `radio.song.${c.day % 10}` });
   return out;
 }
