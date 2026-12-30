@@ -121,14 +121,21 @@ export class Hud {
   }
 
   constructor(root: HTMLElement, private actions: HudActions) {
-    const title = el("div", { id: "title", class: "panel" });
+    // Phase 5, AF: each panel is a named region, so a screen reader can jump between them.
+    const title = el("div", { id: "title", class: "panel", role: "region" });
+    const regionLabels = () => {
+      title.setAttribute("aria-label", t("a11y.cityPanel"));
+      this.palette?.setAttribute("aria-label", t("a11y.tools"));
+      this.side?.setAttribute("aria-label", t("a11y.side"));
+    };
+    this.relabels.push(regionLabels);
     title.append(el("div", { class: "name" }, "Tiny City"));
     this.stats = el("div", { class: "stats" });
     this.moneyLine = el("div", { class: "stats money", id: "money" });
     title.append(this.stats, this.moneyLine);
     root.append(title);
 
-    const palette = el("div", { id: "palette", class: "panel" });
+    const palette = el("div", { id: "palette", class: "panel", role: "region" });
     this.palette = palette;
     for (const group of PALETTE) {
       palette.append(this.label("h2", group.title));
@@ -140,7 +147,7 @@ export class Hud {
     palette.append(this.rotInfo);
     root.append(palette);
 
-    const side = el("div", { id: "side", class: "panel" });
+    const side = el("div", { id: "side", class: "panel", role: "region" });
     this.side = side;
     side.append(this.label("h2", "hud.time"));
     const clockRow = el("div");
@@ -160,6 +167,7 @@ export class Hud {
       const b = el("button", {}, speedLabels[i]);
       const label = () => {
         b.title = i === 0 ? t("hud.stop") : t("hud.runs", { speed: speedLabels[i] });
+        b.setAttribute("aria-label", b.title);
         if (i === 0) b.textContent = icon("⏸");
       };
       label();
@@ -250,6 +258,7 @@ export class Hud {
     };
     fillOv();
     this.relabels.push(fillOv);
+    this.relabels.push(() => this.overlaySel.setAttribute("aria-label", t("ov.title")));
     this.overlaySel.addEventListener("change", () => actions.setOverlay(this.overlaySel.value));
     side.append(this.overlaySel);
 
@@ -258,7 +267,10 @@ export class Hud {
     for (const l of LANGS) langSel.append(el("option", { value: l.id }, l.label));
     langSel.value = getLang();
     langSel.addEventListener("change", () => actions.setLang(langSel.value as Lang));
-    this.relabels.push(() => (langSel.value = getLang()));
+    this.relabels.push(() => {
+      langSel.value = getLang();
+      langSel.setAttribute("aria-label", t("hud.language"));
+    });
     side.append(langSel);
 
     side.append(this.label("h2", "hud.performance"));
@@ -268,6 +280,7 @@ export class Hud {
 
     this.message = el("div", { id: "message", role: "status", "aria-live": "polite" });
     root.append(this.message);
+    regionLabels();
     onLangChange(() => this.relabel());
     this.setPreview(false);
     this.setDayShadows(true);
@@ -303,13 +316,29 @@ export class Hud {
     apply();
     this.relabels.push(apply);
     button.append(ic, name);
-    if (b.key) button.append(el("span", { class: "key" }, b.key));
+    if (b.key) {
+      const badge = el("span", { class: "key", "aria-hidden": "true" }, b.key);
+      this.keyBadges.set(b.id, badge);
+      button.append(badge);
+    }
     button.addEventListener("click", () => this.actions.selectTool(this.isActive(b) ? { type: "none" } : b.tool));
     this.toolButtons.set(b.id, button);
     return button;
   }
 
   private active = "none";
+  private keyBadges = new Map<string, HTMLElement>();
+
+  /** Phase 5, AF: show each tool's key as bound in Settings → Keys (and say it to screen readers). */
+  setToolKeys(keyOf: (id: string) => string): void {
+    for (const [id, badge] of this.keyBadges) {
+      const k = keyOf(id);
+      badge.textContent = k;
+      badge.style.display = k ? "" : "none";
+      const button = this.toolButtons.get(id);
+      if (button) button.setAttribute("aria-keyshortcuts", k.replace(/^Shift\+/, "Shift+"));
+    }
+  }
 
   private isActive(b: ToolButton): boolean {
     return this.active === b.id;
@@ -317,7 +346,10 @@ export class Hud {
 
   setTool(tool: Tool): void {
     this.active = tool.type === "build" ? tool.kind : tool.type === "zone" ? `zone${tool.zone}` : tool.type === "terrain" ? `terrain-${tool.mode}` : tool.type === "line" ? `line-${tool.kind}` : tool.type;
-    for (const [id, b] of this.toolButtons) b.classList.toggle("on", id === this.active);
+    for (const [id, b] of this.toolButtons) {
+      b.classList.toggle("on", id === this.active);
+      b.setAttribute("aria-pressed", String(id === this.active));
+    }
     const all = PALETTE.flatMap((g) => g.buttons);
     this.hint = all.find((b) => b.id === this.active)?.hint ?? (tool.type === "move" ? "hint.move" : tool.type === "copy" ? "hint.copy" : tool.type === "stamp" ? "hint.stamp" : PAN_HINT);
     this.lastMessage = "";
@@ -360,7 +392,10 @@ export class Hud {
 
   setQuality(q: Quality): void {
     this.preset = q;
-    for (const [id, b] of this.qualityButtons) b.classList.toggle("on", id === q);
+    for (const [id, b] of this.qualityButtons) {
+      b.classList.toggle("on", id === q);
+      b.setAttribute("aria-pressed", String(id === q));
+    }
   }
 
   update(game: Game, perf: PerfNumbers, extra: { trees: number; roadChunks: number }): void {
@@ -373,7 +408,10 @@ export class Hud {
     const h = clock.hour;
     this.phase.textContent = t(h >= 21 || h < 5 ? "phase.night" : h < 7 ? "phase.dawn" : h < 17.5 ? "phase.day" : "phase.evening");
     if (!this.draggingSlider) this.slider.value = String(Math.round(h * 4) / 4);
-    this.speedButtons.forEach((b, i) => b.classList.toggle("on", i === clock.speedIndex));
+    this.speedButtons.forEach((b, i) => {
+      b.classList.toggle("on", i === clock.speedIndex);
+      if (b.getAttribute("aria-pressed") !== String(i === clock.speedIndex)) b.setAttribute("aria-pressed", String(i === clock.speedIndex));
+    });
     this.growButton.classList.toggle("on", game.autoGrowing);
     this.growButton.textContent = game.autoGrowing ? icon("⏹") + " " + t("hud.autogrow").replace(/^\S+\s/, "") : t("hud.autogrow");
 

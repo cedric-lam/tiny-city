@@ -101,8 +101,25 @@ limit.
   simulated controllers only.*
 - **Touch**: one finger moves; two fingers pinch to zoom and twist to turn; tap uses the tool; hold to cancel.
   Phones start with the panels folded away (☰). *Tested with simulated touches only.*
-- **Keyboard only**: Shift + arrows moves a map cursor and Enter clicks there. N shows the minimap, F places,
-  Shift+P photo mode.
+- **Keyboard only**: every tool has a key (shown on its button). Arrows or W A S D pan, Q / E turn, = / - zoom,
+  Space pauses. Shift + arrows moves a map cursor (a screen reader says what is under it) and Enter clicks there.
+  N shows the minimap, F places, G walks, Shift+P photo mode.
+- **Keys** (Settings → Keys): click an action and press its new key. A key already in use swaps with it; Esc
+  cancels. "Back to the default keys" undoes everything. Esc, Tab, Enter, the arrows, Ctrl+Z / Ctrl+Y, Delete
+  and Alt+1–9 always keep their meaning.
+- **High contrast** (Settings): black panels, white text and borders, yellow focus and selection. It switches on
+  by itself when the computer asks for more contrast.
+- **Reduced motion** (Settings): the sky, water, trees, petals, leaves and interface transitions stand still. It
+  switches on by itself when the computer asks for less motion. **Reduce flashing** calms fireworks and
+  lightning.
+- **Colour-safe overlays**: utilities, zones and trouble markers use colours that stay apart for red-green and
+  blue-yellow colour vision, and each state also has a pattern or shape (dotted = partly served, cross-hatched
+  = not served; a flame, a drop or a diamond over troubles).
+- **Screen readers**: the panels are named regions, tool and speed buttons say whether they are on, the map
+  has a running summary (place, time, weather, residents), and messages are announced. *Checked with automated
+  tools (axe-core); not yet tried with a real screen reader.*
+- **How to play** (🧭 on the right): an eight-step guided tour of the screen, shown on the very first visit
+  before the checklist. Enter or → goes on, ← back, Esc skips; replay it any time.
 - **Languages**: English, 繁體中文, 日本語.
 
 ## Saves
@@ -140,6 +157,9 @@ The buttons on the right open these sheets. Esc closes the one on top.
   - challenge mode (the only way to lose), rankings, the campaign, records and New Game Plus.
 - **Creator studio**: design building looks and paint them onto homes, shops and offices (anime look); make
   outfits, furniture, radio lines, quests and campaigns; the photo studio; share codes.
+  Phase 5 adds the **district-kit editor**, the **building customiser** (one building's own colours and sign
+  words), seasonal **photo frames** and **Check a file**, which explains exactly what is wrong with a pack,
+  scenario, blueprint or campaign.
 - **Statistics**: long-term charts, the replay map, CSV, replay and map downloads, a printable town guide, and
   hot-seat co-op for two players on one device.
 

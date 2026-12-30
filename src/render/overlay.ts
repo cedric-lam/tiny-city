@@ -5,6 +5,9 @@ import * as THREE from "three";
 import type { ServiceType } from "../game/catalog";
 import type { Game } from "../game/game";
 import { CATALOG } from "../game/catalog";
+import { NETWORK_STATES, RAMP, ZONE_COLOURS, glsl } from "./palette";
+
+const N = NETWORK_STATES.map((s) => glsl(s.colour));
 
 export type OverlayMode = "none" | "zones" | "traffic" | "net:power" | "net:water" | "net:waste" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
 
@@ -17,19 +20,23 @@ varying vec2 vUv;
 varying vec2 vTile;
 vec3 ramp(float t) {
   // Dark blue -> teal -> yellow.
-  return mix(mix(vec3(0.15, 0.2, 0.55), vec3(0.15, 0.62, 0.6), smoothstep(0.0, 0.5, t)), vec3(0.98, 0.88, 0.3), smoothstep(0.5, 1.0, t));
+  return mix(mix(${glsl(RAMP[0])}, ${glsl(RAMP[1])}, smoothstep(0.0, 0.5, t)), ${glsl(RAMP[2])}, smoothstep(0.5, 1.0, t));
 }
 void main() {
   vec4 m = texture2D(uMap, vUv);
   if (uNet > 0.5) {
     // Networks (phase 4): 1 line ok, 2 line strained, 3 line without a plant, 4 building served,
-    // 5 building partly served, 6 building not served. Lines are striped so they read without colour.
+    // 5 building partly served, 6 building not served. Phase 5, AF: Okabe-Ito colours (palette.ts), and a
+    // pattern for every state so none depends on colour: lines solid, dashed or sparse; buildings solid, dotted
+    // or cross-hatched.
     float v = floor(m.r * 255.0 + 0.5);
     if (v < 0.5) discard;
     vec2 f = fract(vTile);
-    vec3 col = v < 1.5 ? vec3(0.3, 0.85, 1.0) : v < 2.5 ? vec3(1.0, 0.7, 0.2) : v < 3.5 ? vec3(0.6, 0.6, 0.66) : v < 4.5 ? vec3(0.35, 0.85, 0.4) : v < 5.5 ? vec3(1.0, 0.72, 0.25) : vec3(0.95, 0.3, 0.3);
-    float pat = v < 3.5 ? step(0.5, fract((f.x - f.y) * 3.0)) : 1.0;
-    gl_FragColor = vec4(col, 0.45 + 0.35 * pat);
+    vec3 col = v < 1.5 ? ${N[0]} : v < 2.5 ? ${N[1]} : v < 3.5 ? ${N[2]} : v < 4.5 ? ${N[3]} : v < 5.5 ? ${N[4]} : ${N[5]};
+    float stripe = fract((f.x - f.y) * 3.0);
+    float pat = v < 1.5 ? 1.0 : v < 2.5 ? step(0.5, stripe) : v < 3.5 ? step(0.8, stripe) : v < 4.5 ? 1.0
+      : v < 5.5 ? step(length(fract(vTile * 2.0) - 0.5), 0.22) : max(step(0.75, fract((f.x - f.y) * 3.0)), step(0.75, fract((f.x + f.y) * 3.0)));
+    gl_FragColor = vec4(col, 0.35 + 0.5 * pat);
     return;
   }
   if (uZones > 0.5) {
@@ -37,10 +44,10 @@ void main() {
     if (z < 0.5) discard;
     vec2 f = fract(vTile);
     float pat = 1.0;
-    vec3 col = vec3(0.35, 0.78, 0.4);
+    vec3 col = ${glsl(ZONE_COLOURS[0])};
     if (z < 1.5) { pat = step(length(f - 0.5), 0.18); }
-    else if (z < 2.5) { col = vec3(0.3, 0.55, 0.95); pat = step(0.5, fract((f.x + f.y) * 2.0)); }
-    else { col = vec3(0.95, 0.6, 0.2); pat = step(0.5, fract(f.x * 2.0)) == step(0.5, fract(f.y * 2.0)) ? 1.0 : 0.0; }
+    else if (z < 2.5) { col = ${glsl(ZONE_COLOURS[1])}; pat = step(0.5, fract((f.x + f.y) * 2.0)); }
+    else { col = ${glsl(ZONE_COLOURS[2])}; pat = step(0.5, fract(f.x * 2.0)) == step(0.5, fract(f.y * 2.0)) ? 1.0 : 0.0; }
     // Tile border so zoned land reads as a block of tiles.
     float edge = step(0.92, max(abs(f.x - 0.5), abs(f.y - 0.5)) * 2.0);
     gl_FragColor = vec4(col, 0.28 + 0.3 * pat + 0.25 * edge);

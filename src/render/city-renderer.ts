@@ -83,6 +83,8 @@ export class CityRenderer {
   private raycaster = new THREE.Raycaster();
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private keys = new Set<string>();
+  /** Held camera keys (phase 5, AF: set from Settings → Keys), as lower-case KeyboardEvent.key values. */
+  heldKeys = { panUp: "w", panDown: "s", panLeft: "a", panRight: "d", turnLeft: "q", turnRight: "e", zoomIn: "=", zoomOut: "-" };
   private frustum = new THREE.Frustum();
   private projScreen = new THREE.Matrix4();
   readonly perf: PerfNumbers = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, cars: 0, walkers: 0, shadowPasses: 0, worstMs: 0, resolution: 1, adaptive: true };
@@ -163,7 +165,8 @@ export class CityRenderer {
 
     window.addEventListener("resize", () => this.resize());
     window.addEventListener("keydown", (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       this.keys.add(e.key.toLowerCase());
     });
     window.addEventListener("keyup", (e) => this.keys.delete(e.key.toLowerCase()));
@@ -264,19 +267,22 @@ export class CityRenderer {
     const forward = new THREE.Vector3().subVectors(c.target, this.camera.position).setY(0).normalize();
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const move = new THREE.Vector3();
-    const k = this.keys;
+    const k = this.keys, h = this.heldKeys;
     // Shift + arrows moves the keyboard map cursor instead (board-input.ts).
     const arrows = !k.has("shift");
-    if (k.has("w") || (arrows && k.has("arrowup"))) move.add(forward);
-    if (k.has("s") || (arrows && k.has("arrowdown"))) move.sub(forward);
-    if (k.has("d") || (arrows && k.has("arrowright"))) move.add(right);
-    if (k.has("a") || (arrows && k.has("arrowleft"))) move.sub(right);
+    if (k.has(h.panUp) || (arrows && k.has("arrowup"))) move.add(forward);
+    if (k.has(h.panDown) || (arrows && k.has("arrowdown"))) move.sub(forward);
+    if (k.has(h.panRight) || (arrows && k.has("arrowright"))) move.add(right);
+    if (k.has(h.panLeft) || (arrows && k.has("arrowleft"))) move.sub(right);
     if (move.lengthSq() > 0 && !this.walkSaved) {
       move.normalize().multiplyScalar(CAMERA.keyPan * (dist / 100) * dt * 1.6 + dt * 4);
       this.camera.position.add(move);
       c.target.add(move);
     }
-    const turn = (k.has("q") ? 1 : 0) - (k.has("e") ? 1 : 0);
+    // Phase 5, AF: zoom keys (held), as the mouse wheel does.
+    const zoom = (k.has(h.zoomOut) ? 1 : 0) - (k.has(h.zoomIn) ? 1 : 0);
+    if (zoom && !this.walkSaved) this.zoomBy(1 + zoom * Math.min(0.1, dt * 1.4));
+    const turn = (k.has(h.turnLeft) ? 1 : 0) - (k.has(h.turnRight) ? 1 : 0);
     if (turn) {
       const offset = new THREE.Vector3().subVectors(this.camera.position, c.target);
       offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn * CAMERA.keyRotate * dt);
@@ -373,9 +379,9 @@ export class CityRenderer {
 
   /** WASD / arrows as a world direction relative to the camera, and Shift to run. */
   walkInput(): { x: number; z: number; run: boolean } {
-    const k = this.keys;
-    const f = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
-    const r = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
+    const k = this.keys, h = this.heldKeys;
+    const f = (k.has(h.panUp) || k.has("arrowup") ? 1 : 0) - (k.has(h.panDown) || k.has("arrowdown") ? 1 : 0);
+    const r = (k.has(h.panRight) || k.has("arrowright") ? 1 : 0) - (k.has(h.panLeft) || k.has("arrowleft") ? 1 : 0);
     const fw = new THREE.Vector3().subVectors(this.controls.target, this.camera.position).setY(0).normalize();
     return { x: fw.x * f - fw.z * r, z: fw.z * f + fw.x * r, run: k.has("shift") };
   }

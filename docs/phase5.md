@@ -408,3 +408,109 @@ date. None of these are saved, so saves are unchanged.
     undo stack;
   - the scenario editor has no visual map preview of a seed;
   - packs still cannot add new building shapes, only the parametric looks of phase 4.
+
+## Checkpoint AF — accessibility and comfort (done; screen readers, real keyboards and real colour-vision users untested)
+- **Full keyboard play**:
+  - every tool already had a key; the camera now has zoom keys (= and -) as well as pan and turn;
+  - Space pauses and resumes at the speed it had;
+  - Shift + arrows moves a map cursor and Enter clicks there (phase 4). Phase 5 has a screen reader say what
+    is under the cursor ("60, 60: open ground, Greenhill").
+- **Remappable keys** (`src/ui/keymap.ts`, Settings → Keys):
+  - 37 actions: pan ×4, turn ×2, zoom ×2, walk, pause, photo, minimap, places, turn building, and every tool
+    that has a key;
+  - click an action and press the new key. A key in use swaps with the other action, so no key is ever bound
+    twice;
+  - camera keys refuse Shift (they are held down), and the fixed keys refuse to be bound (Esc, Tab, Enter,
+    arrows, Delete);
+  - digits are read by position, so Shift+1 is still "1";
+  - only changes are stored (`tiny-city.keys`), and damaged entries go back to their default. The tool
+    buttons show the bound key;
+  - the gamepad remapping of phase 4 is unchanged.
+- **Colour-blind-safe overlays** (`src/render/palette.ts`):
+  - utilities, zones and trouble markers use the Okabe–Ito colours;
+  - every network state has its own pattern (lines solid, dashed or sparse; buildings solid, dotted or
+    cross-hatched);
+  - trouble markers have their own shapes (flame, drop, diamond).
+
+  A unit test simulates protanopia, deuteranopia and tritanopia (Machado 2009, full severity). It measures the
+  smallest colour difference (CIE ΔE76) between any two states:
+
+| Set | normal | protanopia | deuteranopia | tritanopia |
+|---|---|---|---|---|
+| Buildings served / partly / not served, before → after | 61 → 68 | 14 → 37 | 14 → 34 | 54 → 60 |
+| Trouble markers, before → after | 64 → 68 | 44 → 50 | 25 → 34 | 61 → 61 |
+| Network lines (after) | 33 | 27 | 33 | 39 |
+| Zones (after) | 70 | 52 | 56 | 17 |
+
+  Before AF, "served" and "not served" nearly merged for red-green colour vision (ΔE 14). The value ramp
+  (dark blue → teal → yellow) rises in lightness for all four, so it reads in any of them. The zones' weakest
+  pair is 17 for tritanopia, so they still rely on their dots, stripes and checks.
+- **Text scaling**: 90–150 % (phase 3). At 150 % no button in the side or tool panels is clipped (browser
+  check).
+- **Reduced motion**: switches on by itself from the system setting (phase 3). It stops the scene's time,
+  wind sway and ambient motion. AF also turns off every CSS transition and animation, and hides the drifting
+  petals and leaves (they would hang still).
+- **High-contrast HUD** (new setting, `body.high-contrast`):
+  - black panels, white text and 2 px borders, yellow focus rings and selected buttons, dashed borders on
+    disabled buttons;
+  - it switches on by itself from `prefers-contrast: more`;
+  - measured in the browser: the smallest text contrast over 130 visible labels is **10.5:1** (WCAG AAA asks
+    7:1).
+- **Screen-reader labels**:
+  - the three HUD panels are named regions;
+  - tool, quality and speed buttons carry `aria-pressed`, and tool buttons carry `aria-keyshortcuts`;
+  - the map canvas is focusable, named, and described by a live summary (place, time, day, weather,
+    residents) updated every 2 s;
+  - the overlay and language menus are now named;
+  - the earlier live regions stay: message, radio, captions, tutorial and pad prompts.
+
+  **axe-core 4.14** (WCAG 2.0/2.1 A and AA rules, run in the browser from the tool folder, not shipped): before
+  the fixes it found 2 unnamed menus on the main screen and 1 in Scenarios. After: **0 violations** on the main
+  screen in both looks. Settings, Scenarios, Creator studio, Journal and My life each show 0 serious or
+  critical problems. The QA sweep counts **467** named controls (430 at AE).
+- **First-run guided tour** (`src/ui/guided-tour.ts`):
+  - eight steps; each rings a part of the screen (city summary, tools, time, panel buttons, overlays,
+    Settings) and says what it is for;
+  - the step on moving around names the keys as currently bound;
+  - Next / Back / Skip by mouse or touch, Enter or → / ← / Esc by keyboard, with focus on Next;
+  - shown on the very first visit before the tutorial checklist, and remembered (`tiny-city.tour`);
+  - replayable from **🧭 How to play** in the side panel and from Settings → Sound and help.
+- **A bug found on the way**: the global Escape handler (capture phase, phase 4) swallowed the Escape meant to
+  cancel a key change and closed Settings. It now leaves Escape alone while Settings waits for a key.
+- **Tests**: `tests/ui/a11y.test.ts` (7 tests):
+  - default keys complete and without clashes;
+  - key names by position, with Ctrl and Alt left alone;
+  - swapping, reserved keys, and Shift refused on camera keys;
+  - stored bindings repaired;
+  - the colour-vision distances above, against the old colours;
+  - a pattern for every state and a ramp rising in lightness;
+  - every tour step in three languages, with only known key placeholders.
+
+  Unit tests: 322 pass, 2 skipped. Fuzz at 800 rounds: 13 pass.
+- **Browser check** (`afshot.mjs`, 20 PASS; `docs/phase5/af-browser-check.txt`):
+  - the tour: on the first visit only; 8 steps by keyboard, each note inside the window and clear of its
+    ring; back, skip, remembered, replayed by mouse; inside an 820 × 620 window; in Japanese with the bound
+    keys;
+  - keyboard only: key 3, Shift + arrows and Enter placed a house, and the cursor was read out; the zoom key
+    and Space pause and resume worked;
+  - remapping: G → T for walk, T for the minimap swapped walk to N, Shift+I refused for a camera key, Tab
+    refused; the new N key started walking; reset;
+  - 150 % text with no clipping;
+  - high contrast at 10.5:1; reduced motion;
+  - regions, map summary and pressed states;
+  - axe on the main screen in both looks and on five sheets;
+  - no page errors.
+
+  QA sweep: 11 PASS (467 named controls). Input check: 10 PASS. Gamepad and touch check: 14 PASS.
+- **Screenshot**: `docs/phase5/af-access.jpg` (tour, high contrast, 150 % text, power overlay).
+- **Needs a person to test (not done here)**:
+  - NVDA or Narrator on the Surface: region names, the map summary and cursor read-out, and the tour dialog;
+  - remapping on a real keyboard layout (Japanese or Chinese IME on);
+  - the overlays with someone who has a colour-vision difference;
+  - high contrast and 150 % text on the Surface screen;
+  - the tour on a touch screen.
+- **Not done in AF**:
+  - the 3D map itself is not described tile by tile beyond the cursor;
+  - building and sheet text inside the canvas (signs, labels) is not read out;
+  - Windows high-contrast themes (`forced-colors`) are not specially styled, beyond what the browser does;
+  - captions cover sounds (phase 4) but not the music.

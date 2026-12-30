@@ -7,6 +7,7 @@ import type { Game } from "../game/game";
 import type { CityRenderer } from "../render/city-renderer";
 import { confirmBox } from "./modal";
 import { PALETTE, type Tool } from "./tools";
+import { actionFor, comboOf, keys } from "./keymap";
 import { blueprintOrigin, rotateBlueprint, type Blueprint } from "../game/blueprint";
 import { el } from "./hud";
 import { hasHours, hoursOf, isOpen } from "../game/hours";
@@ -32,6 +33,8 @@ export class BoardInput {
   onSaveBlueprint: (bp: Blueprint) => void = () => {};
   /** Phase 5, AE: the customise tool picked a tile (main opens the customiser for the building there). */
   onCustomise: (x: number, z: number) => void = () => {};
+  /** Phase 5, AF: the keyboard map cursor moved (main says what is there, for screen readers). */
+  onCursor: (x: number, z: number) => void = () => {};
   /** The chosen rectangle of the Select tool (inclusive corners). */
   selection: { x0: number; z0: number; x1: number; z1: number } | null = null;
   /** What the Stamp tool places, already turned by `stampTurns`. */
@@ -144,7 +147,7 @@ export class BoardInput {
   }
 
   private key(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     if (this.view.previewOn) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -166,6 +169,7 @@ export class BoardInput {
       const d = k === "arrowup" ? fwd : k === "arrowdown" ? [-fwd[0], -fwd[1]] : k === "arrowright" ? right : [-right[0], -right[1]];
       const n = this.game.city.size - 1;
       this.keyCursor = { x: Math.max(0, Math.min(n, c.x + d[0])), z: Math.max(0, Math.min(n, c.z + d[1])) };
+      this.onCursor(this.keyCursor.x, this.keyCursor.z);
       return;
     }
     if (this.keyCursor && k === "enter") {
@@ -185,19 +189,23 @@ export class BoardInput {
       this.setSelection(null);
       return;
     }
-    if (k === "r" && this.tool.type === "stamp" && this.stampBase) {
+    // Phase 5, AF: turning and tool keys come from Settings → Keys.
+    const action = actionFor(keys.map, comboOf(e));
+    const rotate = action === "rotate" || (action === null && k === "r" && e.shiftKey && keys.map.rotate === "R");
+    if (rotate && this.tool.type === "stamp" && this.stampBase) {
       this.stampTurns = (this.stampTurns + (e.shiftKey ? 3 : 1)) % 4;
       this.stamp = rotateBlueprint(this.stampBase, this.stampTurns);
       this.stampCheck = null;
       return;
     }
-    if (k === "r" && this.tool.type === "build") {
+    if (rotate && this.tool.type === "build") {
       this.manualRot = ((this.manualRot ?? this.autoRot) + 1) % 4;
       return;
     }
+    if (!action?.startsWith("tool:")) return;
     for (const g of PALETTE) {
       for (const b of g.buttons) {
-        if (b.key && b.key.toLowerCase() === k) {
+        if (`tool:${b.id}` === action) {
           const same = JSON.stringify(b.tool) === JSON.stringify(this.tool);
           this.setTool(same ? { type: "none" } : b.tool);
           return;

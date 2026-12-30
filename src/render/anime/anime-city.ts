@@ -708,7 +708,9 @@ export class AnimeCity {
     toonUniforms.uDow.value = ((game.clock.day % 7) + 7) % 7;
     const look = game.calendar.current;
     const L = this.atmosphere.update(hour, dt, camera, target, renderer, 1, look);
-    this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog, { petals: look.blossom, leaves: look.leafFall * 0.8 });
+    // With reduced motion the drifting petals and leaves are not shown (they would hang still in the air).
+    const drift = this.atmosphere.timeScale > 0 ? 1 : 0;
+    this.fx.update(dt * this.atmosphere.timeScale, target, look.rain, look.snow, look.fireworks, L.fog, { petals: look.blossom * drift, leaves: look.leafFall * 0.8 * drift });
     this.stats.shadowPasses = this.atmosphere.shadowPasses;
     this.exposure = this.atmosphere.exposure;
     this.signMat.color.setScalar(0.95 + L.glow * 0.5);

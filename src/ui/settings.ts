@@ -77,9 +77,11 @@ export interface Settings {
   resolution: number;
   /** Emoji icons, letter badges, or automatic (letters where this machine cannot draw an emoji). */
   icons: IconStyle;
+  /** Phase 5, AF: black panels, white text and borders, yellow focus and selection. */
+  highContrast: boolean;
 }
 
-const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true, icons: "auto", resolution: 1 };
+const DEFAULTS: Settings = { textScale: 1, reducedMotion: false, reduceFlashing: false, adaptive: true, icons: "auto", resolution: 1, highContrast: false };
 const RESOLUTIONS = [1, 0.9, 0.8, 0.7, 0.6];
 const ICON_STYLES: IconStyle[] = ["auto", "emoji", "letters"];
 const SCALES = [0.9, 1, 1.15, 1.3, 1.5];
@@ -96,6 +98,7 @@ export function loadSettings(): Settings {
       adaptive: typeof raw.adaptive === "boolean" ? raw.adaptive : !navigator.webdriver,
       icons: ICON_STYLES.includes(raw.icons) ? raw.icons : "auto",
       resolution: RESOLUTIONS.includes(raw.resolution) ? raw.resolution : 1,
+      highContrast: raw.highContrast === true || (raw.highContrast === undefined && matchMedia?.("(prefers-contrast: more)").matches === true),
     };
   } catch {
     return { ...DEFAULTS, adaptive: !navigator.webdriver };
@@ -208,7 +211,7 @@ export class SettingsSheet {
     });
     iconRow.append(el("span", {}, t("set.icons")), icons);
     disp.append(iconRow);
-    const check = (key: StringKey, field: "reducedMotion" | "reduceFlashing" | "adaptive", id: string) => {
+    const check = (key: StringKey, field: "reducedMotion" | "reduceFlashing" | "adaptive" | "highContrast", id: string) => {
       const lab = el("label", { class: "check" });
       const box = el("input", { type: "checkbox", id });
       box.checked = s[field];
@@ -232,6 +235,7 @@ export class SettingsSheet {
     diffRow.append(el("span", {}, t("diff.title")), diffSel);
     disp.append(diffRow, diffDesc);
     check("set.reducedMotion", "reducedMotion", "set-motion");
+    check("set.highContrast", "highContrast", "set-contrast");
     check("set.reduceFlashing", "reduceFlashing", "set-flash");
     check("set.adaptive", "adaptive", "set-adaptive");
     // With automatic quality off, the player picks the resolution (phase 4, O).

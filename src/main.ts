@@ -12,6 +12,8 @@ import { Tours } from "./ui/tours";
 import { Soundscape, loadSound } from "./ui/audio";
 import { CATEGORIES } from "./ui/mixer";
 import { BUTTON_NAMES, PAD_ACTIONS, conflicts, parseBindings, saveBindings } from "./ui/pad-map";
+import { PALETTE } from "./ui/tools";
+import { DEFAULT_KEYS, HELD_ACTIONS, KEY_ACTIONS, actionFor, assign, comboOf, conflicts as keyConflicts, heldKey, keys, loadKeys, saveKeys, setKeys, type KeyAction } from "./ui/keymap";
 import { Tutorial } from "./ui/tutorial";
 import { GamepadInput } from "./ui/gamepad";
 import { PackEditor } from "./ui/pack-editor";
@@ -47,6 +49,8 @@ import { StatsSheet } from "./ui/stats-sheet";
 import { JournalSheet } from "./ui/journal-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 import { Customiser } from "./ui/customiser";
+import { GuidedTour } from "./ui/guided-tour";
+import { isWater } from "./game/terrain";
 import { KitEditor } from "./ui/kit-editor";
 
 // Emoji in labels fall back to plain symbols where this machine has no emoji font (phase 4, L4).
@@ -228,6 +232,8 @@ hud.addSideButton("dash.open", () => {
 }, "open-dashboard");
 const settingsSheet = new SettingsSheet(game, loadSettings(), (st) => {
   document.body.style.setProperty("--ui-scale", String(st.textScale));
+  document.body.classList.toggle("high-contrast", st.highContrast);
+  document.body.classList.toggle("reduced-motion", st.reducedMotion);
   view.setAccessibility(st.reducedMotion, st.reduceFlashing);
   view.setManualScale(st.resolution);
   view.setAdaptive(st.adaptive);
@@ -460,10 +466,123 @@ settingsSheet.extra.push(() => {
     settingsSheet.toggle(false);
     tutorial.start(true);
   });
-  sec.append(lab, cats, cc, el("div", { class: "note" }, t("sound.note")), el("div", { class: "note" }, t("sound.unheard")), tut, el("div", { class: "note" }, t("keys.help")));
+  // Phase 5, AF: the guided tour again.
+  const tourAgain = el("button", { id: "tour-replay" }, t("tour.replay"));
+  tourAgain.addEventListener("click", () => {
+    settingsSheet.toggle(false);
+    tour.start();
+  });
+  sec.append(lab, cats, cc, el("div", { class: "note" }, t("sound.note")), el("div", { class: "note" }, t("sound.unheard")), tut, tourAgain, el("div", { class: "note" }, t("keys.help")));
   return sec;
 });
 const tutorial = new Tutorial(game);
+const tour = new GuidedTour();
+hud.addSideButton("tour.open", () => tour.start(), "open-tour");
+// The map for screen readers: a focusable, named view with a description kept up to date, and what is under the
+// keyboard cursor said as it moves (Shift + arrows).
+const mapCanvas = view.renderer.domElement;
+mapCanvas.setAttribute("tabindex", "0");
+mapCanvas.setAttribute("role", "application");
+mapCanvas.setAttribute("aria-describedby", "view-summary");
+const viewSummary = el("div", { id: "view-summary", class: "sr-only" });
+const cursorLive = el("div", { id: "cursor-live", class: "sr-only", role: "status", "aria-live": "polite" });
+document.body.append(viewSummary, cursorLive);
+const describeTile = (x: number, z: number): string => {
+  const c = game.city;
+  if (!c.inBounds(x, z)) return "";
+  const i = c.index(x, z);
+  const b = c.buildingAt(x, z);
+  const what = b ? kindName(b.kind) : c.roads[i] ? t("a11y.road") : c.ways[i] === 1 ? t("a11y.path") : c.ways[i] ? t("a11y.rail") : isWater(c.terrain.tiles[i]) ? t("a11y.water") : c.trees[i] ? t("a11y.tree") : c.zones[i] ? t(`a11y.zone${c.zones[i]}` as StringKey) : t("a11y.ground");
+  return t("a11y.tile", { x, z, what, place: districtName(c.districtName(x, z)) });
+};
+input.onCursor = (x, z) => (cursorLive.textContent = describeTile(x, z));
+let summaryTimer = 0;
+const updateSummary = (dt: number) => {
+  summaryTimer -= dt;
+  if (summaryTimer > 0) return;
+  summaryTimer = 2;
+  mapCanvas.setAttribute("aria-label", t("a11y.map"));
+  const tg = view.controls.target;
+  const place = districtName(game.city.districtName(Math.floor(tg.x), Math.floor(tg.z)));
+  viewSummary.textContent = t("a11y.summary", { place, time: game.clock.label(), day: game.clock.day + 1, weather: t(`weather.${game.calendar.current.weather}` as StringKey), pop: game.sim.population });
+};
+// Phase 5, AF: key bindings. The renderer reads the held camera keys; the HUD shows each tool's key.
+keys.listeners.push(() => {
+  for (const a of HELD_ACTIONS) (view.heldKeys as Record<string, string>)[a] = heldKey(keys.map[a]);
+  hud.setToolKeys((id) => keys.map[`tool:${id}`] ?? "");
+});
+setKeys(loadKeys());
+/** The name of an action in the player's language. */
+const actionName = (a: KeyAction): string => (a.startsWith("tool:") ? t(PALETTE.flatMap((g) => g.buttons).find((b) => `tool:${b.id}` === a)!.label) : t(`keys.a.${a}` as StringKey));
+settingsSheet.extra.push(() => {
+  const sec = el("section", { id: "key-settings" });
+  sec.append(el("h2", {}, t("keys.title")), el("div", { class: "note" }, t("keys.note")));
+  // The last message is kept across re-renders (a change re-renders Settings).
+  const status = el("div", { class: "note", id: "key-status", role: "status", "aria-live": "polite" }, keyMessage);
+  const say = (m: string) => {
+    keyMessage = m;
+    status.textContent = m;
+  };
+  let waiting: { action: KeyAction; button: HTMLButtonElement } | null = null;
+  const arm = (on: boolean) => {
+    keyCapturing = on;
+    if (on) window.addEventListener("keydown", capture, true);
+    else window.removeEventListener("keydown", capture, true);
+  };
+  const show = () => {
+    const c = keyConflicts(keys.map);
+    if (c.length) say(t("keys.conflict", { list: c.map((g) => g.map(actionName).join(" + ")).join("; ") }));
+  };
+  const capture = (e: KeyboardEvent) => {
+    if (!waiting) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const w = waiting;
+    if (e.key === "Escape") {
+      waiting = null;
+      arm(false);
+      w.button.textContent = keys.map[w.action] || t("keys.none");
+      say(t("keys.cancelled"));
+      return;
+    }
+    const combo = comboOf(e);
+    if (combo === null || /^(Shift|Control|Alt|Meta)$/.test(e.key)) return;
+    const r = assign(keys.map, w.action, combo);
+    if (!r.ok) {
+      say(t(r.reason === "shift" ? "keys.noShift" : "keys.reserved", { key: r.reason === "shift" ? combo.replace(/^Shift\+/, "") : combo }));
+      return;
+    }
+    waiting = null;
+    arm(false);
+    setKeys(r.map);
+    saveKeys(r.map);
+    say(r.swapped ? t("keys.swapped", { action: actionName(w.action), key: combo, other: actionName(r.swapped), otherKey: r.map[r.swapped] || t("keys.none") }) : t("keys.set", { action: actionName(w.action), key: combo }));
+    settingsSheet.refresh();
+  };
+  const list = el("div", { id: "key-list" });
+  for (const a of KEY_ACTIONS) {
+    const row = el("div", { class: "kv" });
+    const b = el("button", { id: `key-${a.replace(":", "-")}`, "aria-label": t("keys.change", { action: actionName(a), key: keys.map[a] || t("keys.none") }) }, keys.map[a] || t("keys.none"));
+    b.addEventListener("click", () => {
+      if (waiting) arm(false);
+      waiting = { action: a, button: b };
+      b.textContent = t("keys.press");
+      say(t("keys.pressFor", { action: actionName(a) }));
+      arm(true);
+    });
+    row.append(el("span", {}, actionName(a)), b);
+    list.append(row);
+  }
+  const reset = el("button", { id: "key-reset" }, t("keys.reset"));
+  reset.addEventListener("click", () => {
+    setKeys({ ...DEFAULT_KEYS });
+    saveKeys(keys.map);
+    settingsSheet.refresh();
+  });
+  sec.append(status, list, reset, el("div", { class: "note" }, t("keys.fixed")));
+  show();
+  return sec;
+});
 const pad = new GamepadInput(game, view, {
   clickCentre: () => {
     const r = view.renderer.domElement.getBoundingClientRect();
@@ -641,27 +760,41 @@ hud.addSideButton("journal.open", () => journalSheet.toggle(), "open-journal");
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+  // Phase 5, AF: these keys come from Settings → Keys (keymap.ts); Esc, Space while walking and Alt+digits stay.
+  const action = actionFor(keys.map, comboOf(e));
+  const free = !view.previewOn;
   if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
     if (places.jump(Number(e.code.slice(5)) - 1)) e.preventDefault();
-  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "n" && !view.previewOn) {
-    minimap.toggle();
-  } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "p" && !view.previewOn) {
-    e.preventDefault();
-    photo.toggle();
   } else if (e.key === "Escape" && photo.active) {
     photo.toggle(false);
-  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "g" && !view.previewOn) {
-    setWalk(!game.player.active);
   } else if (e.key === "Escape" && game.player.active) {
     setWalk(false);
   } else if (e.key === " " && game.player.active) {
     e.preventDefault();
     game.interact();
-  } else if (!e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f" && !view.previewOn) {
+  } else if (action === "minimap" && free) {
+    minimap.toggle();
+  } else if (action === "photo" && free) {
+    e.preventDefault();
+    photo.toggle();
+  } else if (action === "walk" && free) {
+    setWalk(!game.player.active);
+  } else if (action === "places" && free) {
     e.preventDefault();
     places.toggle();
+  } else if (action === "pause" && !(e.target instanceof HTMLButtonElement)) {
+    // Pause, and back to the speed it had.
+    e.preventDefault();
+    if (game.clock.speedIndex > 0) {
+      resumeSpeed = game.clock.speedIndex;
+      game.setClockSpeed(0);
+    } else game.setClockSpeed(resumeSpeed || 1);
   }
 });
+let resumeSpeed = 1;
+/** True while Settings → Keys waits for a key (the global Escape handler then leaves Escape to it). */
+let keyCapturing = false;
+let keyMessage = "";
 const library = new BlueprintLibrary();
 library.onUse = (bp) => input.useBlueprint(bp);
 input.onOpenLibrary = () => library.toggle();
@@ -717,7 +850,9 @@ try {
     if (r.ok) view.setView(r.view);
   } else {
     game.message = { ok: true, message: "Welcome! Pick a tool on the left, or press Auto-grow to see a whole city." };
-    tutorial.start();
+    // Phase 5, AF: a new player gets the guided tour first, then the tutorial checklist.
+    if (tutorial.isNew && GuidedTour.due()) tour.start(() => tutorial.start());
+    else tutorial.start();
   }
 } catch {
   game.message = { ok: false, message: "This browser blocks storage, so the city cannot be saved." };
@@ -731,7 +866,7 @@ let viewSaveTimer = 0;
 // Escape closes the sheet on top even when the focus is on the map (phase 4, P: before, only a sheet with focus
 // inside it closed). The newest visible sheet is closed through its own close button; the tool is left alone.
 window.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (e.key !== "Escape" || e.defaultPrevented || keyCapturing) return;
   // A confirmation box above the sheet takes the key itself.
   if (document.getElementById("modal")?.style.display === "flex") return;
   const open = [...document.querySelectorAll<HTMLElement>(".sheet")].filter((s) => s.style.display !== "none" && s.getClientRects().length > 0);
@@ -790,6 +925,7 @@ function frame(now: number): void {
   tours.update(dt);
   pad.update(dt);
   tutorial.update();
+  updateSummary(dt);
   sound.update(dt, view.viewDistance, game.player.active);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;

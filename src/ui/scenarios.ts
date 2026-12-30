@@ -272,7 +272,7 @@ export class ScenarioSheet {
     field(t("sc.money"), money);
     d.objectives.forEach((o, i) => {
       const r = el("div", { class: "row wrap goal" });
-      const type = el("select") as HTMLSelectElement;
+      const type = el("select", { "aria-label": t("sc.goalType", { n: i + 1 }) }) as HTMLSelectElement;
       for (const ty of OBJECTIVE_TYPES) type.append(el("option", { value: ty }, t(`sc.type.${ty}` as StringKey)));
       type.value = o.type;
       type.addEventListener("change", () => {
@@ -284,14 +284,14 @@ export class ScenarioSheet {
       });
       r.append(type);
       if (o.type === "kind") {
-        const k = el("select") as HTMLSelectElement;
+        const k = el("select", { "aria-label": t("kit.kind") }) as HTMLSelectElement;
         for (const kind of BUILDING_KINDS) if (kind !== "myhouse") k.append(el("option", { value: kind }, kindName(kind)));
         k.value = o.kind ?? "park";
         k.addEventListener("change", () => (o.kind = k.value as BuildingKind));
         r.append(k);
       }
       if (o.type === "coverage") {
-        const sv = el("select") as HTMLSelectElement;
+        const sv = el("select", { "aria-label": t("sc.type.coverage") }) as HTMLSelectElement;
         for (const s of SERVICE_TYPES) sv.append(el("option", { value: s }, t(`svc.${s}` as StringKey)));
         sv.value = o.service ?? "parks";
         sv.addEventListener("change", () => (o.service = sv.value as ServiceType));

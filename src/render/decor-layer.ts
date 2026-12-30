@@ -14,6 +14,7 @@ import { hasHours } from "../game/hours";
 import { hoursBasicMaterial, hoursCode } from "./hours-code";
 import { DISTRICTS } from "../game/districts";
 import { hash2 } from "../game/rng";
+import { TROUBLE_COLOURS, hex } from "./palette";
 
 const RANGE = 70;
 /** Decorations reach further than signs so their edge is far off in the default view. */
@@ -105,8 +106,11 @@ export class DecorLayer {
   private neon: THREE.InstancedMesh;
   private signHours: THREE.InstancedBufferAttribute;
   private neonHours: THREE.InstancedBufferAttribute;
-  /** Markers over buildings with a trouble (phase 3, G): orange for fire, blue for water, yellow for power. */
-  private markers: THREE.InstancedMesh;
+  /**
+   * Markers over buildings with a trouble (phase 3, G). Phase 5, AF: a shape each as well as a colour (safe for
+   * colour vision): a flame (upright cone) for fire, a drop (ball with a point) for water, a diamond for power.
+   */
+  private markers: Record<"fire" | "water" | "powerCut", THREE.InstancedMesh>;
   private markerKey = "";
   /** Counts shown (for checks). */
   shown = { signs: 0, decor: 0 };
@@ -139,8 +143,13 @@ export class DecorLayer {
     this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     this.neonHours = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
     this.neon.geometry.setAttribute("aHours", this.neonHours);
-    this.markers = inst(new THREE.OctahedronGeometry(0.22).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    this.group.add(this.signs, this.neon, ...Object.values(this.decor), this.markers);
+    const mark = (g: THREE.BufferGeometry, c: number) => inst(g, new THREE.MeshBasicMaterial({ color: c }));
+    this.markers = {
+      fire: mark(new THREE.ConeGeometry(0.2, 0.55, 6).translate(0, 0.1, 0), hex(TROUBLE_COLOURS.fire)),
+      water: mark(merge([new THREE.SphereGeometry(0.18, 10, 8), new THREE.ConeGeometry(0.13, 0.26, 10).translate(0, 0.25, 0)]), hex(TROUBLE_COLOURS.water)),
+      powerCut: mark(new THREE.OctahedronGeometry(0.22).scale(0.7, 1.6, 0.7), hex(TROUBLE_COLOURS.powerCut)),
+    };
+    this.group.add(this.signs, this.neon, ...Object.values(this.decor), ...Object.values(this.markers));
   }
 
   /** Markers for troubles: x, z, height of the roof, kind. */
@@ -149,16 +158,18 @@ export class DecorLayer {
     if (key === this.markerKey) return;
     this.markerKey = key;
     const m = new THREE.Matrix4();
-    const c = new THREE.Color();
-    list.forEach((t, i) => {
+    const n = { fire: 0, water: 0, powerCut: 0 };
+    for (const t of list) {
+      const k = t.kind === "fire" ? "fire" : t.kind === "powerCut" ? "powerCut" : "water";
       m.makeTranslation(t.x, t.y + 0.7, t.z);
-      this.markers.setMatrixAt(i, m);
-      this.markers.setColorAt(i, c.set(t.kind === "fire" ? 0xff7030 : t.kind === "powerCut" ? 0xffe040 : 0x40a8ff));
-    });
-    this.markers.count = list.length;
-    this.markers.visible = list.length > 0;
-    this.markers.instanceMatrix.needsUpdate = true;
-    this.markers.instanceColor!.needsUpdate = true;
+      this.markers[k].setMatrixAt(n[k]++, m);
+    }
+    for (const k of ["fire", "water", "powerCut"] as const) {
+      const mk = this.markers[k];
+      mk.count = n[k];
+      mk.visible = n[k] > 0;
+      mk.instanceMatrix.needsUpdate = true;
+    }
   }
 
   update(city: City, target: THREE.Vector3, _hour: number, day: number, dayOfYear: number, night: number, look?: DecorSeason): void {

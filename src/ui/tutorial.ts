@@ -36,6 +36,11 @@ export class Tutorial {
     onLangChange(() => this.render());
   }
 
+  /** True for a player who has never seen it (phase 5, AF: the guided tour comes first for them). */
+  get isNew(): boolean {
+    return this.step === -2;
+  }
+
   /** Start for a new player (called when there was no save) or again from Settings. */
   start(force = false): void {
     if (this.step === -2 || force) {
