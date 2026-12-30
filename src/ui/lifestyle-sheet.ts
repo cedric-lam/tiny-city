@@ -8,7 +8,7 @@ import {
 } from "../game/lifestyle";
 import { inviteText } from "./dashboard";
 import { el, LEVEL_NAMES } from "./hud";
-import { getLang, onLangChange, t, translateMessage, type StringKey } from "./i18n";
+import { getLang, joinList, onLangChange, t, translateMessage, type StringKey } from "./i18n";
 import { dateLabel } from "./settings";
 
 const TABS = ["work", "home", "garden", "people", "hobbies", "retire"] as const;
@@ -110,7 +110,7 @@ export class LifestyleSheet {
       sel.addEventListener("change", () => this.act(S.chooseCrop(sel.value as Crop)));
       lab.append(el("span", {}, t("lifestyle.seeds")), sel);
       sec.append(lab);
-      line(t("lifestyle.inSeason", { crops: S.inSeason(day).map((c) => t(`lifestyle.crop.${c}` as StringKey)).join(", ") }), "dim");
+      line(t("lifestyle.inSeason", { crops: joinList(S.inSeason(day).map((c) => t(`lifestyle.crop.${c}` as StringKey))) }), "dim");
       line(t("lifestyle.gardenEarned", { money: money(S.gardenEarned) }), "dim");
       sec.append(el("h3", {}, "🐾"));
       const sp = g.activities.pet;
@@ -127,14 +127,14 @@ export class LifestyleSheet {
         const r = el("div", { class: "row wrap" });
         for (const c of ["feed", "walk", "play"] as PetCare[]) if (c !== "walk" || sp === "dog") button(r, t(`lifestyle.care.${c}` as StringKey), () => this.act(S.care(c, day)), S.pet.cared[c] === day, `mylife-care-${c}`);
         sec.append(r);
-        line(S.pet.tricks ? t("lifestyle.tricks", { list: TRICKS.slice(0, S.pet.tricks).map((k) => t(`lifestyle.trick.${k}` as StringKey)).join(", ") }) : t("lifestyle.noTricks"), "dim");
+        line(S.pet.tricks ? t("lifestyle.tricks", { list: joinList(TRICKS.slice(0, S.pet.tricks).map((k) => t(`lifestyle.trick.${k}` as StringKey))) }) : t("lifestyle.noTricks"), "dim");
       }
     } else if (this.tab === "people") {
       const rs = g.life.residents;
       const tiers: [string, (f: number) => boolean][] = [["best", (f) => f >= 80], ["close", (f) => f >= 50 && f < 80], ["friend", (f) => f >= 20 && f < 50], ["acq", (f) => f < 20]];
       for (const [k, test] of tiers) {
         const names = rs.filter((r) => test(r.friendship)).map((r) => r.name);
-        line(t("lifestyle.tierLine", { tier: t(`lifestyle.tier.${k}` as StringKey), n: names.length, names: names.slice(0, 12).join(", ") || t("lifestyle.nobody") }));
+        line(t("lifestyle.tierLine", { tier: t(`lifestyle.tier.${k}` as StringKey), n: names.length, names: joinList(names.slice(0, 12)) || t("lifestyle.nobody") }));
       }
       sec.append(el("h3", {}, t("lifestyle.invites")));
       if (!S.invites.length) line(t("lifestyle.noInvites"), "dim");

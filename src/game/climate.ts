@@ -79,6 +79,17 @@ export class Climate implements GameSystem {
   private news: { key: string; vars: Record<string, string | number> }[] = [];
   /** Set by the game. */
   baseWeather: (day: number) => Weather = () => "clear";
+  /** Phase 6, AM (set by the game from the ecology): buildings kept dry by drainage or wetlands; extra clean
+   *  capacity (rooftop solar) and a boost to built clean power (batteries); a change in emissions (waste,
+   *  heat pumps); the heating cost factor in a cold snap; extra cooling (trees, less heat island); a nature
+   *  bonus (wildlife corridors, gardens). */
+  keptDry: (b: { x: number; z: number; w: number; d: number }) => boolean = () => false;
+  extraClean: () => number = () => 0;
+  cleanBoost: () => number = () => 1;
+  emissionsDelta: () => number = () => 0;
+  heatingFactor: () => number = () => 1;
+  coolingBonus: () => number = () => 0;
+  natureBonus: () => number = () => 0;
   dayOfYear: (day: number) => number = (d) => d % 365;
   carShare: () => number = () => 1;
 
@@ -138,20 +149,21 @@ export class Climate implements GameSystem {
   daily(day: number): void {
     const c = this.city, s = this.sim;
     // Energy: clean first, gas fills the rest. Regional power counts as clean.
-    let clean = s.importedCapacity.power ?? 0, gas = 0;
+    let clean = 0, gas = 0;
     for (const b of c.buildings.values()) {
       const cap = CATALOG[b.kind].service?.type === "power" ? CATALOG[b.kind].service!.capacity ?? 0 : 0;
       if (!cap) continue;
       if (b.kind === "gasplant") gas += cap;
       else clean += cap;
     }
+    clean = (clean + this.extraClean()) * this.cleanBoost() + (s.importedCapacity.power ?? 0);
     this.cleanCapacity = clean;
     this.gasCapacity = gas;
     this.powerDemand = s.population;
     const fromGas = Math.max(0, Math.min(gas, this.powerDemand - clean));
     this.cleanShare = this.powerDemand > 0 ? Math.min(1, Math.max(0, 1 - fromGas / this.powerDemand)) : 1;
     // Emissions a day: 1 per 1,000 residents on gas power, 0.6 per 1,000 residents at today's car share.
-    this.emissions = Math.round((fromGas / 1000 + (s.population / 1000) * this.carShare() * 0.6) * 10) / 10;
+    this.emissions = Math.max(0, Math.round((fromGas / 1000 + (s.population / 1000) * this.carShare() * 0.6 + this.emissionsDelta()) * 10) / 10);
     // Stress rises slowly with emissions above 4 a day and falls slowly below (a clean town of 5,000 stays calm;
     // a gas-powered one reaches 50 % in about four months).
     this.stress = Math.min(1, Math.max(0, this.stress + this.emissions * 0.001 - 0.004));
@@ -170,7 +182,7 @@ export class Climate implements GameSystem {
     if (e === "storm") this.storm(day);
     else if (e === "heatwave") this.heat(day);
     else if (e === "coldsnap") {
-      s.climateCost = Math.round(s.population * 0.02);
+      s.climateCost = Math.round(s.population * 0.02 * this.heatingFactor());
       if (sp!.start === day) this.records.push({ day, kind: e, flooded: 0, protectedBy: 0 });
     }
     if (this.records.length > 12) this.records.splice(0, this.records.length - 12);
@@ -193,7 +205,7 @@ export class Climate implements GameSystem {
         for (let x = b.x - reach; x < b.x + b.w + reach && near < 0; x++) if (c.inBounds(x, z) && isWater(c.tile(x, z))) near = z * size + x;
       if (near < 0) continue;
       const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
-      if (walls.some(([wx, wz]) => Math.abs(wx - cx) + Math.abs(wz - cz) <= FLOOD_WALL_REACH)) {
+      if (walls.some(([wx, wz]) => Math.abs(wx - cx) + Math.abs(wz - cz) <= FLOOD_WALL_REACH) || this.keptDry(b)) {
         this.saved++;
         continue;
       }
@@ -202,7 +214,10 @@ export class Climate implements GameSystem {
       for (let z = b.z - 1; z <= b.z + b.d; z++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (c.inBounds(x, z) && !isWater(c.tile(x, z))) tiles.add(z * size + x);
     }
     this.floodTiles = [...tiles].slice(0, 600);
-    s.climateCost = this.flooded.length * FLOOD_REPAIR;
+    // Phase 6, AM: recovery is always possible. Repairs are capped at a quarter of a day's income (at least
+    // 300), and a town already in debt gets regional aid for them.
+    s.climateCost = repairBill(this.flooded.length * FLOOD_REPAIR, s.income, s.money);
+    if (this.flooded.length && s.money < 0) this.news.push({ key: "news.floodAid", vars: {} });
     const homesTotal = [...c.buildings.values()].filter((b) => CATALOG[b.kind].residents > 0).length;
     s.climateHappiness = -Math.min(0.05, homesTotal ? (homes / homesTotal) * 0.4 : 0);
     this.records.push({ day, kind: "storm", flooded: this.flooded.length, protectedBy: this.saved });
@@ -218,7 +233,7 @@ export class Climate implements GameSystem {
     for (let i = 0; i < c.trees.length; i++) if (c.trees[i]) trees++;
     const land = Math.max(1, c.size * c.size * 0.5);
     const hasLibrary = [...c.buildings.values()].some((b) => b.kind === "library");
-    this.cooling = Math.min(1, s.serviceShare.parks * 0.35 + Math.min(0.25, (trees / land) * 2) + (s.policies.greenRoofs ? 0.2 : 0) + (s.policies.coolingCentres && hasLibrary ? 0.25 : 0));
+    this.cooling = Math.min(1, this.coolingBonus() + s.serviceShare.parks * 0.35 + Math.min(0.25, (trees / land) * 2) + (s.policies.greenRoofs ? 0.2 : 0) + (s.policies.coolingCentres && hasLibrary ? 0.25 : 0));
     s.climateHappiness = -0.04 * (1 - this.cooling);
     s.climateCost = Math.round(s.population * 0.01);
     if (this.spellOn(day)?.start === day) this.records.push({ day, kind: "heatwave", flooded: 0, protectedBy: 0 });
@@ -277,7 +292,7 @@ export class Climate implements GameSystem {
     }
     landTiles = Math.max(1, landTiles);
     const v = 0.15 + (trees / landTiles) * 2.2 + Math.min(0.15, parks * 0.01) + Math.min(0.3, reserves * 0.08) + (water > 0 ? 0.06 : 0) - s.avgPollution * 0.6 - (built / landTiles) * 0.5;
-    return Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+    return Math.round(Math.min(1, Math.max(0, v + this.natureBonus())) * 1000) / 1000;
   }
 
   private seasonNotes(day: number): void {
@@ -352,4 +367,10 @@ export class Climate implements GameSystem {
     this.news = [];
     if (this.sim) this.sim.climateHappiness = this.sim.climateCost = 0;
   }
+}
+
+/** A flood's repair bill after the recovery rule (phase 6, AM): capped, and nothing for a town in debt. */
+export function repairBill(raw: number, income: number, money: number): number {
+  if (money < 0) return 0;
+  return Math.min(raw, Math.max(300, Math.round(income * 0.25)));
 }

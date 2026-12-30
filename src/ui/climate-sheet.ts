@@ -3,7 +3,9 @@
 // past storms and heatwaves. All text from i18n.
 import type { Game } from "../game/game";
 import { el } from "./hud";
-import { onLangChange, t, type StringKey } from "./i18n";
+import { districtName, joinList, onLangChange, t, type StringKey } from "./i18n";
+import { DISTRICTS } from "../game/districts";
+import { BATTERY_COST, DRAINAGE_COST, ENERGY_CHOICES, GARDEN_COST, GARDEN_UPKEEP, HEATPUMP_COST, PROGRAMME_TREES, ROOFTOP_COST, SORTING, TREE_COST, type Sorting } from "../game/ecology";
 import type { PolicyId } from "../game/sim";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -132,6 +134,7 @@ export class ClimateSheet {
     pl.append(el("div", { class: "note" }, t("climate.placesNote")));
 
     for (const f of this.extra) f(b);
+    this.ecology(section, bar);
 
     // History.
     const hi = section("climate.history", "climate-history");
@@ -142,4 +145,97 @@ export class ClimateSheet {
     }
     hi.append(el("div", { class: "note" }, t("climate.modelNote")));
   }
+
+  /** Phase 6, AM: the climate report, water and floods, heat and trees, corridors, gardens, waste, energy. */
+  private ecology(section: (key: StringKey, id: string) => HTMLElement, bar: (parent: HTMLElement, label: string, v: number, low?: boolean) => void): void {
+    const g = this.game, E = g.ecology, R = E.report, C = g.climate, s = g.sim;
+    const act = (r: { ok: boolean; message: string }) => {
+      g.message = r;
+      this.render();
+    };
+    const button = (parent: HTMLElement, id: string, label: string, on: () => void, disabled = false) => {
+      const x = el("button", { id }, label) as HTMLButtonElement;
+      x.disabled = disabled;
+      x.addEventListener("click", on);
+      parent.append(x);
+    };
+    const check = (parent: HTMLElement, id: string, label: string, value: boolean, on: (v: boolean) => void) => {
+      const lab = el("label", { class: "check" });
+      const box = el("input", { type: "checkbox", id }) as HTMLInputElement;
+      box.checked = value;
+      box.addEventListener("change", () => on(box.checked));
+      lab.append(box, el("span", {}, label));
+      parent.append(lab);
+    };
+    const name = (d: number) => districtName(DISTRICTS[d].name);
+    const rep = section("eco.report", "eco-report");
+    rep.append(el("div", {}, R.good.length ? t("eco.goingWell", { list: joinList(R.good.map((k) => t(`eco.good.${k}` as StringKey))) }) : t("eco.goingWellNone")));
+    if (R.tip) rep.append(el("div", { class: "wish" }, t("eco.tryThis", { tip: t(`eco.tip.${R.tip}` as StringKey) })));
+    rep.append(el("div", { class: "note" }, t("eco.gentle")));
+
+    const wa = section("eco.water", "eco-water");
+    bar(wa, t("eco.river"), R.riverLevel, R.riverLevel >= 0.6);
+    if (E.riverFlooded.length) wa.append(el("div", { class: "bad" }, t("eco.riverToday", { n: E.riverFlooded.length })));
+    const prone = E.floodProne();
+    wa.append(el("div", { class: "dim" }, E.drained.size ? t("eco.drained", { list: joinList([...E.drained].map(name)) }) : t("eco.noDrainage")));
+    const r1 = el("div", { class: "row wrap" });
+    for (const d of prone) button(r1, `eco-drain-${d}`, t("eco.drain", { place: name(d), cost: fmt(DRAINAGE_COST) }), () => act(E.buildDrainage(d)), !s.free && s.money < DRAINAGE_COST);
+    wa.append(r1, el("div", { class: "note" }, t("eco.waterNote")));
+
+    const he = section("eco.heat", "eco-heat");
+    bar(he, t("eco.heatLevel"), R.heat, R.heat >= 0.5);
+    if (R.hottest !== null) he.append(el("div", { class: "dim" }, t("eco.hottest", { place: name(R.hottest) })));
+    const r2 = el("div", { class: "row wrap" });
+    button(r2, "eco-plant", t("eco.plant", { n: 20, cost: fmt(20 * TREE_COST) }), () => {
+      const n = E.plantTrees(20);
+      g.message = { ok: n > 0, message: n ? `Planted ${n} street trees in the hottest streets.` : "No free ground for trees in the hottest streets." };
+      this.render();
+    });
+    button(r2, "eco-heatmap", t("eco.showHeat"), () => {
+      const ov = document.getElementById("overlay") as HTMLSelectElement | null;
+      if (ov) {
+        ov.value = "heat";
+        ov.dispatchEvent(new Event("change"));
+      }
+    });
+    he.append(r2);
+    check(he, "eco-programme", t("eco.programme", { n: PROGRAMME_TREES }), E.programme, (v) => act(E.setProgramme(v)));
+    he.append(el("div", { class: "dim" }, t("eco.planted", { n: fmt(E.treesPlanted) })));
+
+    const co = section("eco.corridors", "eco-corridors");
+    bar(co, t("eco.connected"), R.corridor, R.corridor < 0.3);
+    co.append(el("div", { class: "dim" }, t("eco.patches", { n: R.patches, tiles: fmt(R.greenTiles) })));
+    const r3 = el("div", { class: "row wrap" });
+    button(r3, "eco-corridor", t("eco.plantCorridor", { cost: TREE_COST }), () => {
+      const r = E.plantCorridor();
+      g.message = { ok: r.planted > 0, message: r.planted ? `Planted a wildlife corridor of ${r.planted} trees.` : "No gap to plant between the green patches." };
+      this.render();
+    }, R.patches < 2);
+    co.append(r3, el("div", { class: "note" }, t("eco.corridorNote")));
+
+    const ga = section("eco.gardens", "eco-gardens");
+    ga.append(el("div", { class: "dim" }, E.gardens.size ? t("eco.gardenList", { list: joinList([...E.gardens].map(name)) }) : t("eco.noGardens")));
+    const r4 = el("div", { class: "row wrap" });
+    const c = g.city;
+    for (const d of DISTRICTS.map((x) => x.id)) {
+      if (E.gardens.has(d) || ![...c.buildings.values()].some((b) => (b.kind === "park" || b.kind === "plaza") && c.terrain.district[c.index(b.x, b.z)] === d)) continue;
+      button(r4, `eco-garden-${d}`, t("eco.startGarden", { place: name(d), cost: fmt(GARDEN_COST) }), () => act(E.startGarden(d)), !s.free && s.money < GARDEN_COST);
+    }
+    ga.append(r4, el("div", { class: "note" }, t("eco.gardenNote", { upkeep: GARDEN_UPKEEP })));
+
+    const ws = section("eco.waste", "eco-waste");
+    const lab = el("label", { class: "slider" });
+    const sel = el("select", { id: "eco-sorting", "aria-label": t("eco.sorting") }) as HTMLSelectElement;
+    for (const v of SORTING) sel.append(el("option", { value: v }, t(`eco.sort.${v}` as StringKey)));
+    sel.value = E.sorting;
+    sel.addEventListener("change", () => act(E.setSorting(sel.value as Sorting)));
+    lab.append(el("span", {}, t("eco.sorting")), sel);
+    ws.append(lab, el("div", { class: "dim" }, t("eco.wasteLine", { waste: fmt(R.waste), recycled: fmt(R.recycled), pct: R.waste ? Math.round((R.recycled / R.waste) * 100) : 0, income: fmt(s.ecologyIncome) })));
+    if (![...c.buildings.values()].some((b) => b.kind === "recycling")) ws.append(el("div", { class: "bad" }, t("eco.needRecycling")));
+
+    const en = section("eco.energy", "eco-energy");
+    for (const k of ENERGY_CHOICES) check(en, `eco-energy-${k}`, t(`eco.energy.${k}` as StringKey, { cost: fmt(k === "batteries" ? BATTERY_COST : k === "rooftop" ? ROOFTOP_COST : HEATPUMP_COST) }), E.energy[k], (v) => act(E.setEnergy(k, v)));
+    en.append(el("div", { class: "dim" }, t("climate.clean") + " " + pct(C.cleanShare)));
+  }
+
 }

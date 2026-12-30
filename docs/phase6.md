@@ -341,3 +341,94 @@ The Transit sheet has a new **Getting around** section, and there is a **🚲 Cy
 - **Not done in AL**: cyclists do not choose cycle-lane streets (they wander as before, only more of them);
   vans do not deliver to specific shop stock; ferries have no on-screen departure board at the pier; the
   commute estimate is not an origin–destination model, and no commute flow lines are drawn on the map.
+
+## Checkpoint AM — nature and climate 2 (done, with the limits listed)
+`src/game/ecology.ts` hooks into the phase 4 climate model through seven small callbacks: dry buildings,
+extra clean power, a battery boost, an emissions change, the heating factor, extra cooling and a nature
+bonus. The Climate sheet has seven new sections, and there is a **Heat** map overlay.
+- **No punishment spiral; recovery is always possible** (`repairBill` in climate.ts):
+  - Storm and river-flood repairs are capped at a quarter of a day's income (at least 300).
+  - A town already in debt pays nothing for weather damage: regional aid pays, and that is news.
+  - Floods dry out the next day, happiness effects last one day, and climate stress always falls once
+    emissions drop below 4 a day.
+  - The test runs 40 days of storms and rain on a town held at −5,000: weather costs 0, and aid news is
+    posted.
+  - *This changes phase 4 behaviour*: an uncapped storm bill of 2,280 on the test town is now 715. The
+    phase 4 test now asserts the capped bill.
+- **River flooding and drainage**:
+  - The river level is the share of rainy days in the last ten, with storms counting double. At 60 % or more
+    the river floods low buildings within 2 tiles of river water, at most once every 30 days. Repairs are 120
+    a building (capped as above), with −1 happiness for the day. The water is drawn.
+  - **Sustainable drainage** (rain gardens and permeable paving, 3,000 a district) keeps the whole district
+    dry in river floods and storms. A **nature reserve** within about 8 tiles works as a wetland. Flood
+    walls still work.
+  - The sheet lists the flood-prone districts with a button for each.
+- **Heat islands and tree planting**:
+  - A heat value per simulation cell from buildings, roads, trees, parks and water, averaged where people
+    live. The hottest district is named.
+  - Less heat adds up to 20 % cooling in heatwaves.
+  - **Plant 20 street trees** (30 each) on free grass in the hottest cells, or a **tree programme** of 5 a
+    week.
+  - On the 1,200-building test city, 20 trees moved the heat from 0.499 to 0.495. That is a small number,
+    because heat is averaged over every home.
+- **Wildlife corridors**:
+  - Green tiles (trees, parks, reserves, plazas) are joined into networks (4-neighbour). The share of green
+    that is one network adds up to 8 points of biodiversity; gardens add a little more (at most 10 together).
+  - **Plant a corridor** plants up to 40 trees on the straight line between the two largest patches,
+    skipping roads and buildings.
+  - The demo city's green is scattered: 707 patches, and the largest network holds 1 % of the green tiles.
+    *Corridors are scored, not walked*: no animals move along them.
+- **Community gardens**: one per district that has a park, at 2,000 plus 10 a day. Each adds +0.3 points of
+  happiness (at most 1.5) and a little nature, and has a harvest-day news item each autumn.
+- **Recycling and waste sorting**:
+  - 1.2 kg of waste a resident a day. Sorting is none, two bins or five bins, which sorts 15 %, 40 % or 65 %
+    for recycling. Two bins cost 40 + 5 per 1,000 residents a day; five bins cost 120 + 15.
+  - Each recycling centre takes 4,000 kg a day. Recycled material sells at 0.02 a kg.
+  - Landfill adds 0.15 emissions per tonne. Two bins also add +0.2 happiness (tidier streets).
+- **Renewable energy choices**:
+  - **Rooftop solar** on houses: 100 a day, 1.5 capacity a house.
+  - **Community batteries**: 8,000 once, built clean power goes 20 % further.
+  - **Heat pumps**: 60 a day, −0.1 emissions per 1,000 residents, and cold snaps cost 60 % less.
+- **A gentle climate report**: the sheet lists what is going well (clean power, thriving nature, connected
+  green, recycling, cool streets, gardens, a calm climate) and **one thing to try**. Every 365 days it is a
+  news item and a journal card. It never scolds.
+- **Lists in Chinese and Japanese** now join with 「、」 (a new `joinList` helper, also used in the My life
+  sheet).
+- **Cost**:
+  - 2.4 ms per in-game morning on the 4,200-building city (heat map, networks, waste), 8 ms on a river-flood
+    morning.
+  - Planting a corridor takes 18 ms per click.
+  - `ext.ecology` is about 110 bytes. No new draw calls: flood water uses the phase 4 flood layer.
+- **Tests**: `tests/game/ecology.test.ts` (11 tests):
+  - green networks and the repair cap;
+  - heat and trees (cost, cooler, the weekly programme);
+  - river floods (rain, the 30-day gap, drainage, storms kept dry);
+  - **no punishment spiral** (40 days of weather in debt cost nothing; capped bills; stress falls);
+  - a corridor;
+  - gardens (needs a park, cost, happiness, harvest);
+  - sorting (recycling share, landfill emissions, income);
+  - energy choices (rooftop, batteries, heat pumps against a cold snap);
+  - the report;
+  - save, an older save, damaged blocks;
+  - strings.
+
+  Unit tests: 386 pass, 3 skipped. Replay, fuzz (800 rounds) and recovery drills pass.
+- **Browser check** (`amshot.mjs`, 11 PASS):
+  - a river flood drawn after rain (121 buildings, 400 water tiles);
+  - all seven sections;
+  - drainage, 20 trees (heat down), a corridor (40 trees) and a garden through the buttons;
+  - two-bin sorting and rooftop solar through the controls;
+  - the heat map from the sheet;
+  - Japanese and Chinese with 「、」;
+  - no page errors.
+
+  QA sweep: 11 PASS, 509 named controls.
+- **Screenshot**: `docs/phase6/am-climate.jpg`.
+- **Not done in AM**:
+  - no animals walk the corridors;
+  - community gardens are not drawn as beds in the parks;
+  - waste is not collected by trucks;
+  - rooftop panels are not drawn on houses;
+  - the heat map is a building-density model, not a temperature simulation;
+  - a river flood can wet many buildings at once (121 of 1,200 on the test map). It is gentle in cost and
+    lasts a day, but Cedric should judge whether it feels too big.

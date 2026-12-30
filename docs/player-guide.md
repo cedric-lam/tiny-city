@@ -247,3 +247,13 @@ The buttons on the right open these sheets. Esc closes the one on top.
   - **Incidents and roadworks**: minor bumps and breakdowns slow a road for a few hours, and weekly
     maintenance can be done at night.
   - **Commutes**: average minutes, how people travel, and a **Commute times** map overlay.
+- **Climate sheet, new sections**:
+  - **Rivers and floods**: after a run of rain the river can flood low buildings for a day. Build drainage
+    in a district, or a nature reserve by the water, to keep it dry.
+  - **Heat and trees**: plant street trees where it is hottest, or switch on a weekly tree programme. The
+    **Heat** map overlay shows the hot spots.
+  - **Wildlife corridors**: join green patches with a line of trees.
+  - **Community gardens** in parks, **waste sorting** (two or five bins, with a recycling centre), and
+    **energy choices** (rooftop solar, community batteries, heat pumps).
+  - The **climate report** says what is going well and suggests one thing to try. Weather never ruins
+    the town: repairs are capped, and a town in debt gets regional aid.

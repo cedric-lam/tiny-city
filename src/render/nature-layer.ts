@@ -84,7 +84,9 @@ export class NatureLayer {
   }
 
   private updateFlood(): void {
-    const tiles = this.game.climate.floodTiles;
+    // Storm floods (phase 4) and river floods (phase 6, AM).
+    const eco = this.game.ecology.floodTiles;
+    const tiles = eco.length ? [...this.game.climate.floodTiles, ...eco] : this.game.climate.floodTiles;
     const key = `${tiles.length}:${tiles[0] ?? -1}:${tiles[tiles.length - 1] ?? -1}`;
     if (key === this.key) return;
     this.key = key;

@@ -44,6 +44,7 @@ import { History, issueOf } from "./history";
 import { Neighbourhoods } from "./neighbourhoods";
 import { Lifestyle } from "./lifestyle";
 import { Mobility } from "./mobility";
+import { Ecology } from "./ecology";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -123,6 +124,8 @@ export class Game {
   readonly lifestyle: Lifestyle;
   /** Phase 6, AL: cycling, park-and-ride, ferry timetables, deliveries, incidents and roadworks, commutes. */
   readonly mobility: Mobility;
+  /** Phase 6, AM: river floods and drainage, heat and trees, corridors, gardens, waste, energy, climate report. */
+  readonly ecology: Ecology;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -251,6 +254,14 @@ export class Game {
     this.mobility = new Mobility(this.city, this.sim, this.streets, this.traffic, this.lines, this.ferries);
     this.mobility.emergencyPriority = () => this.lines.emergencyPriority;
     this.ferries.now = () => this.clock.day * 1440 + Math.floor(this.clock.hour * 60);
+    const eco = (this.ecology = new Ecology(this.city, this.sim, this.climate));
+    this.climate.keptDry = (b) => eco.keptDry(b);
+    this.climate.extraClean = () => eco.extraClean();
+    this.climate.cleanBoost = () => eco.cleanBoost();
+    this.climate.emissionsDelta = () => eco.emissionsDelta();
+    this.climate.heatingFactor = () => eco.heatingFactor();
+    this.climate.coolingBonus = () => eco.coolingBonus();
+    this.climate.natureBonus = () => eco.natureBonus();
     this.history = new History();
     this.history.seed = this.city.seed;
     this.history.daily = () => this.records.history;
@@ -298,7 +309,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods, this.lifestyle, this.mobility);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods, this.lifestyle, this.mobility, this.ecology);
   }
 
   update(dt: number): void {
@@ -376,6 +387,9 @@ export class Game {
       for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
       this.folk.update(c.day);
       for (const n of this.folk.takeNews()) this.sim.post(n.key, n.vars);
+      // The ecology measures first each morning: the climate reads its heat, corridors and landfill.
+      this.ecology.update(c.day);
+      for (const n of this.ecology.takeNews()) this.sim.post(n.key, n.vars);
       this.climate.update(c.day);
       for (const n of this.climate.takeNews()) this.sim.post(n.key, n.vars);
       this.culture.update(c.day);

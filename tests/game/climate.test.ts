@@ -2,7 +2,7 @@
 // heatwaves and cooling, cold snaps, biodiversity and nature news, the weather the view sees, and the save.
 import { describe, expect, it } from "vitest";
 import { Game } from "../../src/game/game";
-import { FLOOD_REPAIR } from "../../src/game/climate";
+import { FLOOD_REPAIR, repairBill } from "../../src/game/climate";
 import { isWater } from "../../src/game/terrain";
 
 function town(): Game {
@@ -78,7 +78,9 @@ describe("climate and nature (phase 4, V1)", () => {
     C.force("storm", 5);
     C.daily(5);
     expect(C.flooded.length).toBeGreaterThan(0);
-    expect(g.sim.climateCost).toBe(C.flooded.length * FLOOD_REPAIR);
+    // Phase 6, AM: repairs are capped at a quarter of a day's income (at least 300), and nothing in debt.
+    expect(g.sim.climateCost).toBe(repairBill(C.flooded.length * FLOOD_REPAIR, g.sim.income, g.sim.money));
+    expect(g.sim.climateCost).toBeGreaterThan(0);
     expect(g.sim.climateHappiness).toBeLessThan(0);
     expect(C.floodTiles.every((i) => !isWater(c.terrain.tiles[i]))).toBe(true);
     const before = C.flooded.length;
