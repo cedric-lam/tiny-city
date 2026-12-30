@@ -177,7 +177,25 @@ function streetMarks(s: Shape, game: Game): void {
       }
     }
   }
-  for (const i of st.works) {
+  // Phase 6, AL: green cycle lanes along both kerbs of straight roads (a green square on junctions).
+  for (let i = 0; i < st.cycle.length; i++) {
+    if (!st.cycle[i] || !c.roads[i]) continue;
+    const x = i % n, z = (i - x) / n, cx = x + 0.5, cz = z + 0.5, yy = y(x, z) + 0.001;
+    const m = c.roadMask(x, z), ns = (m & 1) || (m & 4), ew = (m & 2) || (m & 8);
+    const g = 0x3aa860;
+    // Same winding as the one-way arrows (facing up).
+    if (ew && !ns) for (const o of [-0.36, 0.36]) s.quad([x, yy, cz + o - 0.05], [x, yy, cz + o + 0.05], [x + 1, yy, cz + o + 0.05], [x + 1, yy, cz + o - 0.05], g);
+    else if (ns && !ew) for (const o of [-0.36, 0.36]) s.quad([cx + o + 0.05, yy, z], [cx + o - 0.05, yy, z], [cx + o - 0.05, yy, z + 1], [cx + o + 0.05, yy, z + 1], g);
+    else s.quad([cx - 0.12, yy, cz - 0.12], [cx - 0.12, yy, cz + 0.12], [cx + 0.12, yy, cz + 0.12], [cx + 0.12, yy, cz - 0.12], g);
+  }
+  // Incidents: a red warning triangle and cones; planned maintenance: cones and a barrier like roadworks.
+  for (const i of st.incidents) {
+    const x = i % n, z = (i - x) / n, yy = y(x, z);
+    s.box(x + 0.36, yy, z + 0.5, 0.13, 0.13, 0.015, 0xe83a2a);
+    s.box(x + 0.6, yy, z + 0.5, 0.2, 0.08, 0.32, 0x8a8e96);
+    for (const [ox, oz] of [[-0.3, -0.3], [0.3, 0.3]] as const) s.cylinder(x + 0.5 + ox, yy, z + 0.5 + oz, 0.005, 0.05, 0.12, 6, 0xf06a20);
+  }
+  for (const i of [...st.works, ...st.maintenance]) {
     const x = i % n, z = (i - x) / n, yy = y(x, z);
     for (const [ox, oz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3], [0, 0]] as const) {
       s.cylinder(x + 0.5 + ox, yy, z + 0.5 + oz, 0.005, 0.05, 0.12, 6, 0xf06a20);

@@ -43,6 +43,7 @@ import { Journal } from "./journal";
 import { History, issueOf } from "./history";
 import { Neighbourhoods } from "./neighbourhoods";
 import { Lifestyle } from "./lifestyle";
+import { Mobility } from "./mobility";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -90,6 +91,9 @@ export const ROAD_COST = { road: 25, bridge: 250, path: 15, rail: 120, railBridg
 const GROW_INTERVAL = 0.05;
 const GROW_BUDGET = 14;
 
+/** Paint for one tile of cycle lane (phase 6, AL). */
+const CYCLE_PAINT = 40;
+
 export class Game {
   readonly city: City;
   readonly clock = new Clock();
@@ -117,6 +121,8 @@ export class Game {
   readonly hoods: Neighbourhoods;
   /** Phase 6, AK: player life 2 (side jobs, home, garden and pet, invitations, hobbies, retirement). */
   readonly lifestyle: Lifestyle;
+  /** Phase 6, AL: cycling, park-and-ride, ferry timetables, deliveries, incidents and roadworks, commutes. */
+  readonly mobility: Mobility;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -242,6 +248,9 @@ export class Game {
     ls.dayOfYear = (d) => this.dayOfYearOn(d);
     ls.town = () => ({ population: this.sim.population, eras: this.history.eras().length, mayorYears: this.history.rows.filter((r) => r.mayor.won).length });
     this.economy.payBonus = () => ls.payBonus();
+    this.mobility = new Mobility(this.city, this.sim, this.streets, this.traffic, this.lines, this.ferries);
+    this.mobility.emergencyPriority = () => this.lines.emergencyPriority;
+    this.ferries.now = () => this.clock.day * 1440 + Math.floor(this.clock.hour * 60);
     this.history = new History();
     this.history.seed = this.city.seed;
     this.history.daily = () => this.records.history;
@@ -289,7 +298,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods, this.lifestyle);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods, this.lifestyle, this.mobility);
   }
 
   update(dt: number): void {
@@ -361,6 +370,8 @@ export class Game {
         this.streets.daily(c.day, this.sim.incident === "roadworks");
       }
       this.lines.update(c.day);
+      this.mobility.update(c.day, c.day * 1440 + Math.floor(c.hour * 60));
+      for (const n of this.mobility.takeNews()) this.sim.post(n.key, n.vars);
       this.economy.update(c.day);
       for (const n of this.economy.takeNews()) this.sim.post(n.key, n.vars);
       this.folk.update(c.day);
@@ -741,6 +752,18 @@ export class Game {
   /** One-way street tool (phase 4, S2). */
   toggleOneWay(x: number, z: number): Result {
     const r = this.streets.toggleOneWay(x, z);
+    return this.say(r.ok, r.message);
+  }
+
+  /** Cycle-lane tool (phase 6, AL): paint or remove a lane along a whole street; paint costs per tile. */
+  toggleCycleLane(x: number, z: number): Result {
+    const c = this.city;
+    const i = c.inBounds(x, z) ? c.index(x, z) : -1;
+    const painting = i >= 0 && c.isRoad(x, z) && !this.streets.cycle[i];
+    if (painting && !this.sim.free && this.sim.money < CYCLE_PAINT * 4) return this.say(false, "Not enough money to paint a cycle lane.");
+    const r = this.streets.toggleCycle(x, z);
+    if (r.ok && r.tiles && !this.sim.free) this.sim.money -= r.tiles * CYCLE_PAINT;
+    if (r.ok) this.mobility.daily();
     return this.say(r.ok, r.message);
   }
 

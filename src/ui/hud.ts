@@ -248,7 +248,7 @@ export class Hud {
     side.append(this.label("h2", "ov.title"));
     this.overlaySel = el("select", { id: "overlay" });
     const ovOptions: [string, StringKey][] = [
-      ["none", "ov.none"], ["zones", "ov.zones"], ["traffic", "ov.traffic"], ["net:power", "ov.netPower"], ["net:water", "ov.netWater"], ["net:waste", "ov.netWaste"], ["landValue", "dash.landValue"], ["happiness", "dash.happiness"], ["pollution", "dash.pollution"], ["noise", "dash.noise"],
+      ["none", "ov.none"], ["zones", "ov.zones"], ["traffic", "ov.traffic"], ["commute", "ov.commute"], ["net:power", "ov.netPower"], ["net:water", "ov.netWater"], ["net:waste", "ov.netWaste"], ["landValue", "dash.landValue"], ["happiness", "dash.happiness"], ["pollution", "dash.pollution"], ["noise", "dash.noise"],
       ...(["power", "water", "waste", "fire", "health", "education", "library", "safety", "transport", "parks"] as const).map((v): [string, StringKey] => [`cov:${v}`, `svc.${v}` as StringKey]),
     ];
     const fillOv = () => {

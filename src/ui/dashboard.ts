@@ -51,6 +51,8 @@ export function newsText(n: NewsItem): string {
   if (typeof v.pet === "number") v.pet = t(`lifestyle.petName.${v.pet}` as StringKey);
   if (typeof v.house === "number") v.house = LEVEL_NAMES[getLang()][v.house - 1] ?? "";
   if (typeof v.inv === "string") v.inv = inviteText(v.inv, v);
+  // Phase 6, AL.
+  if (typeof v.mishap === "string") v.mishap = t(`mob.mishap.${v.mishap}` as StringKey);
   const key = n.key as StringKey;
   return t(key, v);
 }

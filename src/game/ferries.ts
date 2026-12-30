@@ -27,6 +27,23 @@ interface Ferry {
   s: number;
   dir: 1 | -1;
   wait: number;
+  /** The piers at each end (building ids), and the game minute of the next departure (timetabled ferries). */
+  from: number;
+  to: number;
+  departAt?: number;
+  atPier: boolean;
+}
+
+/** Ferries run from 06:00 to 22:00 (phase 6, AL). */
+export const FERRY_FIRST = 6 * 60;
+export const FERRY_LAST = 22 * 60;
+/** The next departure at or after game minute `now` (absolute), every `headway` minutes in service hours. */
+export function nextDeparture(now: number, headway: number): number {
+  const day = Math.floor(now / 1440), m = now - day * 1440;
+  let slot = Math.ceil(m / headway) * headway;
+  if (slot < FERRY_FIRST) slot = FERRY_FIRST;
+  if (slot > FERRY_LAST) return (day + 1) * 1440 + FERRY_FIRST;
+  return day * 1440 + slot;
 }
 
 const SPEED = 1.6;
@@ -269,6 +286,15 @@ export function pointAt(r: Route, s: number): [number, number] {
 
 export class Ferries {
   ferries: Ferry[] = [];
+  /** Phase 6, AL (set by the game): minutes between departures (0: shuttle as soon as loaded), and the game
+   *  clock in absolute minutes. */
+  headway = 0;
+  now: () => number = () => 0;
+
+  /** The timetable: each route's piers and its next departure (game minute), or null when shuttling. */
+  timetable(): { from: number; to: number; len: number; next: number | null }[] {
+    return this.ferries.map((f) => ({ from: f.from, to: f.to, len: Math.round(f.route.len), next: this.headway > 0 ? (f.atPier ? f.departAt ?? nextDeparture(this.now(), this.headway) : null) : null }));
+  }
   readonly boats: Boat[] = [];
   /** Piers with no other pier on their water (shown when hovering a pier). */
   lonely = 0;
@@ -330,7 +356,7 @@ export class Ferries {
         const r = this.route(docks[i], to);
         if (!r || r.len < 1) continue;
         served = true;
-        if (this.ferries.length < MAX_FERRIES) this.ferries.push({ route: r, speed: Math.max(SPEED, r.len / TRIP_TIME), s: 0, dir: 1, wait: 2 + i });
+        if (this.ferries.length < MAX_FERRIES) this.ferries.push({ route: r, speed: Math.max(SPEED, r.len / TRIP_TIME), s: 0, dir: 1, wait: 2 + i, atPier: true, from: withDock[i].id, to: withDock[docks.indexOf(to)].id });
         break;
       }
       if (!served) this.lonely++;
@@ -348,12 +374,17 @@ export class Ferries {
     const step = Math.min(dt, 0.1);
     for (const f of this.ferries) {
       if (f.wait > 0) f.wait -= step;
-      else {
+      else if (this.headway > 0 && f.atPier && this.now() < (f.departAt ??= nextDeparture(this.now(), this.headway))) {
+        // Timetabled (phase 6, AL): wait at the pier for the next departure.
+      } else {
+        f.atPier = false;
+        f.departAt = undefined;
         f.s += f.dir * f.speed * step;
         if (f.s >= f.route.len || f.s <= 0) {
           f.s = Math.max(0, Math.min(f.route.len, f.s));
           f.dir = f.dir > 0 ? -1 : 1;
           f.wait = DWELL;
+          f.atPier = true;
         }
       }
       const at = (q: number): [number, number] => pointAt(f.route, q);

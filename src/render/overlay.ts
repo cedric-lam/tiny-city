@@ -9,7 +9,7 @@ import { NETWORK_STATES, RAMP, ZONE_COLOURS, glsl } from "./palette";
 
 const N = NETWORK_STATES.map((s) => glsl(s.colour));
 
-export type OverlayMode = "none" | "zones" | "traffic" | "net:power" | "net:water" | "net:waste" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
+export type OverlayMode = "none" | "zones" | "traffic" | "commute" | "net:power" | "net:water" | "net:waste" | "landValue" | "pollution" | "noise" | "happiness" | `cov:${ServiceType}`;
 
 const FRAGMENT = `
 uniform sampler2D uMap;
@@ -227,7 +227,7 @@ export class MapOverlay {
     }
     const sim = this.game.sim;
     const src =
-      this.mode === "landValue" ? sim.landValue : this.mode === "pollution" ? sim.pollution : this.mode === "noise" ? sim.noise : this.mode === "happiness" ? sim.happinessGrid : sim.coverage[this.mode.slice(4) as ServiceType];
+      this.mode === "commute" ? this.game.mobility.commuteGrid : this.mode === "landValue" ? sim.landValue : this.mode === "pollution" ? sim.pollution : this.mode === "noise" ? sim.noise : this.mode === "happiness" ? sim.happinessGrid : sim.coverage[this.mode.slice(4) as ServiceType];
     const d = this.gridTex.image.data as Uint8Array;
     for (let i = 0; i < src.length; i++) {
       d[i * 4] = Math.round(Math.min(1, Math.max(0, src[i])) * 255);

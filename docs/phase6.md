@@ -253,3 +253,91 @@ takes money or bond away for doing nothing, except the pet's bond, which slips g
 - **Not done in AK**: no moving to a different house elsewhere in town (the bigger home grows in place); no
   partner or children for the player; the pet is not drawn following you; hobby skills give no perk of their
   own; renovations are not drawn on the house.
+
+## Checkpoint AL — transport 2 (done, with the limits listed)
+`src/game/mobility.ts` ties the phase 3–4 transport systems together each morning. Changes elsewhere:
+- `streets.ts`: cycle lanes, plus incident and maintenance tiles;
+- `traffic.ts`: delivery vans and a variable cycling share;
+- `ferries.ts`: timetables;
+- `lines.ts`: bus priority per line.
+
+The Transit sheet has a new **Getting around** section, and there is a **🚲 Cycle lane** tool and a
+**Commute times** map overlay.
+- **Bicycles and cycling lanes**: one click paints a green lane along both kerbs of the whole straight street,
+  up to its junctions. It costs 40 a tile, plus 0.05 a tile a day in upkeep.
+  - The share of short trips by bike rises from 10 % to as much as 35 % at 25 % lane cover.
+  - More cyclists are drawn, and the car share falls by 0.6 × the extra cycling share.
+  - Happiness rises by up to 2 points.
+  - The lane layer is saved; older saves have none.
+- **Bus priority**: a per-line option for bus and tram lines (20 a day). Its own lane and green waves take
+  away the line's traffic delays, as the city-wide bus-lane policy from phase 4 does for every line.
+- **Park-and-ride**: the lines already counted riders from a car park beside a rail stop. Now such car parks
+  (within 3 tiles of a train, subway or monorail stop on a line) are listed as sites. Each has up to 150 users
+  a day (0.4 % of the population), who pay a 2 fee and take cars off the road.
+- **Harbour ferries with timetables**: departures every 20, 30 or 60 minutes from 06:00 to 22:00, or
+  shuttling as before.
+  - A boat waits at its pier for the next departure. The sheet lists each route, pier to pier, with its
+    length and next departure time.
+  - Each route carries 120–300 riders a day at full demand (more with frequent sailings), at a fare of 3, and
+    costs 45–120 a day to run.
+  - Ferries are still not saved (they restart from their piers); the timetable is.
+- **Delivery and logistics vans**: a new traffic kind. Vans drive from a harbour, port or recycling depot to
+  a shop, unload for 3 s and drive back.
+  - Without a depot, goods come by road from shop to shop.
+  - There is one van per 10 shops, at most 24, and never more than a sixth of the car cap or a tenth of the
+    road tiles.
+  - Vans count in congestion like cars. They are drawn as small vans in four liveries, in both looks.
+- **Traffic incidents and roadworks**:
+  - Each morning a minor bump or a breakdown may happen on a busy road. The chance is 8 % plus up to 60 % with
+    the cars-to-roads load. It lasts 4 hours, or 2 with the emergency-priority policy.
+  - Its tile counts 3× in congestion, it is drawn as a broken-down car with a warning sign and cones, and it
+    is news.
+  - Every week the two busiest road tiles get two days of maintenance (cones; 1.5× congestion). With **night
+    roadworks** (150 a day while works are on) there is no daytime congestion.
+  - "Busy" is read from the city (buildings fronting the tile, junctions double), not from the live traffic.
+    The replay test found that the live-traffic version broke save-and-load determinism, so it was replaced.
+- **Commute visualiser**: an estimate for every home cell of the door-to-door time to the town's centre of
+  jobs.
+  - The choices are car (slowed by congestion), bus or tram (if a stop on a line is within 8 tiles; slowed
+    unless it has priority or bus lanes), rail, bike (faster and more attractive with lanes), walking (under
+    24 tiles) and ferry. A logit on time shares people between them.
+  - The sheet shows the average minutes, a mode-split bar and minutes by district. **Commute times** on the
+    map overlay shows the cells, full colour at 30 minutes.
+  - On the 1,200-building test city: 12 minutes on average, 68 % car, 30 % bike with lanes painted. *This is
+    an estimate for the visualiser; it does not drive the traffic model*.
+- **Cost, profiled** (headless Chromium, SwiftShader, demo city of 4,201 buildings unless stated):
+  - **Draw calls and triangles** (`agprof.mjs`, nine views): identical before (AK, 1192600) and after:
+    126 calls and 842k triangles in the default day view. On a fixed view with cycle lanes painted on 1,783
+    road tiles: +2 draw calls (the street-marks mesh is not drawn while a city has no marks), +6.2k triangles. 24
+    delivery vans add +1 draw call and +1.3k triangles (`alprof.mjs`).
+  - **Render JS** (`agprof.mjs`): 2.2 ms both before and after (within noise).
+  - **Traffic CPU**: 0.32 ms a frame with or without 24 vans (1,840 agents).
+  - **Mobility**: 1.2 ms per daily recount, 3.7 ms on a morning with a maintenance or incident pick.
+  - **Save**: `ext.mobility` is under 200 bytes; the cycle layer is run-length packed.
+- **Tests**: `tests/game/mobility.test.ts` (9 tests):
+  - cycle lanes (paint cost, share, cars, happiness, upkeep, recounting does not cut cars twice, the bike
+    share in the commute estimate, removal);
+  - bus priority (delay 0, cost, road lines only, saved);
+  - park-and-ride sites, users and fees;
+  - ferry departure times and boats waiting for them, riders and costs;
+  - vans on the road with goals;
+  - incidents (weight, expiry, 2 hours with emergency priority) and weekly maintenance by day or at night;
+  - the commute estimate;
+  - save, older saves without lanes or the block, damaged blocks;
+  - strings in three languages.
+
+  Unit tests: 375 pass, 3 skipped. Replay (60 days, save and load mid-way and at 13:00) passes. Fuzz (800
+  rounds) and recovery drills: 39 pass.
+- **Browser check** (`alshot.mjs`, 10 PASS; QA sweep 11 PASS, 497 named controls):
+  - lanes painted on 196 tiles (18 % ride);
+  - 24 vans on the road;
+  - an incident and two maintenance tiles drawn;
+  - the Getting around section;
+  - ferry timetable and night works through the controls;
+  - the commute map opened from the sheet;
+  - Japanese and Chinese;
+  - no page errors.
+- **Screenshot**: `docs/phase6/al-transport.jpg`.
+- **Not done in AL**: cyclists do not choose cycle-lane streets (they wander as before, only more of them);
+  vans do not deliver to specific shop stock; ferries have no on-screen departure board at the pier; the
+  commute estimate is not an origin–destination model, and no commute flow lines are drawn on the map.

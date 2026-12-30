@@ -237,3 +237,13 @@ The buttons on the right open these sheets. Esc closes the one on top.
     the stars.
   - **Retirement**: retire whenever you like, collect a pension and read the story of your life in town.
     The city carries on, and you can go back to work.
+- **Getting around** (in the Transit sheet):
+  - **🚲 Cycle lane** (Roads tools): click a road to paint a green lane along the whole street. More people
+    ride, fewer drive, and people are a little happier.
+  - **Bus priority**: tick it on a bus or tram line to take away its traffic delays.
+  - **Park and ride**: a car park beside a train, subway or monorail stop on a line.
+  - **Ferry timetables**: departures every 20, 30 or 60 minutes from 06:00 to 22:00.
+  - **Deliveries**: vans drive from the harbour or port to the shops.
+  - **Incidents and roadworks**: minor bumps and breakdowns slow a road for a few hours, and weekly
+    maintenance can be done at night.
+  - **Commutes**: average minutes, how people travel, and a **Commute times** map overlay.

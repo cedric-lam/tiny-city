@@ -245,6 +245,9 @@ export class BoardInput {
       case "junction":
         game.message = game.cycleJunction(t.x, t.z);
         break;
+      case "cycle":
+        game.message = game.toggleCycleLane(t.x, t.z);
+        break;
       case "look":
         game.message = game.creator.apply(t.x, t.z, tool.look);
         break;

@@ -24,6 +24,7 @@ export type Tool =
   | { type: "route"; line: number }
   | { type: "oneway" }
   | { type: "junction" }
+  | { type: "cycle" }
   // Phase 4, Y1: paint a pack building look onto buildings (null: back to the usual look).
   | { type: "look"; look: string | null }
   // Phase 5, AE: click a building to give it its own colours and sign.
@@ -58,6 +59,7 @@ export const PALETTE: { title: StringKey; buttons: ToolButton[] }[] = [
       { id: "rail", label: "tool.rail", icon: "🛤", key: "L", tool: { type: "rail" }, hint: "hint.rail" },
       { id: "oneway", label: "tool.oneway", icon: "⬆", tool: { type: "oneway" }, hint: "hint.oneway" },
       { id: "junction", label: "tool.junction", icon: "⭕", tool: { type: "junction" }, hint: "hint.junction" },
+      { id: "cycle", label: "tool.cycle", icon: "🚲", tool: { type: "cycle" }, hint: "hint.cycle" },
     ],
   },
   {

@@ -2,7 +2,9 @@
 // fare), each line's riders, transfers, vehicles, crowding, delay and money, the station display of a stop, and
 // the road policies (bus and tram lanes, congestion charge, emergency priority). All text from i18n.
 import type { Game } from "../game/game";
-import { COLOURS, HEADWAYS, MODES, STOP_KIND, type Mode } from "../game/lines";
+import { COLOURS, HEADWAYS, MODES, MODE_SPEC, PRIORITY_COST, STOP_KIND, type Mode } from "../game/lines";
+import { COMMUTE_MODES, FERRY_HEADWAYS } from "../game/mobility";
+import { DISTRICTS } from "../game/districts";
 import { el } from "./hud";
 import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
 import type { Tool } from "./tools";
@@ -114,6 +116,7 @@ export class TransitSheet {
     }
     pol.append(el("div", { class: "dim" }, t("transit.total", { riders: fmt(this.game.sim.transitRiders), income: fmt(this.game.sim.transitIncome), cost: fmt(this.game.sim.transitCost), cars: Math.round(this.game.sim.carShare * 100) })));
     b.append(pol);
+    b.append(this.mobility());
 
     const list = el("section", { id: "transit-lines" });
     list.append(el("h2", {}, t("transit.lines")));
@@ -153,6 +156,18 @@ export class TransitSheet {
       });
       ctl.append(colour, head2, fare, edit, del);
       card.append(ctl);
+      // Phase 6, AL: bus priority on a road line.
+      if (MODE_SPEC[l.mode].road) {
+        const lab = el("label", { class: "check" });
+        const box = el("input", { type: "checkbox", id: `transit-prio-${l.id}` }) as HTMLInputElement;
+        box.checked = !!l.priority;
+        box.addEventListener("change", () => {
+          L.setPriority(l.id, box.checked);
+          this.refresh();
+        });
+        lab.append(box, el("span", {}, t("transit.linePriority", { cost: PRIORITY_COST })));
+        card.append(lab);
+      }
       if (st) card.append(el("div", { class: st.crowding > 1 ? "bad" : "dim" }, t("transit.stats", { riders: fmt(st.riders), transfers: fmt(st.transfers), vehicles: st.vehicles, crowd: Math.round(st.crowding * 100), delay: st.delay, net: fmt(st.income - st.cost) })));
       else if (L.validStops(l).length < 2) card.append(el("div", { class: "bad" }, t("transit.needStops", { stop: kindName(STOP_KIND[l.mode]) })));
       // Stops: click one for its station display.
@@ -183,6 +198,90 @@ export class TransitSheet {
       b.append(disp);
     }
   }
+
+  /** Phase 6, AL: cycling, park-and-ride, ferry timetables, deliveries, incidents and roadworks, commutes. */
+  private mobility(): HTMLElement {
+    const g = this.game, M = g.mobility, R = M.report;
+    const sec = el("section", { id: "transit-mobility" });
+    sec.style.gridColumn = "1 / -1";
+    sec.append(el("h2", {}, t("mob.title")));
+    const line = (text: string, cls = "dim") => sec.append(el("div", { class: cls }, text));
+    sec.append(el("h3", {}, t("mob.cycling")));
+    line(t("mob.cycleLine", { cover: Math.round(R.cycleCoverage * 100), share: Math.round(R.cycleShare * 100), trips: fmt(R.bikeTrips), tiles: R.laneTiles }));
+    line(t("mob.cycleHint"), "note");
+    sec.append(el("h3", {}, t("mob.parkRide")));
+    line(R.parkRide.sites ? t("mob.parkRideLine", { n: R.parkRide.sites, users: fmt(R.parkRide.users) }) : t("mob.parkRideNone"));
+    sec.append(el("h3", {}, t("mob.ferries")));
+    const lab = el("label", { class: "slider" });
+    const sel = el("select", { id: "mob-ferry", "aria-label": t("mob.timetable") }) as HTMLSelectElement;
+    for (const h of FERRY_HEADWAYS) sel.append(el("option", { value: String(h) }, h ? t("mob.every", { n: h }) : t("mob.shuttle")));
+    sel.value = String(M.ferryHeadway);
+    sel.addEventListener("change", () => {
+      g.message = M.setFerryHeadway(Number(sel.value));
+      this.render();
+    });
+    lab.append(el("span", {}, t("mob.timetable")), sel);
+    sec.append(lab);
+    const tt = g.ferries.timetable();
+    if (!tt.length) line(t("mob.noFerries"));
+    for (const r of tt) {
+      const a = g.city.buildings.get(r.from), bb = g.city.buildings.get(r.to);
+      const name = (x: typeof a) => (x ? districtName(g.city.districtName(x.x, x.z)) : "?");
+      const next = r.next === null ? (M.ferryHeadway ? t("mob.sailing") : t("mob.shuttling")) : t("mob.next", { time: clock(r.next) });
+      line(t("mob.route", { a: name(a), b: name(bb), len: r.len, next }), "");
+    }
+    if (R.ferry.routes) line(t("mob.ferryLine", { riders: fmt(R.ferry.riders), income: fmt(R.ferry.income), cost: fmt(R.ferry.cost) }));
+    sec.append(el("h3", {}, t("mob.deliveries")));
+    line(!R.vans.target ? t("mob.noShops") : R.vans.depots ? t("mob.vanLine", { vans: R.vans.target, n: fmt(R.vans.deliveries), depots: R.vans.depots }) : t("mob.noDepot", { vans: R.vans.target, n: fmt(R.vans.deliveries) }));
+    sec.append(el("h3", {}, t("mob.incidents")));
+    if (!M.incidents.length && !M.maintenance.length) line(t("mob.clear"));
+    for (const i of M.incidents) line(t("mob.incident", { mishap: t(`mob.mishap.${i.mishap}` as StringKey), place: this.place(i.tile), time: clock(i.until) }), "bad");
+    for (const p of new Set(M.maintenance.map((m) => this.place(m.tile)))) line(t("mob.works", { place: p }));
+    const nl = el("label", { class: "check" });
+    const nb = el("input", { type: "checkbox", id: "mob-night" }) as HTMLInputElement;
+    nb.checked = M.nightWorks;
+    nb.addEventListener("change", () => {
+      g.message = M.setNightWorks(nb.checked);
+      this.render();
+    });
+    nl.append(nb, el("span", {}, t("mob.nightWorks")));
+    sec.append(nl);
+    sec.append(el("h3", {}, t("mob.commute")));
+    const C = R.commute;
+    line(C.minutes ? t("mob.commuteLine", { mins: C.minutes }) : t("mob.noCommute"), "");
+    const bars = el("div", { class: "mob-split", role: "img", "aria-label": COMMUTE_MODES.map((m) => `${t(`mob.mode.${m}` as StringKey)} ${Math.round(C.split[m] * 100)} %`).join(", ") });
+    for (const m of COMMUTE_MODES) {
+      if (!C.split[m]) continue;
+      const bar = el("span", { class: `mob-bar mob-${m}`, title: `${t(`mob.mode.${m}` as StringKey)} ${Math.round(C.split[m] * 100)} %` }, C.split[m] >= 0.08 ? `${t(`mob.mode.${m}` as StringKey)} ${Math.round(C.split[m] * 100)} %` : "");
+      bar.style.flex = String(C.split[m]);
+      bars.append(bar);
+    }
+    sec.append(bars);
+    const parts = DISTRICTS.map((d, i) => (C.byDistrict[i] !== null ? `${districtName(d.name)} ${C.byDistrict[i]}` : "")).filter((x) => x);
+    if (parts.length) line(t("mob.byDistrict", { list: parts.join(" · ") }));
+    const show = el("button", { id: "mob-show" }, t("mob.showMap"));
+    show.addEventListener("click", () => {
+      const ov = document.getElementById("overlay") as HTMLSelectElement | null;
+      if (ov) {
+        ov.value = "commute";
+        ov.dispatchEvent(new Event("change"));
+      }
+    });
+    sec.append(show);
+    return sec;
+  }
+
+  private place(tile: number): string {
+    const c = this.game.city, x = tile % c.size, z = (tile - x) / c.size;
+    return districtName(c.districtName(x, z));
+  }
+
 }
 
 export type { Mode };
+
+/** A game minute (absolute) as "06:30". */
+function clock(m: number): string {
+  const d = ((m % 1440) + 1440) % 1440;
+  return `${String(Math.floor(d / 60)).padStart(2, "0")}:${String(d % 60).padStart(2, "0")}`;
+}

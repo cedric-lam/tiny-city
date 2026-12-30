@@ -1,6 +1,7 @@
 // Residents walking on the pavements and cars driving on the roads.
 // Each agent follows a smooth curve through one road tile at a time and picks a new exit at every tile.
 import { AGENT_CAPS, CARS_PER_BUILDING, CAR_LANE_OFFSET, CAR_SPEED, DRIVE_ON_LEFT, PEDESTRIANS_PER_RESIDENT, PEDESTRIAN_SPEED, SIDEWALK_OFFSET, type Quality } from "./config";
+import { CATALOG } from "./catalog";
 import type { City } from "./city";
 import { Rng } from "./rng";
 import { NEIGHBOURS } from "./terrain";
@@ -12,6 +13,11 @@ export const WALKER = 1;
 export const BUS = 2;
 /** Cyclists ride at the road edge, faster than walkers (phase 3). */
 export const CYCLIST = 3;
+/** Delivery vans drive between depots (harbour, port, recycling) and shops, and wait while unloading (phase 6, AL). */
+export const VAN = 4;
+const VAN_SPEED = 1.7;
+const VAN_DWELL = 3;
+const DEPOT_KINDS = new Set(["harbour", "port", "recycling"]);
 
 const BUS_SPEED = 1.5;
 const BUS_DWELL = 4;
@@ -47,6 +53,8 @@ export interface Agent {
   route?: number[];
   goal?: number;
   wait?: number;
+  /** A van carrying goods to a shop (else heading back to its depot). */
+  loaded?: boolean;
 }
 
 function rightOf(dir: number): [number, number] {
@@ -84,6 +92,12 @@ export class Traffic {
 
   /** Share of trips made by car (set from the transit lines each frame by the game). */
   carShare = 1;
+  /** Phase 6, AL (set by the game): share of walkers who ride a bike (cycle lanes raise it), and vans wanted. */
+  cycleShare = CYCLIST_SHARE;
+  vanTarget = 0;
+  /** Road tiles in front of shops and of depots (vans' goals). */
+  private shopTiles: number[] = [];
+  private depotTiles: number[] = [];
 
   congestion(): number {
     if (!this.roadTiles.length) return 0;
@@ -92,8 +106,8 @@ export class Traffic {
     return busy / this.roadTiles.length;
   }
 
-  targets(): { cars: number; walkers: number; buses: number; cyclists: number } {
-    if (this.roadTiles.length < 2) return { cars: 0, walkers: 0, buses: 0, cyclists: 0 };
+  targets(): { cars: number; walkers: number; buses: number; cyclists: number; vans: number } {
+    if (this.roadTiles.length < 2) return { cars: 0, walkers: 0, buses: 0, cyclists: 0, vans: 0 };
     const s = this.city.stats();
     const caps = AGENT_CAPS[this.quality];
     // A few walkers and cars even in an empty town, so new roads feel alive.
@@ -101,8 +115,9 @@ export class Traffic {
     // Transit riders and a congestion charge take trips off the roads (phase 4, S).
     const cars = Math.min(caps.cars, Math.round((4 + s.buildings * CARS_PER_BUILDING) * this.carShare), Math.floor(this.roadTiles.length * 0.6));
     const buses = this.stopTiles.length >= 2 ? Math.min(MAX_BUSES, this.stopTiles.length) : 0;
-    const cyclists = Math.round(walkers * CYCLIST_SHARE);
-    return { cars, walkers: walkers - cyclists, buses, cyclists };
+    const cyclists = Math.round(walkers * Math.min(0.5, Math.max(0, this.cycleShare)));
+    const vans = this.shopTiles.length ? Math.min(Math.round(this.vanTarget), Math.ceil(caps.cars / 6), Math.floor(this.roadTiles.length * 0.1)) : 0;
+    return { cars, walkers: walkers - cyclists, buses, cyclists, vans };
   }
 
   count(kind: number): number {
@@ -119,7 +134,7 @@ export class Traffic {
     const occ = this.occupancy;
     occ.clear();
     for (const a of this.agents) {
-      if (a.kind !== CAR && a.kind !== BUS) continue;
+      if (a.kind !== CAR && a.kind !== BUS && a.kind !== VAN) continue;
       const k = (a.tz * this.city.size + a.tx) * 4 + a.outDir;
       occ.set(k, (occ.get(k) ?? 0) + (a.kind === BUS ? 2 : 1));
     }
@@ -142,8 +157,11 @@ export class Traffic {
     this.seenBuildings = this.city.buildingsRevision;
     const c = this.city;
     this.stopTiles = [];
+    this.shopTiles = [];
+    this.depotTiles = [];
     for (const b of c.buildings.values()) {
-      if (b.kind !== "busstop") continue;
+      const shop = CATALOG[b.kind].category === "shops", depot = DEPOT_KINDS.has(b.kind);
+      if (b.kind !== "busstop" && !shop && !depot) continue;
       let found = -1;
       for (let dz = -1; dz <= b.d && found < 0; dz++)
         for (let dx = -1; dx <= b.w && found < 0; dx++) {
@@ -152,10 +170,14 @@ export class Traffic {
           if (inside || corner) continue;
           if (c.isRoad(b.x + dx, b.z + dz)) found = c.index(b.x + dx, b.z + dz);
         }
-      if (found >= 0) this.stopTiles.push(found);
+      if (found < 0) continue;
+      if (b.kind === "busstop") this.stopTiles.push(found);
+      else if (shop) this.shopTiles.push(found);
+      else this.depotTiles.push(found);
     }
-    // Buses heading for a stop that has gone pick another.
+    // Buses heading for a stop that has gone pick another; vans too.
     for (const a of this.agents) if (a.kind === BUS && a.goal !== undefined && !this.stopTiles.includes(a.goal)) this.nextLeg(a);
+    for (const a of this.agents) if (a.kind === VAN && a.goal !== undefined && !this.shopTiles.includes(a.goal) && !this.depotTiles.includes(a.goal)) this.nextLeg(a);
   }
 
   /** Shortest road route (as directions) from the agent's next tile to the goal tile, or null. */
@@ -192,10 +214,12 @@ export class Traffic {
 
   /** Pick the next stop (a different one, reachable) and plan the way there from the tile after this one. */
   private nextLeg(a: Agent): void {
-    const stops = this.stopTiles;
+    // A van goes from a depot to a shop and back (without depots, from shop to shop: goods arriving by road).
+    if (a.kind === VAN) a.loaded = !a.loaded;
+    const stops = a.kind === VAN ? (a.loaded || !this.depotTiles.length ? this.shopTiles : this.depotTiles) : this.stopTiles;
     a.route = undefined;
     a.goal = undefined;
-    if (stops.length < 2) return;
+    if (stops.length < (a.kind === VAN ? 1 : 2)) return;
     const [dx, dz] = NEIGHBOURS[a.outDir];
     const nx = a.tx + dx, nz = a.tz + dz;
     if (!this.city.isRoad(nx, nz)) return;
@@ -225,10 +249,10 @@ export class Traffic {
 
   private balance(): void {
     const target = this.targets();
-    const want = [target.cars, target.walkers, target.buses, target.cyclists];
-    const have = [0, 0, 0, 0];
+    const want = [target.cars, target.walkers, target.buses, target.cyclists, target.vans];
+    const have = [0, 0, 0, 0, 0];
     for (const a of this.agents) have[a.kind]++;
-    for (let k = 0; k < 4; k++) for (let i = 0; i < Math.min(60, want[k] - have[k]); i++) this.spawn(k);
+    for (let k = 0; k < 5; k++) for (let i = 0; i < Math.min(60, want[k] - have[k]); i++) this.spawn(k);
     const extra = have.map((h, k) => h - want[k]);
     for (let i = this.agents.length - 1; i >= 0 && extra.some((e) => e > 0); i--) {
       const k = this.agents[i].kind;
@@ -242,7 +266,8 @@ export class Traffic {
   private spawn(kind: number): void {
     if (!this.roadTiles.length) return;
     const size = this.city.size;
-    const idx = kind === BUS && this.stopTiles.length ? this.stopTiles[this.rng.int(this.stopTiles.length)] : this.roadTiles[this.rng.int(this.roadTiles.length)];
+    const from = kind === BUS ? this.stopTiles : kind === VAN ? (this.depotTiles.length ? this.depotTiles : this.shopTiles) : [];
+    const idx = from.length ? from[this.rng.int(from.length)] : this.roadTiles[this.rng.int(this.roadTiles.length)];
     const tx = idx % size;
     const tz = (idx - tx) / size;
     const mask = this.city.roadMask(tx, tz);
@@ -260,9 +285,10 @@ export class Traffic {
       speed:
         kind === CAR ? this.rng.range(CAR_SPEED[0], CAR_SPEED[1])
         : kind === BUS ? BUS_SPEED
+        : kind === VAN ? VAN_SPEED
         : kind === CYCLIST ? this.rng.range(CYCLIST_SPEED[0], CYCLIST_SPEED[1])
         : this.rng.range(PEDESTRIAN_SPEED[0], PEDESTRIAN_SPEED[1]),
-      lane: kind === CAR || kind === BUS ? CAR_LANE_OFFSET * side : kind === CYCLIST ? CYCLIST_LANE * side : SIDEWALK_OFFSET * (this.rng.next() < 0.5 ? -1 : 1),
+      lane: kind === CAR || kind === BUS || kind === VAN ? CAR_LANE_OFFSET * side : kind === CYCLIST ? CYCLIST_LANE * side : SIDEWALK_OFFSET * (this.rng.next() < 0.5 ? -1 : 1),
       look: this.rng.int(1 << 20),
       x: 0,
       z: 0,
@@ -270,9 +296,9 @@ export class Traffic {
     };
     a.outDir = this.chooseExit(a);
     a.len = this.curveLength(a);
-    if (kind === BUS) {
+    if (kind === BUS || kind === VAN) {
       a.t = 0.5;
-      a.wait = this.rng.range(0, BUS_DWELL);
+      a.wait = this.rng.range(0, kind === VAN ? VAN_DWELL : BUS_DWELL);
       this.nextLeg(a);
     }
     this.place(a);
@@ -360,7 +386,7 @@ export class Traffic {
       return true;
     }
     let speed = a.speed;
-    const vehicle = a.kind === CAR || a.kind === BUS;
+    const vehicle = a.kind === CAR || a.kind === BUS || a.kind === VAN;
     if (vehicle) {
       const n = this.occupancy.get((a.tz * this.city.size + a.tx) * 4 + a.outDir) ?? 1;
       if (n > 1) speed /= 1 + 0.35 * (n - 1);
@@ -372,10 +398,10 @@ export class Traffic {
     }
     const before = a.t;
     a.t += (speed * dt) / a.len;
-    if (a.kind === BUS && a.goal === a.tz * this.city.size + a.tx && before < 0.5 && a.t >= 0.5) {
-      // At the stop: halt mid-tile and wait.
+    if ((a.kind === BUS || a.kind === VAN) && a.goal === a.tz * this.city.size + a.tx && before < 0.5 && a.t >= 0.5) {
+      // At the stop (a van at its shop or depot): halt mid-tile and wait.
       a.t = 0.5;
-      a.wait = BUS_DWELL;
+      a.wait = a.kind === VAN ? VAN_DWELL : BUS_DWELL;
       a.route = undefined;
       this.place(a);
       return true;

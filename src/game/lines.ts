@@ -40,7 +40,11 @@ export interface TransitLine {
   stops: number[];
   headway: (typeof HEADWAYS)[number];
   fare: number;
+  /** Phase 6, AL: bus priority (its own lane and green waves at signals) on a bus or tram line. */
+  priority?: boolean;
 }
+/** Running cost a day of bus priority on one line. */
+export const PRIORITY_COST = 20;
 
 export interface LineStats {
   riders: number;
@@ -218,9 +222,9 @@ export class Lines implements GameSystem {
       // Seats a day: every departure in both directions, half full on average.
       const seats = spec.capacity * ((HOURS * 60) / l.headway) * 2 * 0.5;
       const crowding = r / Math.max(1, seats);
-      const delay = spec.road && !(this.busLanes && (l.mode === "bus" || l.mode === "tram")) ? Math.round(jam * 40 + Math.max(0, crowding - 1) * 4) : Math.round(Math.max(0, crowding - 1) * 3);
+      const delay = spec.road && !((this.busLanes || l.priority) && (l.mode === "bus" || l.mode === "tram")) ? Math.round(jam * 40 + Math.max(0, crowding - 1) * 4) : Math.round(Math.max(0, crowding - 1) * 3);
       const lineIncome = Math.round(r * l.fare * 0.01);
-      const lineCost = vehicles * spec.cost;
+      const lineCost = vehicles * spec.cost + (l.priority && spec.road ? PRIORITY_COST : 0);
       income += lineIncome;
       cost += lineCost;
       riders += r;
@@ -233,6 +237,16 @@ export class Lines implements GameSystem {
     s.transitRiders = Math.round(riders);
     // Riders and the charge take trips off the roads (the traffic model draws fewer cars).
     s.carShare = Math.max(0.4, 1 - Math.min(0.4, riders / Math.max(1, s.population * 2)) - (this.congestionCharge ? 0.2 : 0));
+  }
+
+  /** Bus priority on a road line (phase 6, AL). */
+  setPriority(id: number, on: boolean): { ok: boolean; message: string } {
+    const l = this.lines.find((x) => x.id === id);
+    if (!l) return { ok: false, message: "No such line." };
+    if (!MODE_SPEC[l.mode].road) return { ok: false, message: "Only bus and tram lines share the road." };
+    if (on) l.priority = true;
+    else delete l.priority;
+    return { ok: true, message: on ? "Bus priority on: this line skips the queues." : "Bus priority off." };
   }
 
   save(): unknown {
@@ -248,6 +262,7 @@ export class Lines implements GameSystem {
         if (!raw || typeof raw !== "object" || !MODES.includes(raw.mode as Mode) || !Number.isInteger(raw.id)) continue;
         const stops = Array.isArray(raw.stops) ? raw.stops.filter((x): x is number => Number.isInteger(x)).slice(0, MAX_STOPS) : [];
         const l: TransitLine = { id: raw.id as number, mode: raw.mode as Mode, colour: COLOURS.includes(raw.colour as number) ? (raw.colour as number) : COLOURS[0], stops, headway: (HEADWAYS as readonly unknown[]).includes(raw.headway) ? (raw.headway as TransitLine["headway"]) : 10, fare: typeof raw.fare === "number" && Number.isFinite(raw.fare) ? Math.min(500, Math.max(0, Math.round(raw.fare))) : 100 };
+        if (raw.priority === true && MODE_SPEC[l.mode].road) l.priority = true;
         this.lines.push(l);
       }
     this.nextId = Math.max(1, Number.isInteger(d.nextId) ? (d.nextId as number) : 1, ...this.lines.map((l) => l.id + 1));

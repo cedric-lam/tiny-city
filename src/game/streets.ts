@@ -19,12 +19,53 @@ export class Streets implements GameSystem {
   readonly junction: Uint8Array;
   /** Road tiles under roadworks today. */
   works: number[] = [];
+  /** Phase 6, AL: painted cycle lanes (1 per road tile), and tiles the mobility system marks: incidents (count
+   *  three times) and planned maintenance (half as much again, unless it is done at night). */
+  readonly cycle: Uint8Array;
+  incidents: number[] = [];
+  maintenance: number[] = [];
+  nightWorks = false;
   revision = 0;
 
   constructor(private city: City) {
     const n = city.size * city.size;
     this.oneWay = new Uint8Array(n);
     this.junction = new Uint8Array(n);
+    this.cycle = new Uint8Array(n);
+  }
+
+  /** Paint or remove a cycle lane along the whole straight street through a tile (up to its junctions). */
+  toggleCycle(x: number, z: number): { ok: boolean; message: string; tiles: number } {
+    const c = this.city;
+    if (!c.inBounds(x, z) || !c.isRoad(x, z)) return { ok: false, message: "Click a road to paint a cycle lane along it.", tiles: 0 };
+    const m = c.roadMask(x, z);
+    const ns = (m & 1) || (m & 4), ew = (m & 2) || (m & 8);
+    const on = this.cycle[c.index(x, z)] ? 0 : 1;
+    const run: number[] = [c.index(x, z)];
+    // Walk both ways along the street while the next tile is road and this one is not a junction.
+    const dirs = ew && !ns ? [[1, 0], [-1, 0]] : ns && !ew ? [[0, 1], [0, -1]] : [];
+    for (const [dx, dz] of dirs)
+      for (let k = 1; k < 64; k++) {
+        const nx = x + dx * k, nz = z + dz * k;
+        if (!c.inBounds(nx, nz) || !c.isRoad(nx, nz)) break;
+        run.push(c.index(nx, nz));
+        const mm = c.roadMask(nx, nz);
+        if (((mm & 1) || (mm & 4)) && ((mm & 2) || (mm & 8))) break;
+      }
+    for (const i of run) this.cycle[i] = on;
+    this.revision++;
+    return { ok: true, message: on ? `Cycle lane painted along ${run.length} road tiles.` : `Cycle lane removed from ${run.length} road tiles.`, tiles: on ? run.length : 0 };
+  }
+
+  /** Share of road tiles with a cycle lane. */
+  cycleCoverage(): number {
+    let roads = 0, lanes = 0;
+    const r = this.city.roads;
+    for (let i = 0; i < r.length; i++) if (r[i]) {
+      roads++;
+      if (this.cycle[i]) lanes++;
+    }
+    return roads ? lanes / roads : 0;
   }
 
   /** Cycle a straight road tile: two-way, one way, the other way, two-way. */
@@ -71,6 +112,8 @@ export class Streets implements GameSystem {
     const j = this.junction[i];
     let w = j === JUNCTION_ROUNDABOUT ? 0.6 : j === JUNCTION_SIGNALS ? 0.8 : 1;
     if (this.works.includes(i)) w *= 1.5;
+    if (this.incidents.includes(i)) w *= 3;
+    if (!this.nightWorks && this.maintenance.includes(i)) w *= 1.5;
     return w;
   }
 
@@ -93,8 +136,8 @@ export class Streets implements GameSystem {
     let changed = false;
     for (let i = 0; i < c.roads.length; i++) {
       if (c.roads[i]) continue;
-      if (this.oneWay[i] || this.junction[i]) {
-        this.oneWay[i] = this.junction[i] = 0;
+      if (this.oneWay[i] || this.junction[i] || this.cycle[i]) {
+        this.oneWay[i] = this.junction[i] = this.cycle[i] = 0;
         changed = true;
       }
     }
@@ -102,7 +145,7 @@ export class Streets implements GameSystem {
   }
 
   save(): unknown {
-    return { oneWay: packRle(this.oneWay), junction: packRle(this.junction) };
+    return { oneWay: packRle(this.oneWay), junction: packRle(this.junction), cycle: packRle(this.cycle) };
   }
 
   load(data: unknown): void {
@@ -113,13 +156,20 @@ export class Streets implements GameSystem {
     const ow = decodeRle(d.oneWay, n, 4), j = decodeRle(d.junction, n, 2);
     if (ow) this.oneWay.set(ow);
     if (j) this.junction.set(j);
+    // Phase 6, AL: older saves have no cycle lanes.
+    const cy = decodeRle(d.cycle, n, 1);
+    if (cy) this.cycle.set(cy);
     this.revision++;
   }
 
   reset(): void {
     this.oneWay.fill(0);
     this.junction.fill(0);
+    this.cycle.fill(0);
     this.works = [];
+    this.incidents = [];
+    this.maintenance = [];
+    this.nightWorks = false;
     this.revision++;
   }
 }
