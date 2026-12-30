@@ -131,6 +131,17 @@ export class Simulation {
   pollution: Float32Array;
   noise: Float32Array;
   happinessGrid: Float32Array;
+  /**
+   * Phase 6, AJ: per-district shifts the neighbourhoods set from their choices and events (regeneration raises
+   * land value, a local festival lifts a district for the day), by district id. Carried in saves.
+   */
+  hoodLv: number[] = [];
+  hoodHap: number[] = [];
+  /** District of every cell (its centre tile), for the shifts and the neighbourhood report cards. */
+  readonly cellDistrict: Int8Array;
+  /** Income from local festivals today, and the daily cost of neighbourhood schemes. */
+  hoodIncome = 0;
+  hoodCost = 0;
   /** City-wide numbers. */
   population = 0;
   capacity = 0;
@@ -164,6 +175,8 @@ export class Simulation {
     const o = {} as Carry;
     for (const k of CARRY_KEYS) o[k] = this[k];
     o.serviceCut = { ...this.serviceCut };
+    o.hoodLv = [...this.hoodLv];
+    o.hoodHap = [...this.hoodHap];
     o.importedCapacity = { ...this.importedCapacity };
     o.incident = this.incident;
     return o;
@@ -172,6 +185,8 @@ export class Simulation {
   private applyCarry(c: Carry): void {
     for (const k of CARRY_KEYS) if (Number.isFinite(c[k])) (this as Record<CarryKey, number>)[k] = c[k];
     this.serviceCut = { ...c.serviceCut };
+    this.hoodLv = [...c.hoodLv];
+    this.hoodHap = [...c.hoodHap];
     this.importedCapacity = { power: 0, water: 0, waste: 0, ...c.importedCapacity };
     this.incident = c.incident;
   }
@@ -199,6 +214,12 @@ export class Simulation {
   constructor(private city: City) {
     this.w = Math.ceil(city.size / CELL);
     const n = this.w * this.w;
+    this.cellDistrict = new Int8Array(n);
+    for (let gz = 0; gz < this.w; gz++)
+      for (let gx = 0; gx < this.w; gx++) {
+        const x = Math.min(city.size - 1, gx * CELL + CELL / 2), z = Math.min(city.size - 1, gz * CELL + CELL / 2);
+        this.cellDistrict[gz * this.w + gx] = city.terrain.district[city.index(x, z)];
+      }
     this.coverage = Object.fromEntries(SERVICES.map((s) => [s, new Float32Array(n)])) as Record<ServiceType, Float32Array>;
     this.serviceShare = Object.fromEntries(SERVICES.map((s) => [s, 0])) as Record<ServiceType, number>;
     this.landValue = new Float32Array(n);
@@ -449,10 +470,11 @@ export class Simulation {
     for (let k = 0; k < n; k++) {
       const cov = (s: ServiceType) => this.coverage[s][k] * (this.serviceCut[s] ?? 1);
       const services = (cov("health") + cov("education") + cov("safety") + cov("fire") + cov("library") * 0.5) / 4.5;
-      const lv = Math.min(1, Math.max(0, 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
+      const hood = this.cellDistrict[k];
+      const lv = Math.min(1, Math.max(0, (this.hoodLv[hood] ?? 0) + 0.3 + cov("parks") * 0.2 + services * 0.25 + cov("transport") * 0.15 + cov("internet") * 0.05 - this.pollution[k] * 0.35 - this.noise[k] * 0.15));
       this.landValue[k] = lv;
       const util = (cov("power") + cov("water") + cov("waste")) / 3;
-      const h = Math.min(1, Math.max(0, 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + this.climateHappiness + this.cultureHappiness + this.govHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
+      const h = Math.min(1, Math.max(0, (this.hoodHap[hood] ?? 0) + 0.25 + util * 0.2 + services * 0.25 + cov("parks") * 0.15 + cov("transport") * 0.1 + cov("internet") * 0.03 + lv * 0.1 - this.pollution[k] * 0.25 - this.noise[k] * 0.15 - (this.taxRate - 0.09) * 1.2 + (this.incident === "festival" ? 0.05 : 0) + this.happinessBonus + this.regionHappiness + this.economyHappiness + this.climateHappiness + this.cultureHappiness + this.govHappiness + Math.min(0.04, this.transitRiders / Math.max(1, this.population) * 0.08)));
       this.happinessGrid[k] = h;
       if (homes[k] > 0) {
         homesSum += homes[k];
@@ -505,12 +527,12 @@ export class Simulation {
     // 6 -> 1.8, office jobs 5 -> 0.8, as private buildings no longer cost the city upkeep). Tuned with the
     // balance harness so a zoned town with services runs a small surplus from about 1,500 residents.
     const base = this.population * 1.75 + shopJobs * 1.8 * shopK * festival * this.eventBoost + officeJobs * 0.8 * officeK;
-    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome + this.economyIncome + this.cultureIncome + this.govIncome) * this.diff.income));
+    this.income = Math.max(0, Math.round((base * this.taxRate * 1.6 * (0.8 + this.avgLandValue * 0.4) + this.extraIncome + this.regionIncome + this.transitIncome + this.economyIncome + this.cultureIncome + this.govIncome + this.hoodIncome) * this.diff.income));
     let upkeep = 0;
     for (const b of this.city.buildings.values()) upkeep += CATALOG[b.kind].upkeep;
     for (const v of this.city.ways) upkeep += v === 1 ? 0.1 : v === 2 ? 0.5 : v === 3 ? 1.5 : 0;
     if (this.networks) upkeep += this.networks.lineTiles * LINE_UPKEEP;
-    upkeep += this.regionFees + this.transitCost + this.climateCost + this.govCost;
+    upkeep += this.regionFees + this.transitCost + this.climateCost + this.govCost + this.hoodCost;
     if (this.policies.greenRoofs) upkeep *= 1.05;
     // Phase 4, V1: storm drains and cooling centres cost a little, every day.
     if (this.policies.stormDrains) upkeep *= 1.03;
@@ -677,11 +699,11 @@ export class Simulation {
 const CARRY_KEYS = [
   "taxRate", "funding", "eventBoost", "happinessBonus", "extraIncome", "regionHappiness", "regionIncome", "regionFees", "regionTourists",
   "transitIncome", "transitCost", "transitRiders", "carShare", "economyIncome", "economyHappiness", "climateHappiness", "climateCost",
-  "cultureIncome", "cultureHappiness", "govHappiness", "govCost", "govIncome",
+  "cultureIncome", "cultureHappiness", "govHappiness", "govCost", "govIncome", "hoodIncome", "hoodCost",
 ] as const;
 type CarryKey = (typeof CARRY_KEYS)[number];
 const CARRY_RANGE: Partial<Record<CarryKey, [number, number]>> = { taxRate: [0, 0.2], funding: [0.5, 1.5], eventBoost: [0, 10], carShare: [0, 1], transitRiders: [0, 1e9] };
-type Carry = Record<CarryKey, number> & { serviceCut: Partial<Record<ServiceType, number>>; importedCapacity: Record<string, number>; incident: IncidentId | null };
+type Carry = Record<CarryKey, number> & { serviceCut: Partial<Record<ServiceType, number>>; importedCapacity: Record<string, number>; incident: IncidentId | null; hoodLv: number[]; hoodHap: number[] };
 
 /** A carried block from a save, checked: finite numbers in a sane range, known services, a known incident. */
 function readCarry(v: unknown): Carry | null {
@@ -689,7 +711,8 @@ function readCarry(v: unknown): Carry | null {
   if (!o || typeof o !== "object") return null;
   const out = {} as Carry;
   for (const k of CARRY_KEYS) {
-    const x = o[k];
+    // A field added later (phase 6, AJ: hoodIncome, hoodCost) is missing from older saves: it was 0 then.
+    const x = o[k] === undefined && (k === "hoodIncome" || k === "hoodCost") ? 0 : o[k];
     if (typeof x !== "number" || !Number.isFinite(x) || Math.abs(x) > 1e12) return null;
     const range = CARRY_RANGE[k];
     out[k] = range ? Math.min(range[1], Math.max(range[0], x)) : x;
@@ -700,6 +723,9 @@ function readCarry(v: unknown): Carry | null {
   if (o.importedCapacity && typeof o.importedCapacity === "object") for (const [k, x] of Object.entries(o.importedCapacity as Record<string, unknown>)) if (["power", "water", "waste"].includes(k) && typeof x === "number" && x >= 0 && x <= 1e9) cap[k] = x;
   out.serviceCut = cut;
   out.importedCapacity = cap;
+  const shifts = (v: unknown) => (Array.isArray(v) ? v.slice(0, 64).map((x) => (typeof x === "number" && Number.isFinite(x) ? Math.max(-0.5, Math.min(0.5, x)) : 0)) : []);
+  out.hoodLv = shifts(o.hoodLv);
+  out.hoodHap = shifts(o.hoodHap);
   out.incident = INCIDENTS.includes(o.incident as IncidentId) ? (o.incident as IncidentId) : null;
   return out;
 }
@@ -711,5 +737,7 @@ function diffCarry(a: Carry, b: Carry): Partial<Carry> {
   if (a.incident !== b.incident) out.incident = a.incident;
   if (JSON.stringify(a.serviceCut) !== JSON.stringify(b.serviceCut)) out.serviceCut = a.serviceCut;
   if (JSON.stringify(a.importedCapacity) !== JSON.stringify(b.importedCapacity)) out.importedCapacity = a.importedCapacity;
+  if (JSON.stringify(a.hoodLv) !== JSON.stringify(b.hoodLv)) out.hoodLv = a.hoodLv;
+  if (JSON.stringify(a.hoodHap) !== JSON.stringify(b.hoodHap)) out.hoodHap = a.hoodHap;
   return out as Partial<Carry>;
 }

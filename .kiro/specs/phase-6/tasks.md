@@ -1,7 +1,7 @@
 # Phase 6 tasks (AI–AP)
 
-- [x] AI Living history: yearly rows for 300 years, eras, mayoral elections, events from data, museum exhibits, on this day (this commit)
-- [ ] AJ Neighbourhood identity: district character, local festivals, nicknames, rivalries, report card, gentrification and preservation
+- [x] AI Living history: yearly rows for 300 years, eras, mayoral elections, events from data, museum exhibits, on this day (3e5453c)
+- [x] AJ Neighbourhood identity: district character, local festivals, nicknames, rivalries, report card, gentrification and preservation (this commit)
 - [ ] AK Player life 2: careers and side jobs, bigger home, garden and pets, friends and family events, hobby skills, retirement summary
 - [ ] AL Transport 2: cycling lanes, bus priority, park-and-ride, harbour ferries with timetables, delivery vans, incidents and roadworks, commute visualiser
 - [ ] AM Nature and climate 2: river flooding and drainage, heat islands and trees, wildlife corridors, community gardens, recycling, renewables, climate report

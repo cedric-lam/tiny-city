@@ -63,6 +63,8 @@ export interface DecorSeason {
   season: Season;
   tsuyu: boolean;
   leafFall: boolean;
+  /** Phase 6, AJ: districts holding their own festival today (lanterns over their shops). */
+  hoodFestivals?: number[];
 }
 
 /** Noren and nobori colours by season (the rainy season has its own). */
@@ -81,6 +83,8 @@ export const LANTERN_EVENTS: Partial<Record<EventId, [number, number]>> = {
   summerFestival: [0xe8402c, 0xfff0d8],
   autumnMarket: [0xf08a30, 0xfff0d8],
 };
+/** A neighbourhood's own festival (phase 6, AJ): red and gold lanterns. */
+const LOCAL_LANTERNS: [number, number] = [0xd8342c, 0xffd060];
 const LEAF_COLOURS = [0xe05a28, 0xf08a30, 0xc8402a, 0xd8a040, 0xa8642a];
 const HYDRANGEA = [0x6a8ae8, 0x9a7ae0, 0xe890c0, 0x80b0f0];
 const LANDMARKS = new Set<BuildingKind>(["shrine", "temple", "station", "museum", "library", "nightmarket", "ryokan", "theatre"]);
@@ -182,7 +186,8 @@ export class DecorLayer {
     const season = look?.season ?? seasonOf(dayOfYear);
     const tsuyu = look?.tsuyu ?? false, leafFall = look?.leafFall ?? false;
     // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}`;
+    const hoodFest = look?.hoodFestivals ?? [];
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
@@ -266,13 +271,15 @@ export class DecorLayer {
         }
       }
       // Lantern strings over shop fronts and landmarks on festival days, one per tile of frontage.
-      if (lanternCols && close && (cat === "shops" || LANDMARKS.has(b.kind))) {
+      const localFest = hoodFest.length > 0 && cat === "shops" && hoodFest.includes(city.terrain.district[city.index(Math.floor(bx), Math.floor(bz))]);
+      const cols = lanternCols ?? (localFest ? LOCAL_LANTERNS : null);
+      if (cols && close && (cat === "shops" || LANDMARKS.has(b.kind)) && (lanternCols || localFest)) {
         const [x, z, yaw] = front(b, 0.1);
         const width = Math.max(1, Math.round(b.rot % 2 ? b.d : b.w));
         for (let i = 0; i < width; i++) {
           const o = i - (width - 1) / 2;
           put("lanterns", x + Math.cos(yaw) * o, z - Math.sin(yaw) * o, yaw);
-          tint("lanterns", lanternCols[(i + Math.floor(hash2(b.x, b.z, 831) * 2)) % 2]);
+          tint("lanterns", cols[(i + Math.floor(hash2(b.x, b.z, 831) * 2)) % 2]);
         }
       }
       // Leaf piles in parks, at shrines and temples, and by some houses; hydrangeas in the rainy season.

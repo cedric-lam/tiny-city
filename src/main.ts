@@ -50,6 +50,7 @@ import { JournalSheet } from "./ui/journal-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 import { Customiser } from "./ui/customiser";
 import { HistorySheet } from "./ui/history-sheet";
+import { HoodSheet } from "./ui/hood-sheet";
 import { GuidedTour } from "./ui/guided-tour";
 import { isWater } from "./game/terrain";
 import { KitEditor } from "./ui/kit-editor";
@@ -773,6 +774,9 @@ hud.addSideButton("journal.open", () => journalSheet.toggle(), "open-journal");
 // Phase 6, AI: the city's history, and "on this day" each morning.
 const historySheet = new HistorySheet(game, journalSheet);
 hud.addSideButton("history.open", () => historySheet.toggle(), "open-history");
+// Phase 6, AJ: neighbourhoods.
+const hoodSheet = new HoodSheet(game);
+hud.addSideButton("hood.open", () => hoodSheet.toggle(), "open-hoods");
 let memoryDay = -1;
 const showMemory = () => {
   if (game.clock.day === memoryDay || game.clock.hour < 7) return;

@@ -41,6 +41,7 @@ import { Creator } from "./creator";
 import { Records } from "./records";
 import { Journal } from "./journal";
 import { History, issueOf } from "./history";
+import { Neighbourhoods } from "./neighbourhoods";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -111,6 +112,8 @@ export class Game {
   readonly journal: Journal;
   /** Phase 6, AI: the city's history over decades (eras, mayors, events, museum, on this day). */
   readonly history: History;
+  /** Phase 6, AJ: district character, festivals, report cards, plans. */
+  readonly hoods: Neighbourhoods;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -199,6 +202,11 @@ export class Game {
     this.journal.achievements = () => Object.keys(this.activities.unlocked);
     this.journal.history = () => this.records.history;
     this.journal.population = () => this.sim.population;
+    this.hoods = new Neighbourhoods(this.city, this.sim);
+    this.land.preserved = (d) => this.hoods.preserved(d);
+    this.region.rentControl = (d) => this.hoods.rentControl(d);
+    this.region.regenerating = (d) => this.hoods.regenerating(d);
+    this.hoods.onChoice = (id, choice) => this.region.setHeritage(id, choice === "preserve");
     this.history = new History();
     this.history.seed = this.city.seed;
     this.history.daily = () => this.records.history;
@@ -246,7 +254,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods);
   }
 
   update(dt: number): void {
@@ -298,6 +306,18 @@ export class Game {
     if (!this.autoGrowing) this.goals.update(this, this.lastHours);
     if (!this.autoGrowing) {
       this.region.update(c.day);
+      // Heritage set in the Region sheet (phase 4) is the "preserve" plan (phase 6, AJ).
+      let synced = false;
+      for (const st of this.region.districts) {
+        const h = this.hoods.hoods[st.id];
+        if (h && st.heritage !== (h.choice === "preserve")) {
+          h.choice = st.heritage ? "preserve" : "change";
+          synced = true;
+        }
+      }
+      if (synced) this.hoods.applyShifts(c.day);
+      this.hoods.update(c.day, (d) => this.dayOfYearOn(d));
+      for (const n of this.hoods.takeNews()) this.sim.post(n.key, n.vars);
       if (c.day !== this.streetsDay) {
         this.streetsDay = c.day;
         this.streets.tidy();

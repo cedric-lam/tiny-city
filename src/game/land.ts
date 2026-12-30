@@ -17,6 +17,8 @@ export class Land {
   /** Buildings grown on zoned land since the city was founded (for the news and checks). */
   grown = 0;
   private hours = 0;
+  /** Phase 6, AJ: districts whose plan is "preserve" grow houses only (set by the game). */
+  preserved: (district: number) => boolean = () => false;
   private rng: Rng;
   private candidates: number[] = [];
   private candidatesKey = "";
@@ -81,7 +83,7 @@ export class Land {
 
   private kindsFor(zone: number, x: number, z: number): BuildingKind[] {
     const lv = this.sim.landValue[this.sim.cellIndex(x, z)] ?? 0.3;
-    if (zone === ZONE_HOME) return lv > 0.42 ? ["apartment", "house"] : ["house"];
+    if (zone === ZONE_HOME) return lv > 0.42 && !this.preserved(this.city.terrain.district[this.city.index(x, z)]) ? ["apartment", "house"] : ["house"];
     if (zone === ZONE_OFFICE) return ["office"];
     const one = SHOPS_1x1[this.rng.int(SHOPS_1x1.length)];
     return this.rng.next() < 0.2 ? [this.rng.next() < 0.5 ? "grocery" : this.rng.next() < 0.5 ? "shop_furniture" : "shop_appliance", one] : [one];

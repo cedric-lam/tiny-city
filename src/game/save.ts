@@ -3,6 +3,9 @@ import { BUILDING_KINDS, type BuildingKind } from "./catalog";
 import { BRIDGE, type City } from "./city";
 import { SAVE_VERSION } from "./config";
 
+/** The latest day a save may hold (about 2,700 years of play); later means a damaged file. */
+export const MAX_SAVE_DAY = 1_000_000;
+
 export interface SaveData {
   v: number;
   seed: number;
@@ -286,7 +289,9 @@ export function parseSave(json: string, city: City): ParsedSave {
     if (!Array.isArray(b) || b.length !== 5 || !BUILDING_KINDS.includes(b[0] as BuildingKind)) return { ok: false, message: "The save is damaged (a building)." };
     if (!b.slice(1).every((v) => Number.isInteger(v))) return { ok: false, message: "The save is damaged (a building)." };
   }
-  if (!Number.isFinite(data.day) || data.day < 0) return { ok: false, message: "The save is damaged (day)." };
+  // Phase 6, AJ: a day beyond MAX_SAVE_DAY (about 2,700 years) is a damaged or hand-edited file; every daily
+  // system would replay each missing morning, so it is refused rather than loaded.
+  if (!Number.isFinite(data.day) || data.day < 0 || data.day > MAX_SAVE_DAY) return { ok: false, message: "The save is damaged (day)." };
   if (!data.ext || typeof data.ext !== "object" || Array.isArray(data.ext)) return { ok: false, message: "The save is damaged (extensions)." };
   return { ok: true, data, roads, trees };
 }

@@ -33,6 +33,10 @@ export function newsText(n: NewsItem): string {
   if (typeof v.sector === "string") v.sector = t(`sector.${v.sector}` as StringKey);
   if (typeof v.want === "string") v.want = kindName(v.want);
   if (typeof v.reason === "string") v.reason = t(`challenge.end.${v.reason}` as StringKey);
+  // Phase 6, AJ: neighbourhoods.
+  if (typeof v.identity === "string") v.identity = t(`hood.id.${v.identity}` as StringKey);
+  if (typeof v.fest === "string") v.fest = t(`hood.fest.${v.fest}` as StringKey);
+  if (typeof v.other === "string") v.other = districtName(v.other);
   const key = n.key as StringKey;
   return t(key, v);
 }

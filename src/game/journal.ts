@@ -24,6 +24,7 @@ const FROM_NEWS: [string, JournalKind][] = [
   ["news.flood", "nature"], ["news.extreme.storm", "nature"], ["news.nature.fireflies", "nature"], ["news.nature.swans", "nature"], ["news.nature.geese", "nature"], ["news.quake", "nature"],
   ["news.season.", "nature"],
   ["news.history.era", "milestone"], ["news.mayor.", "civic"],
+  ["news.hood.festival", "festival"], ["news.hood.award", "civic"], ["news.hood.identity", "civic"],
 ];
 /** Kinds whose first building is not worth a card (they come in hundreds). */
 const ORDINARY = new Set<BuildingKind>(["house", "apartment", "office", "myhouse", "busstop", "floodwall", "carpark"]);

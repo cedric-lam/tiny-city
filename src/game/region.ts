@@ -76,6 +76,9 @@ export class Region implements GameSystem {
   flows: RegionFlows = { commutersIn: 0, commutersOut: 0, exports: 0, imports: 0, tourists: 0, income: 0, fees: 0 };
   private lastDay = -1;
   private news: { key: string; vars: Record<string, string | number> }[] = [];
+  /** Phase 6, AJ (set by the game): rent controls stop gentrification; regeneration brings it sooner. */
+  rentControl: (district: number) => boolean = () => false;
+  regenerating: (district: number) => boolean = () => false;
 
   constructor(private city: City, private sim: Simulation) {
     this.reset();
@@ -202,7 +205,7 @@ export class Region implements GameSystem {
       // The first look at a district only notes its land value (a new or loaded city is not "rising fast").
       if (st.lvWeek <= 0) st.lvWeek = st.lv;
       else if (day % 7 === 0) {
-        st.gentrifying = rep !== undefined && rep.population > 200 && st.lv - st.lvWeek > 0.04 && !st.heritage;
+        st.gentrifying = rep !== undefined && rep.population > 200 && st.lv - st.lvWeek > (this.regenerating(st.id) ? 0.015 : 0.04) && !st.heritage && !this.rentControl(st.id);
         if (st.gentrifying) this.news.push({ key: "news.gentrify", vars: { place: DISTRICTS[st.id].name } });
         st.lvWeek = st.lv;
       }

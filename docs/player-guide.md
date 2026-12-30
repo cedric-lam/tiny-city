@@ -214,3 +214,13 @@ The buttons on the right open these sheets. Esc closes the one on top.
 
   With a **museum**, the year's best moments go on show, and you can add your own from the journal. Each
   morning, "On this day" recalls what happened on the same date in earlier years.
+- **🏘 Neighbourhoods**: each district takes a character from what is built there, such as a shopping street,
+  a student quarter, an old town, a harbour side or a garden suburb. Each one gets a nickname, a report card
+  and its own festival day, when lanterns hang over its shops and visitors come. Every four weeks the best
+  district wins a week of pride, and the runner-up becomes its rival. Each district has a **plan**:
+  - **Preserve**: old houses stay and no flats grow. This is the same as heritage in the Region sheet.
+  - **Regenerate** (150 a day): land value and taxes go up, but rents rise fast and residents feel squeezed.
+  - **Affordable homes** (80 a day): residents are happier and nobody is priced out, but land value stays
+    lower.
+
+  Every effect is small, and changing the plan back undoes it.
