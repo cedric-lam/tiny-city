@@ -19,7 +19,7 @@ import type { Game } from "../../game/game";
 import { WATER_LEVEL } from "../../game/terrain";
 import { QUALITY } from "../config";
 import { RoadLayer } from "../road-layer";
-import { buildSurroundings, buildTerrainMesh } from "../terrain-mesh";
+import { buildSurroundings, buildTerrainChunks } from "../terrain-mesh";
 import { TrafficLayer } from "../traffic-layer";
 import { TreeLayer } from "../tree-layer";
 import { AmbientLife } from "../ambient";
@@ -49,6 +49,13 @@ const PREFETCH = 24;
 const HYSTERESIS = 8;
 /** Far groups beyond this (tiles, past the outline fade end and deep in the haze) get no ink outline. */
 const OUTLINE_CULL = 230;
+/**
+ * Phase 5, AG. The outline shader is thinnest (35 % of its width) from about 160 tiles away (OUTLINE.fadeStart +
+ * 0.65 × the fade span). At Balanced (pixel ratio at most 1.25) that is 1.1 × 1.25 × 0.35 ≈ 0.48 px, so a far group
+ * whose nearest point is past 170 only has sub-half-pixel outlines and their pass is skipped. High (pixel ratio 2,
+ * 0.77 px there) keeps the phase 4 distance.
+ */
+const OUTLINE_CULL_BY_QUALITY: Record<Quality, number> = { low: 0, balanced: 170, high: OUTLINE_CULL };
 /** Seconds between checks of the building list while the city changes (auto-grow). */
 const SYNC_INTERVAL = 0.3;
 
@@ -313,7 +320,10 @@ export class AnimeCity {
   private projScreen = new THREE.Matrix4();
   exposure = 1;
   /** Last frame's numbers for the profiler. */
-  readonly stats = { nearChunks: 0, farChunks: 0, built: 0, buildMs: 0, casterChunks: 0, casterTriangles: 0, shadowPasses: 0 };
+  readonly stats = { nearChunks: 0, farChunks: 0, built: 0, buildMs: 0, casterChunks: 0, casterTriangles: 0, shadowPasses: 0, groundChunks: 0 };
+  /** The ground in chunks (phase 5, AG): chunks wholly inside the haze are not drawn. */
+  private ground!: THREE.Group;
+  private groundSphere = new THREE.Sphere();
 
   constructor(private game: Game) {
     const city = game.city;
@@ -323,8 +333,9 @@ export class AnimeCity {
     this.atmosphere.onCasters = (on) => {
       this.casterGroup.visible = on;
     };
-    const terrain = buildTerrainMesh(city.terrain, this.toonLift);
-    terrain.receiveShadow = true;
+    const terrain = buildTerrainChunks(city.terrain, this.toonLift);
+    terrain.name = "ground";
+    this.ground = terrain;
     const around = buildSurroundings(city.terrain, this.toonLift);
     around.receiveShadow = true;
     this.scene.add(terrain, around);
@@ -638,6 +649,16 @@ export class AnimeCity {
     const nearDist = NEAR_DISTANCE[this.quality];
     // Low: shorter draw distance (the haze hides the cut) and no ink outlines on far groups.
     const fogFar = Math.min(this.atmosphere.light.fogFar || 360, this.quality === "low" ? 190 : Infinity);
+    // Ground chunks wholly beyond the haze would draw only fog colour over the fog-coloured sky: skip them.
+    let groundN = 0;
+    for (const c of this.ground.children as THREE.Mesh[]) {
+      const s = c.geometry.boundingSphere;
+      if (!s) continue;
+      // The true haze distance (not Low's shorter building range), so no hole ever opens in visible ground.
+      c.visible = camera.position.distanceTo(this.groundSphere.copy(s).center) - s.radius < (this.atmosphere.light.fogFar || 360);
+      if (c.visible) groundN++;
+    }
+    this.stats.groundChunks = groundN;
     const farOutlines = this.quality !== "low";
     let nearN = 0, farN = 0, built = 0;
     const farSignGroups: ChunkGroup[] = [];
@@ -686,7 +707,7 @@ export class AnimeCity {
       this.show(g.far?.body, useFar);
       // Ink outlines are drawn a fixed number of pixels wide but the shader thins them with distance; past
       // OUTLINE_CULL they are under about half a pixel, so the pass is skipped.
-      this.show(g.far?.outline ?? undefined, useFar && farOutlines && gDist < OUTLINE_CULL);
+      this.show(g.far?.outline ?? undefined, useFar && farOutlines && gDist < OUTLINE_CULL_BY_QUALITY[this.quality]);
       if (useFar && gDist < 140) farSignGroups.push(g);
       if (useFar) farN++;
     }

@@ -86,6 +86,10 @@ export class City {
   myHouseId: number | null = null;
   rng: Rng;
   private nextId = 1;
+  /** The id the next building gets (saved, phase 5 AG). */
+  get nextBuildingId(): number {
+    return this.nextId;
+  }
 
   /** Bumped on every change. The view compares these to know what to redraw. */
   buildingsRevision = 0;
@@ -734,18 +738,27 @@ export class City {
   // ---- save support --------------------------------------------------------
 
   /** Restore saved layers in one go (used by load). */
-  restore(roads: Uint8Array, trees: Uint8Array, buildings: { kind: BuildingKind; x: number; z: number; rot: number; variant: number }[], myHouseLevel: number, rngState: number, ways?: Uint8Array, zones?: Uint8Array): void {
+  /**
+   * `ids` (phase 5, AG): each building's id as saved, so links by id survive; without them, or if they do not fit,
+   * buildings are numbered from 1 as before. `nextId`: the next id to give (never below the highest + 1).
+   */
+  restore(roads: Uint8Array, trees: Uint8Array, buildings: { kind: BuildingKind; x: number; z: number; rot: number; variant: number }[], myHouseLevel: number, rngState: number, ways?: Uint8Array, zones?: Uint8Array, ids?: number[] | null, nextId?: number): void {
     this.clearAll();
     this.roads.set(roads);
     this.trees.set(trees);
     if (ways) this.ways.set(ways);
     if (zones) this.zones.set(zones);
     this.myHouseLevel = Math.min(Math.max(1, myHouseLevel | 0), MY_HOUSE_MAX_LEVEL);
-    for (const b of buildings) {
-      if (!BUILDING_KINDS.includes(b.kind)) continue;
+    const keep = ids && ids.length === buildings.length && new Set(ids).size === ids.length ? ids : null;
+    let top = 0;
+    buildings.forEach((b, k) => {
+      if (!BUILDING_KINDS.includes(b.kind)) return;
       const variant = Math.min(Math.max(0, b.variant | 0), CATALOG[b.kind].variants - 1);
-      this.place(b.kind, b.x, b.z, b.rot & 3, variant);
-    }
+      if (keep) this.nextId = keep[k];
+      const r = this.place(b.kind, b.x, b.z, b.rot & 3, variant);
+      if (r.ok && r.id) top = Math.max(top, r.id);
+    });
+    this.nextId = Math.max(top + 1, keep && Number.isInteger(nextId) ? (nextId as number) : 1, keep ? 1 : this.nextId);
     this.rng.state = rngState >>> 0;
     this.roadsRevision++;
     this.treesRevision++;

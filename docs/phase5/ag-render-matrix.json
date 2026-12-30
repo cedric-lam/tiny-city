@@ -1,0 +1,1038 @@
+{
+ "after-big-Balanced": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 134,
+   "ktris": 963,
+   "mean": 2.1,
+   "worst": 2.2
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 139,
+   "ktris": 988,
+   "mean": 2.23,
+   "worst": 2.7
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 138,
+   "ktris": 987,
+   "mean": 2.08,
+   "worst": 2.4
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 131,
+   "ktris": 865,
+   "mean": 2.22,
+   "worst": 2.7
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 136,
+   "ktris": 888,
+   "mean": 2.33,
+   "worst": 2.7
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 135,
+   "ktris": 888,
+   "mean": 2.25,
+   "worst": 2.6
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 126,
+   "ktris": 998,
+   "mean": 2.08,
+   "worst": 2.3
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 136,
+   "ktris": 1051,
+   "mean": 2.01,
+   "worst": 2.2
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 135,
+   "ktris": 1051,
+   "mean": 1.99,
+   "worst": 2.2
+  }
+ ],
+ "after-big-High": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 218,
+   "ktris": 1429,
+   "mean": 3.74,
+   "worst": 8
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 223,
+   "ktris": 1469,
+   "mean": 3.33,
+   "worst": 3.7
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 222,
+   "ktris": 1468,
+   "mean": 3.21,
+   "worst": 3.5
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 203,
+   "ktris": 1319,
+   "mean": 3.27,
+   "worst": 3.5
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 208,
+   "ktris": 1342,
+   "mean": 3.59,
+   "worst": 3.9
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 207,
+   "ktris": 1342,
+   "mean": 3.23,
+   "worst": 3.5
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 137,
+   "ktris": 1098,
+   "mean": 2.55,
+   "worst": 2.8
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 147,
+   "ktris": 1152,
+   "mean": 2.57,
+   "worst": 2.8
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 146,
+   "ktris": 1152,
+   "mean": 2.46,
+   "worst": 2.6
+  }
+ ],
+ "after-big-Low": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 105,
+   "ktris": 768,
+   "mean": 1.82,
+   "worst": 2.6
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 110,
+   "ktris": 792,
+   "mean": 1.74,
+   "worst": 2.1
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 109,
+   "ktris": 791,
+   "mean": 1.63,
+   "worst": 1.9
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 98,
+   "ktris": 648,
+   "mean": 1.72,
+   "worst": 1.9
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 103,
+   "ktris": 669,
+   "mean": 1.62,
+   "worst": 1.9
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 102,
+   "ktris": 669,
+   "mean": 1.63,
+   "worst": 1.8
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 93,
+   "ktris": 527,
+   "mean": 1.64,
+   "worst": 2.1
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 101,
+   "ktris": 577,
+   "mean": 1.5,
+   "worst": 1.7
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 100,
+   "ktris": 576,
+   "mean": 1.63,
+   "worst": 1.9
+  }
+ ],
+ "after-demo-Balanced-classic": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 88,
+   "ktris": 440,
+   "mean": 1.75,
+   "worst": 1.8
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 93,
+   "ktris": 461,
+   "mean": 1.77,
+   "worst": 2
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 93,
+   "ktris": 461,
+   "mean": 1.74,
+   "worst": 2
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 101,
+   "ktris": 370,
+   "mean": 1.75,
+   "worst": 2.1
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 106,
+   "ktris": 388,
+   "mean": 1.8,
+   "worst": 2
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 106,
+   "ktris": 388,
+   "mean": 1.67,
+   "worst": 1.9
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 96,
+   "ktris": 613,
+   "mean": 1.67,
+   "worst": 1.8
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 101,
+   "ktris": 635,
+   "mean": 1.75,
+   "worst": 2.1
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 101,
+   "ktris": 635,
+   "mean": 1.74,
+   "worst": 2
+  }
+ ],
+ "after-demo-Balanced": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 126,
+   "ktris": 842,
+   "mean": 2.35,
+   "worst": 3.2
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 131,
+   "ktris": 863,
+   "mean": 2.27,
+   "worst": 2.6
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 130,
+   "ktris": 862,
+   "mean": 2.2,
+   "worst": 2.7
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 131,
+   "ktris": 851,
+   "mean": 2.36,
+   "worst": 2.6
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 136,
+   "ktris": 870,
+   "mean": 2.41,
+   "worst": 3
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 135,
+   "ktris": 869,
+   "mean": 2.39,
+   "worst": 2.7
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 137,
+   "ktris": 969,
+   "mean": 2.33,
+   "worst": 2.5
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 142,
+   "ktris": 991,
+   "mean": 2.26,
+   "worst": 2.9
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 141,
+   "ktris": 991,
+   "mean": 2.21,
+   "worst": 2.6
+  }
+ ],
+ "after-demo-High": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 199,
+   "ktris": 1241,
+   "mean": 3.55,
+   "worst": 4
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 204,
+   "ktris": 1262,
+   "mean": 3.52,
+   "worst": 3.8
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 203,
+   "ktris": 1262,
+   "mean": 3.17,
+   "worst": 3.7
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 177,
+   "ktris": 1114,
+   "mean": 3.19,
+   "worst": 3.4
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 182,
+   "ktris": 1133,
+   "mean": 3.28,
+   "worst": 3.8
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 181,
+   "ktris": 1132,
+   "mean": 3.13,
+   "worst": 3.6
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 155,
+   "ktris": 1087,
+   "mean": 2.62,
+   "worst": 3
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 160,
+   "ktris": 1110,
+   "mean": 2.76,
+   "worst": 3
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 159,
+   "ktris": 1110,
+   "mean": 2.58,
+   "worst": 2.8
+  }
+ ],
+ "after-demo-Low": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 95,
+   "ktris": 646,
+   "mean": 1.93,
+   "worst": 2.9
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 100,
+   "ktris": 666,
+   "mean": 1.83,
+   "worst": 2.1
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 99,
+   "ktris": 665,
+   "mean": 1.66,
+   "worst": 1.8
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 112,
+   "ktris": 691,
+   "mean": 2.06,
+   "worst": 2.2
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 117,
+   "ktris": 709,
+   "mean": 1.88,
+   "worst": 2.1
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 116,
+   "ktris": 708,
+   "mean": 1.86,
+   "worst": 2.2
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 105,
+   "ktris": 674,
+   "mean": 1.66,
+   "worst": 2
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 110,
+   "ktris": 695,
+   "mean": 1.68,
+   "worst": 1.9
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 109,
+   "ktris": 695,
+   "mean": 1.59,
+   "worst": 2
+  }
+ ],
+ "before-big-Balanced": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 117,
+   "ktris": 1126,
+   "mean": 1.95,
+   "worst": 2.1
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 122,
+   "ktris": 1150,
+   "mean": 1.95,
+   "worst": 2.1
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 121,
+   "ktris": 1150,
+   "mean": 2,
+   "worst": 2.5
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 120,
+   "ktris": 1073,
+   "mean": 2.1,
+   "worst": 2.5
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 125,
+   "ktris": 1096,
+   "mean": 2.08,
+   "worst": 2.5
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 124,
+   "ktris": 1095,
+   "mean": 2.07,
+   "worst": 2.3
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 114,
+   "ktris": 1215,
+   "mean": 2.03,
+   "worst": 2.4
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 121,
+   "ktris": 1243,
+   "mean": 2.09,
+   "worst": 2.3
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 120,
+   "ktris": 1243,
+   "mean": 1.89,
+   "worst": 2.3
+  }
+ ],
+ "before-big-High": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 201,
+   "ktris": 1594,
+   "mean": 3.57,
+   "worst": 6.6
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 206,
+   "ktris": 1632,
+   "mean": 3.12,
+   "worst": 3.4
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 205,
+   "ktris": 1632,
+   "mean": 3.02,
+   "worst": 3.2
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 192,
+   "ktris": 1525,
+   "mean": 3.34,
+   "worst": 3.8
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 197,
+   "ktris": 1548,
+   "mean": 3.23,
+   "worst": 3.5
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 196,
+   "ktris": 1547,
+   "mean": 3.1,
+   "worst": 3.4
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 114,
+   "ktris": 1247,
+   "mean": 2.49,
+   "worst": 2.8
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 121,
+   "ktris": 1276,
+   "mean": 2.56,
+   "worst": 2.9
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 120,
+   "ktris": 1276,
+   "mean": 2.43,
+   "worst": 2.7
+  }
+ ],
+ "before-big-Low": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 88,
+   "ktris": 931,
+   "mean": 1.67,
+   "worst": 1.8
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 93,
+   "ktris": 955,
+   "mean": 1.7,
+   "worst": 1.9
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 92,
+   "ktris": 954,
+   "mean": 1.52,
+   "worst": 1.8
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 87,
+   "ktris": 853,
+   "mean": 1.72,
+   "worst": 2
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 92,
+   "ktris": 875,
+   "mean": 1.62,
+   "worst": 1.8
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 91,
+   "ktris": 875,
+   "mean": 1.68,
+   "worst": 2
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 70,
+   "ktris": 676,
+   "mean": 1.51,
+   "worst": 1.7
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 75,
+   "ktris": 701,
+   "mean": 1.52,
+   "worst": 1.9
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 74,
+   "ktris": 701,
+   "mean": 1.43,
+   "worst": 1.7
+  }
+ ],
+ "before-demo-Balanced-classic": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 78,
+   "ktris": 500,
+   "mean": 1.45,
+   "worst": 1.6
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 83,
+   "ktris": 520,
+   "mean": 1.55,
+   "worst": 1.9
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 83,
+   "ktris": 521,
+   "mean": 1.58,
+   "worst": 2.3
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 93,
+   "ktris": 433,
+   "mean": 1.52,
+   "worst": 1.8
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 98,
+   "ktris": 452,
+   "mean": 1.49,
+   "worst": 1.7
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 98,
+   "ktris": 451,
+   "mean": 1.63,
+   "worst": 1.9
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 83,
+   "ktris": 655,
+   "mean": 1.49,
+   "worst": 1.8
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 88,
+   "ktris": 678,
+   "mean": 1.51,
+   "worst": 1.8
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 88,
+   "ktris": 678,
+   "mean": 1.6,
+   "worst": 1.8
+  }
+ ],
+ "before-demo-Balanced": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 116,
+   "ktris": 902,
+   "mean": 2.2,
+   "worst": 2.4
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 121,
+   "ktris": 922,
+   "mean": 2.14,
+   "worst": 2.4
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 120,
+   "ktris": 922,
+   "mean": 2.08,
+   "worst": 2.4
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 123,
+   "ktris": 914,
+   "mean": 2.29,
+   "worst": 2.7
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 128,
+   "ktris": 933,
+   "mean": 2.29,
+   "worst": 2.6
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 127,
+   "ktris": 932,
+   "mean": 2.32,
+   "worst": 2.6
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 138,
+   "ktris": 1109,
+   "mean": 2.28,
+   "worst": 2.4
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 143,
+   "ktris": 1131,
+   "mean": 2.38,
+   "worst": 2.8
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 142,
+   "ktris": 1130,
+   "mean": 2.25,
+   "worst": 2.5
+  }
+ ],
+ "before-demo-High": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 189,
+   "ktris": 1301,
+   "mean": 3.62,
+   "worst": 6.6
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 194,
+   "ktris": 1322,
+   "mean": 3.08,
+   "worst": 3.5
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 193,
+   "ktris": 1322,
+   "mean": 3.16,
+   "worst": 3.8
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 169,
+   "ktris": 1177,
+   "mean": 2.92,
+   "worst": 3.2
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 174,
+   "ktris": 1196,
+   "mean": 3.22,
+   "worst": 3.6
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 173,
+   "ktris": 1196,
+   "mean": 2.98,
+   "worst": 3.5
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 142,
+   "ktris": 1130,
+   "mean": 2.47,
+   "worst": 2.9
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 147,
+   "ktris": 1152,
+   "mean": 2.42,
+   "worst": 2.9
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 146,
+   "ktris": 1152,
+   "mean": 2.47,
+   "worst": 2.8
+  }
+ ],
+ "before-demo-Low": [
+  {
+   "view": "default",
+   "hour": "day",
+   "calls": 85,
+   "ktris": 706,
+   "mean": 1.83,
+   "worst": 2.1
+  },
+  {
+   "view": "default",
+   "hour": "dusk",
+   "calls": 90,
+   "ktris": 726,
+   "mean": 1.78,
+   "worst": 2
+  },
+  {
+   "view": "default",
+   "hour": "night",
+   "calls": 89,
+   "ktris": 725,
+   "mean": 1.75,
+   "worst": 2.2
+  },
+  {
+   "view": "closer",
+   "hour": "day",
+   "calls": 104,
+   "ktris": 754,
+   "mean": 1.83,
+   "worst": 2
+  },
+  {
+   "view": "closer",
+   "hour": "dusk",
+   "calls": 109,
+   "ktris": 772,
+   "mean": 1.85,
+   "worst": 2.2
+  },
+  {
+   "view": "closer",
+   "hour": "night",
+   "calls": 108,
+   "ktris": 772,
+   "mean": 1.82,
+   "worst": 2.2
+  },
+  {
+   "view": "far",
+   "hour": "day",
+   "calls": 92,
+   "ktris": 716,
+   "mean": 1.7,
+   "worst": 2
+  },
+  {
+   "view": "far",
+   "hour": "dusk",
+   "calls": 97,
+   "ktris": 738,
+   "mean": 1.6,
+   "worst": 1.8
+  },
+  {
+   "view": "far",
+   "hour": "night",
+   "calls": 96,
+   "ktris": 737,
+   "mean": 1.63,
+   "worst": 2.1
+  }
+ ]
+}

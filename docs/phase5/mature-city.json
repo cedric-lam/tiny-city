@@ -1,0 +1,262 @@
+[
+ {
+  "label": "grown",
+  "day": 0,
+  "buildings": 4201,
+  "population": 21637,
+  "money": 144460,
+  "dayMs": 0,
+  "saveKB": 94.1,
+  "biggest": [
+   "folk 3.8 KB",
+   "life 2.0 KB",
+   "sim 1.6 KB",
+   "journal 0.7 KB",
+   "story 0.5 KB"
+  ],
+  "journal": 8,
+  "news": 7,
+  "residents": 60,
+  "heapMB": 67
+ },
+ {
+  "label": "year 1 season 1",
+  "day": 91,
+  "buildings": 4201,
+  "population": 22764,
+  "money": 554306,
+  "dayMs": 116.6,
+  "saveKB": 116.1,
+  "biggest": [
+   "folk 14.4 KB",
+   "sim 6.6 KB",
+   "life 2.5 KB",
+   "log 1.9 KB",
+   "journal 1.8 KB"
+  ],
+  "journal": 28,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 130
+ },
+ {
+  "label": "year 1 season 2",
+  "day": 182,
+  "buildings": 4201,
+  "population": 22486,
+  "money": 881870,
+  "dayMs": 113.8,
+  "saveKB": 121.8,
+  "biggest": [
+   "folk 14.1 KB",
+   "sim 6.7 KB",
+   "journal 4.1 KB",
+   "log 3.6 KB",
+   "life 3.0 KB"
+  ],
+  "journal": 74,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 73
+ },
+ {
+  "label": "year 1 season 3",
+  "day": 273,
+  "buildings": 4201,
+  "population": 23033,
+  "money": 1266421,
+  "dayMs": 113.1,
+  "saveKB": 126,
+  "biggest": [
+   "folk 14.6 KB",
+   "sim 6.8 KB",
+   "journal 6.2 KB",
+   "log 5.2 KB",
+   "life 2.8 KB"
+  ],
+  "journal": 114,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 143
+ },
+ {
+  "label": "year 1 season 4",
+  "day": 364,
+  "buildings": 4201,
+  "population": 22887,
+  "money": 1703732,
+  "dayMs": 111.1,
+  "saveKB": 128.4,
+  "biggest": [
+   "folk 14.1 KB",
+   "journal 7.3 KB",
+   "log 6.8 KB",
+   "sim 6.8 KB",
+   "life 2.6 KB"
+  ],
+  "journal": 132,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 89
+ },
+ {
+  "label": "year 2 season 1",
+  "day": 455,
+  "buildings": 4201,
+  "population": 22708,
+  "money": 2104655,
+  "dayMs": 110.9,
+  "saveKB": 132.9,
+  "biggest": [
+   "folk 15.1 KB",
+   "journal 9.0 KB",
+   "log 8.5 KB",
+   "sim 6.8 KB",
+   "life 2.5 KB"
+  ],
+  "journal": 162,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 93
+ },
+ {
+  "label": "year 2 season 2",
+  "day": 546,
+  "buildings": 4201,
+  "population": 22752,
+  "money": 2453383,
+  "dayMs": 110.5,
+  "saveKB": 136.1,
+  "biggest": [
+   "folk 14.8 KB",
+   "journal 10.9 KB",
+   "log 10.1 KB",
+   "sim 6.8 KB",
+   "life 2.7 KB"
+  ],
+  "journal": 202,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 45
+ },
+ {
+  "label": "year 2 season 3",
+  "day": 637,
+  "buildings": 4201,
+  "population": 22784,
+  "money": 2850449,
+  "dayMs": 110.9,
+  "saveKB": 139.1,
+  "biggest": [
+   "folk 14.5 KB",
+   "journal 12.3 KB",
+   "log 11.8 KB",
+   "sim 6.9 KB",
+   "life 2.7 KB"
+  ],
+  "journal": 233,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 133
+ },
+ {
+  "label": "year 2 season 4",
+  "day": 728,
+  "buildings": 4201,
+  "population": 22628,
+  "money": 3308212,
+  "dayMs": 111.7,
+  "saveKB": 141.2,
+  "biggest": [
+   "folk 14.1 KB",
+   "log 13.4 KB",
+   "journal 13.1 KB",
+   "sim 6.8 KB",
+   "life 2.6 KB"
+  ],
+  "journal": 250,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 57
+ },
+ {
+  "label": "year 3 season 1",
+  "day": 819,
+  "buildings": 4201,
+  "population": 22586,
+  "money": 3711631,
+  "dayMs": 110.2,
+  "saveKB": 143.5,
+  "biggest": [
+   "log 15.1 KB",
+   "journal 14.8 KB",
+   "folk 13.2 KB",
+   "sim 6.7 KB",
+   "life 2.7 KB"
+  ],
+  "journal": 282,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 126
+ },
+ {
+  "label": "year 3 season 2",
+  "day": 910,
+  "buildings": 4201,
+  "population": 22885,
+  "money": 4103204,
+  "dayMs": 110,
+  "saveKB": 148.3,
+  "biggest": [
+   "log 16.8 KB",
+   "journal 16.4 KB",
+   "folk 14.3 KB",
+   "sim 6.8 KB",
+   "life 2.6 KB"
+  ],
+  "journal": 315,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 129
+ },
+ {
+  "label": "year 3 season 3",
+  "day": 1001,
+  "buildings": 4201,
+  "population": 22648,
+  "money": 4537618,
+  "dayMs": 110.6,
+  "saveKB": 150.7,
+  "biggest": [
+   "log 18.4 KB",
+   "journal 17.8 KB",
+   "folk 13.8 KB",
+   "sim 6.8 KB",
+   "life 2.5 KB"
+  ],
+  "journal": 343,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 104
+ },
+ {
+  "label": "year 3 season 4",
+  "day": 1092,
+  "buildings": 4201,
+  "population": 22995,
+  "money": 5013606,
+  "dayMs": 110.8,
+  "saveKB": 154.3,
+  "biggest": [
+   "log 20.0 KB",
+   "journal 18.5 KB",
+   "folk 14.8 KB",
+   "sim 6.9 KB",
+   "life 2.7 KB"
+  ],
+  "journal": 356,
+  "news": 40,
+  "residents": 60,
+  "heapMB": 120
+ }
+]

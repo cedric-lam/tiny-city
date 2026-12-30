@@ -148,7 +148,8 @@ export class Land {
   }
 
   save(): unknown {
-    return { ways: encodeRle(this.city.ways), zones: encodeRle(this.city.zones), grown: this.grown };
+    // Phase 5, AG: the growth timer and random stream too, so a loaded city grows on as it would have.
+    return { ways: encodeRle(this.city.ways), zones: encodeRle(this.city.zones), grown: this.grown, rng: this.rng.state, hours: this.hours };
   }
 
   load(data: unknown): void {
@@ -175,11 +176,14 @@ export class Land {
     }
     for (let i = 0; i < c.roadChunkRevision.length; i++) c.roadChunkRevision[i]++;
     this.grown = typeof d.grown === "number" && Number.isFinite(d.grown) ? Math.max(0, Math.floor(d.grown)) : 0;
+    if (Number.isInteger(d.rng)) this.rng.state = (d.rng as number) >>> 0;
+    if (typeof d.hours === "number" && d.hours >= 0 && d.hours < GROW_EVERY) this.hours = d.hours;
   }
 
   reset(): void {
     this.grown = 0;
     this.hours = 0;
+    this.rng = new Rng(this.city.seed ^ 0x2a0e);
     this.candidatesKey = "";
   }
 }

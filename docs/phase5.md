@@ -514,3 +514,149 @@ date. None of these are saved, so saves are unchanged.
   - building and sheet text inside the canvas (signs, labels) is not read out;
   - Windows high-contrast themes (`forced-colors`) are not specially styled, beyond what the browser does;
   - captions cover sounds (phase 4) but not the music.
+
+## Checkpoint AG — performance and robustness 2 (done; Surface fps untested)
+All render numbers are headless (Chromium with SwiftShader, no GPU), 1504 × 1003, the same date and weather on
+both builds, and the mean of 12 frames after 40 warm-up frames (`agprof.mjs`). "Before" is the AF commit
+ee3b84b, served from a separate worktree; "after" is this commit. Draw calls and triangles are exact. Render JS
+is the CPU time of `view.render` and moves by ±0.2 ms from run to run on this machine.
+
+### Where the triangles went (large map, Balanced, default view, before)
+The 384-tile map with 4,207 buildings drew **1,126k triangles in 117 calls**:
+- buildings 564k (390k bodies and 174k ink outlines, all far LOD at this distance);
+- the ground mesh **295k in one call**: two triangles per tile, always drawn whole, sea floor included;
+- roads 132k, trees 33k, decorations 32k, traffic 27k, the surroundings 23k, the rest under 12k each.
+
+### Cuts (all keep the look; checked by picture comparison below)
+1. **Open-sea floor merged** (`openSeaRects` in `src/render/terrain-mesh.ts`):
+   - sea tiles with sea on all eight sides and a flat floor lie under the water surface, which is 92 % opaque.
+     They are drawn as large rectangles reusing the existing corner vertices: 42,098 tiles become a few hundred
+     rectangles on the large map;
+   - their edges run through vertices at the same height, so the join stays level;
+   - result: the ground mesh fell from 295k to 211k triangles.
+2. **Ground in 64-tile chunks** (`buildTerrainChunks`):
+   - the chunks share one vertex buffer, so positions, colours and normals are stored once;
+   - off-screen chunks are frustum-culled (three.js), and in the anime look a chunk entirely beyond the haze is
+     skipped. The true fog distance is used, not Low's shorter building range, so no hole can open.
+3. **Far outlines at Balanced** (`OUTLINE_CULL_BY_QUALITY`): the outline shader already thins outlines to 35 %
+   beyond about 160 tiles, which is 0.48 px at Balanced's pixel ratio of at most 1.25. Far groups whose nearest
+   point is past 170 tiles skip the outline pass. High keeps 230 (0.77 px) and Low keeps none (as before).
+
+### Before → after: draw calls / triangles
+
+| Map, quality, view | Day | Dusk |
+|---|---|---|
+| Large 384, Balanced, default | 117 / 1,126k → 134 / **963k** | 122 / 1,150k → 139 / **988k** |
+| Large 384, Balanced, closer | 120 / 1,071k → 131 / 865k | 125 / 1,094k → 136 / 888k |
+| Large 384, Balanced, far (260) | 114 / 1,214k → 126 / 998k | 121 / 1,243k → 136 / 1,051k |
+| Large 384, Low, default | 88 / 931k → 105 / 768k | 93 / 955k → 110 / 792k |
+| Large 384, High, default | 201 / 1,594k → 218 / 1,429k | 206 / 1,632k → 223 / 1,469k |
+| Demo 256, Balanced, default | 116 / 902k → 126 / 842k | 121 / 922k → 131 / 863k |
+| Demo 256, Balanced, far (180) | 138 / 1,109k → 137 / 969k | 143 / 1,131k → 142 / 991k |
+| Demo 256, Low, default | 85 / 706k → 95 / 646k | 90 / 726k → 100 / 666k |
+| Demo 256, High, default | 189 / 1,301k → 199 / 1,241k | 194 / 1,322k → 204 / 1,262k |
+| Demo 256, classic look, default | 78 / 500k → 88 / 440k | 83 / 520k → 93 / 461k |
+
+Every view of every config is in `docs/phase5/ag-render-matrix.json`, with render JS.
+- **The large map's default and closer views are now under the 1.0 M Balanced budget at day, dusk and night.**
+  Phase 4 listed this as a known issue. Its far view at dusk is 1,051k.
+- **The trade**:
+  - 10–17 more draw calls (the visible ground chunks); render JS is within ±0.2 ms in the anime look;
+  - the classic look measured 1.45 → 1.75 ms at its default view, which may be partly that cost and partly
+    noise;
+  - on the Surface it is a GPU-triangle saving for some CPU draw-call cost, and only fps there can tell which
+    matters more. *Untested on hardware.*
+- **Pictures** (`agvis.mjs`, `pngdiff.mjs`, `docs/phase5/ag-ground-before-after.jpg`):
+  - over the sea and the far view, 13–14 % of pixels differ by a little. They are the water's subtle shading
+    over the sea floor and the outline cull at distance, and no differences are visible side by side;
+  - in the default view 0.45 % of pixels differ, 0.13 % of them clearly (moving ambient life);
+  - no holes, cracks or seams were found at the coast or at chunk edges.
+
+### Memory-leak soak (`agsoak.mjs`, 9 cycles, forced garbage collection before each reading)
+Each cycle:
+- generates a new 1,500–2,700-building town;
+- opens and closes every side-panel sheet (25);
+- switches anime ↔ classic and Low → High → Balanced;
+- switches through the three languages;
+- opens photo mode with a frame, the kit editor and the customiser;
+- plays 20 s at 20× while panning.
+
+| | start | cycle 1 | cycle 3 | cycle 6 | cycle 9 |
+|---|---|---|---|---|---|
+| JS heap (MB) | 44 | 150 | 133 | 105 | 108 |
+| three.js geometries | 40 | 266 | 217 | 184 | 184 |
+| textures / shader programs | 6 / 14 | 6 / 54 | 6 / 55 | 7 / 56 | 7 / 56 |
+| DOM elements | 516 | 2,697 | 2,685 | 2,686 | 2,679 |
+| window and document listeners | 30 | 30 | 30 | 30 | 30 |
+
+The heap follows the town's size (1,500 or 2,700 buildings) with no upward trend, geometries fall back as
+caches settle, and listeners stay at 30. No page errors. **No leak found.**
+
+### A mature city (`tests/balance/mature.test.ts`, `MATURE_REPORT=1`, `docs/phase5/mature-city.json`)
+The auto-grown demo city (4,201 buildings) was played for three in-game years at 20×, one in-game hour per step.
+- **Day cost** (the whole game, Node): 116.6 ms in the first season, 110.8 ms in the twelfth.
+- **Save**: 116 KB → 154 KB after three years. The long history (one row a day, kept up to ten years) was the
+  growing part. It is now **packed by column as base-128 deltas** (`packHistory` in `records.ts`), 3–5 times
+  smaller and exact; older saves' plain lists still load. Before packing, the save was 144 KB after one year.
+- **Bounded**: journal 356 entries (cap 600), 60 named residents, 40 news lines, the build log capped at 2,000
+  entries in the save, history capped at 3,650 days.
+
+### Deterministic replay from a seed (`tests/game/replay.test.ts`)
+The script:
+- seed 7331, a generated 500-building town;
+- roads, zones, a park, a clinic, a school, tax changes, two policies, a format 2 scenario with a tax limit, a
+  bulldozed block and a new road, applied at 08:00 on set days;
+- 60 days at 20×, one in-game hour per step.
+
+Results:
+- two runs give **the same city every day, byte for byte** (a hash of the whole save each day);
+- **saving half-way, or at 13:00, then loading into a new game and playing on gives the same days and the same
+  final save** as playing straight through. The 60 days take about 70 ms each.
+
+That second check failed at first and found **six real bugs, all fixed**:
+1. **A load renumbered every building from 1.** In any city where something had ever been demolished,
+   anything that refers to a building by id then pointed at the wrong building or none: transit stops,
+   residents' homes and jobs, troubles. Undo did the same. Ids now go in the save (as runs, 4 bytes for a grown
+   city) and through undo. Older saves load numbered from 1, as before.
+2. **After a load the simulation jumped a day ahead.** Occupancy took a whole day's step at once, the morning's
+   inputs from other systems were zero until the next morning, and the day's events were announced again. The
+   simulation now saves those inputs and timers (`ext.sim.run`, about 0.5 KB) and resumes from them.
+3. Civics saved reputation and education rounded, so a loaded city drifted from the saved one. They are now
+   saved at full precision.
+4. Zoned-land growth had its own random stream and timer, which were not saved, so a loaded city grew
+   differently. Both are saved now.
+5. An **empty** latest save (cleaned or half-written) did not fall back to the previous save. It does now.
+6. "The save is damaged (…)" messages had no Chinese or Japanese. Eleven message patterns were added.
+
+Known limit: replays are exact for fixed in-game steps (the replay contract). The traffic agents are a visual
+model, not saved, and their number depends on the graphics quality. They change only the congestion-charge
+income and the delay shown for bus lines. In the browser, frame timing also decides when a fast-changing city
+(auto-grow) is recomputed.
+
+### Save-corruption recovery drills (`tests/game/recovery2.test.ts`, 14 tests)
+Twelve named drills, each followed by a day of play:
+- the latest save cut short, emptied, a flipped brace, damaged buildings, a damaged system block, a bad day
+  number;
+- a save from a newer version (refused, never overwritten), another map's save (left alone);
+- latest and previous both damaged with a good generator backup (the backup comes back);
+- every copy damaged (a fresh map), a stray old damaged copy, damaged ids (buildings numbered from 1).
+
+Also:
+- a full disk: spare copies are dropped so the city still saves; with no room at all the refusal is clear and
+  the last good save stays; blocked storage never crashes the start;
+- **800 random damages** of a grown city's save (cuts, flips, holes, duplications): no crash, money always
+  finite; 678 came back from the previous save, 121 loaded as they were (damage inside a text field), 1 fresh
+  map.
+
+### CI and tests
+- Unit tests: **339 pass**, 3 skipped (the balance, scenario and mature-city reports run only on request). Fuzz
+  at 800 rounds: 13 pass. Recovery and file-checker drills at 800 rounds: pass.
+- QA sweep: 11 PASS (467 named controls). Input check: 10 PASS. The build passes, and the `src/game` rule
+  check (no DOM, three.js or Math.random) is clean.
+- CI on GitHub: see the commit's run.
+
+### Not done in AG
+- No draw-call merging beyond the ground: roads (31 calls) and building groups (27 + 27) are as they were.
+- Building far-LOD models were not simplified further (390k triangles at the large map's default view).
+- The traffic model was not made part of the saved, replayable simulation (see the known limit above).
+- No fps measured on real hardware. Cedric's Surface check is in AH.

@@ -206,7 +206,8 @@ export class Civics implements GameSystem {
 
   save(): unknown {
     return {
-      educated: +this.educated.toFixed(4), reputation: +this.reputation.toFixed(2), nextElection: this.nextElection, terms: this.terms,
+      // Full precision (phase 5, AG: rounding here made a loaded city drift from the one saved).
+      educated: this.educated, reputation: this.reputation, nextElection: this.nextElection, terms: this.terms,
       lastVote: this.lastVote, troubles: this.troubles, fixed: this.troublesFixed, lastDay: this.lastDay,
     };
   }

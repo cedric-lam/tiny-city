@@ -4,7 +4,7 @@ import { CATALOG, footprint, type BuildingKind } from "./catalog";
 import { City, type Result } from "./city";
 import { Clock } from "./clock";
 import { BACKUP_KEY, CLOCK, DAMAGED_KEY, PREV_KEY, SAVE_KEY, WORLD_SEED, type Quality } from "./config";
-import { decodeRle, encodeRle, makeSave, parseSave, type KeyValueStore } from "./save";
+import { decodeRle, encodeRle, makeSave, parseSave, unpackIds, type KeyValueStore } from "./save";
 import { BRIDGE, WAY_PATH, WAY_RAIL, WAY_RAIL_BRIDGE, ZONE_OFFICE } from "./city";
 import { Land } from "./land";
 import { Tile, isWater } from "./terrain";
@@ -61,6 +61,9 @@ interface Snapshot {
   roads: number[];
   trees: number[];
   buildings: { kind: BuildingKind; x: number; z: number; rot: number; variant: number }[];
+  /** Phase 5, AG: their ids and the next id, so undo keeps links by id. */
+  ids: number[];
+  nextId: number;
   level: number;
   rng: number;
   money: number;
@@ -548,6 +551,8 @@ export class Game {
       roads: encodeRle(c.roads),
       trees: encodeRle(c.trees),
       buildings: [...c.buildings.values()].map((b) => ({ kind: b.kind, x: b.x, z: b.z, rot: b.rot, variant: b.variant })),
+      ids: [...c.buildings.keys()],
+      nextId: c.nextBuildingId,
       level: c.myHouseLevel,
       rng: c.rng.state,
       money: this.sim.money,
@@ -569,7 +574,7 @@ export class Game {
       this.networks.lines.set(lines);
       this.networks.revision++;
     }
-    this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!);
+    this.city.restore(decodeRle(s.roads, n, BRIDGE)!, decodeRle(s.trees, n, 8)!, s.buildings, s.level, s.rng, decodeRle(s.ways, n, WAY_RAIL_BRIDGE)!, decodeRle(s.zones, n, ZONE_OFFICE)!, s.ids, s.nextId);
     this.sim.money = s.money;
     this.traffic.clear();
     this.transit.clear();
@@ -1062,7 +1067,8 @@ export class Game {
     } catch {
       return r;
     }
-    if (!main || /different map|newer Tiny City/.test(r.message)) return r;
+    // An empty latest save (wiped, or a write that never finished) is damaged too (phase 5, AG): try the copies.
+    if (main === null || /different map|newer Tiny City/.test(r.message)) return r;
     for (const key of [PREV_KEY, BACKUP_KEY]) {
       let text: string | null = null;
       try {
@@ -1092,7 +1098,8 @@ export class Game {
     } catch {
       return this.say(false, "Could not read the save: the browser refused.");
     }
-    if (!json) return this.say(false, "No saved city yet.");
+    if (json === null) return this.say(false, "No saved city yet.");
+    if (!json) return this.say(false, "The save is damaged (empty).");
     const parsed = parseSave(json, this.city);
     if (!parsed.ok) return this.say(false, parsed.message);
     const d = parsed.data;
@@ -1100,7 +1107,8 @@ export class Game {
     const buildings = d.buildings.map(([kind, x, z, rot, variant]) => ({ kind: kind as BuildingKind, x, z, rot, variant }));
     // Terrain edits go first: buildings may stand on filled land.
     this.terraform.load(d.ext.terrain);
-    this.city.restore(parsed.roads, parsed.trees, buildings, d.myHouseLevel, d.rng);
+    const ids = d.ids === undefined ? null : unpackIds(d.ids, buildings.length);
+    this.city.restore(parsed.roads, parsed.trees, buildings, d.myHouseLevel, d.rng, undefined, undefined, ids, d.nextId);
     this.undoStack = [];
     this.redoStack = [];
     this.grower.reset();
@@ -1112,6 +1120,10 @@ export class Game {
     this.loadExtensions(d.ext);
     this.activities.settle(this.clock.day);
     this.civics.settle();
+    // Phase 5, AG: today's start-of-day work is already done in the saved city; and the simulation takes back
+    // the inputs and timers it had, so a loaded city plays on exactly as it would have.
+    this.seenDay = this.streetsDay = this.clock.day;
+    this.sim.resume();
     this.setClockSpeed(d.clockSpeed);
     // Phase 4, P: buildings a damaged or hand-edited file put off the map or on top of each other are left out;
     // say so instead of dropping them silently.

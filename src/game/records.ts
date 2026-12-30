@@ -19,6 +19,69 @@ export const HISTORY_MAX = 3650;
 /** Series in the long history, in this order in each sample. */
 export const SERIES = ["population", "money", "happiness", "jobs", "income", "upkeep", "buildings", "tourists", "biodiversity", "emissions"] as const;
 export type Series = (typeof SERIES)[number];
+/** Each column's scale in a packed history (day first): happiness and biodiversity keep 3 decimals, emissions 1. */
+const HISTORY_SCALE = [1, 1, 1, 1000, 1, 1, 1, 1, 1, 1000, 10];
+
+/**
+ * Phase 5, AG: the long history packed by column, each value as a zig-zag base-128 varint step from the day before,
+ * base64. A day takes about 12 bytes instead of about 60 as JSON (a mature city's save grew 22 KB a year from it).
+ * Exact: every value is already rounded to its column's scale.
+ */
+export function packHistory(rows: number[][]): string {
+  let bin = "";
+  const put = (n: number) => {
+    let z = n >= 0 ? n * 2 : -n * 2 - 1;
+    while (z >= 128) {
+      bin += String.fromCharCode((z % 128) | 128);
+      z = Math.floor(z / 128);
+    }
+    bin += String.fromCharCode(z);
+  };
+  put(rows.length);
+  for (let c = 0; c < HISTORY_SCALE.length; c++) {
+    let prev = 0;
+    for (const r of rows) {
+      const v = Math.round(r[c] * HISTORY_SCALE[c]);
+      put(v - prev);
+      prev = v;
+    }
+  }
+  return btoa(bin);
+}
+
+export function unpackHistory(text: unknown): number[][] | null {
+  if (typeof text !== "string" || text.length > HISTORY_MAX * 120) return null;
+  let bin: string;
+  try {
+    bin = atob(text);
+  } catch {
+    return null;
+  }
+  let i = 0;
+  const get = (): number | null => {
+    let z = 0, mul = 1, ch: number;
+    do {
+      if (i >= bin.length || mul > 2 ** 49) return null;
+      ch = bin.charCodeAt(i++);
+      z += (ch & 127) * mul;
+      mul *= 128;
+    } while (ch & 128);
+    return z % 2 ? -(z + 1) / 2 : z / 2;
+  };
+  const n = get();
+  if (n === null || n < 0 || n > HISTORY_MAX) return null;
+  const rows: number[][] = Array.from({ length: n }, () => []);
+  for (let c = 0; c < HISTORY_SCALE.length; c++) {
+    let prev = 0;
+    for (let k = 0; k < n; k++) {
+      const d = get();
+      if (d === null) return null;
+      prev += d;
+      rows[k].push(prev / HISTORY_SCALE[c]);
+    }
+  }
+  return i === bin.length ? rows : null;
+}
 
 /** [time in tenths of an hour since day 0, +1 built / -1 removed, kind index, x, z, w, d, player (0, 1, 2)] */
 export type LogEntry = [number, number, number, number, number, number, number, number];
@@ -190,7 +253,7 @@ export class Records implements GameSystem {
     });
     let bin = "";
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { packed: btoa(bin), history: this.history, coop: this.coop ? { ...this.coop } : null, lastDay: this.lastDay };
+    return { packed: btoa(bin), historyPacked: packHistory(this.history), coop: this.coop ? { ...this.coop } : null, lastDay: this.lastDay };
   }
 
   load(data: unknown): void {
@@ -215,7 +278,10 @@ export class Records implements GameSystem {
         this.log = [];
       }
     }
-    if (Array.isArray(d.history)) this.history = (d.history as unknown[]).slice(-HISTORY_MAX).filter((r): r is number[] => Array.isArray(r) && r.length === SERIES.length + 1 && r.every(fin));
+    // Packed (phase 5, AG), or the plain list of older saves.
+    const packedHistory = d.historyPacked !== undefined ? unpackHistory(d.historyPacked) : null;
+    if (packedHistory) this.history = packedHistory.slice(-HISTORY_MAX);
+    else if (Array.isArray(d.history)) this.history = (d.history as unknown[]).slice(-HISTORY_MAX).filter((r): r is number[] => Array.isArray(r) && r.length === SERIES.length + 1 && r.every(fin));
     const c = d.coop as Record<string, unknown> | null;
     if (c && typeof c === "object" && Array.isArray(c.names) && c.names.length === 2 && c.names.every((n) => typeof n === "string")) {
       const built = Array.isArray(c.built) && c.built.length === 2 && c.built.every(fin) ? (c.built as [number, number]) : [0, 0];

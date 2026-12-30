@@ -1,0 +1,105 @@
+{
+ "rows": [
+  {
+   "label": "start",
+   "heapMB": 43.8,
+   "geometries": 40,
+   "textures": 6,
+   "programs": 14,
+   "dom": 516,
+   "winListeners": 30,
+   "buildings": 0
+  },
+  {
+   "label": "cycle 1",
+   "heapMB": 149.8,
+   "geometries": 266,
+   "textures": 6,
+   "programs": 54,
+   "dom": 2697,
+   "winListeners": 30,
+   "buildings": 2100
+  },
+  {
+   "label": "cycle 2",
+   "heapMB": 165,
+   "geometries": 248,
+   "textures": 6,
+   "programs": 55,
+   "dom": 2711,
+   "winListeners": 30,
+   "buildings": 2705
+  },
+  {
+   "label": "cycle 3",
+   "heapMB": 132.7,
+   "geometries": 217,
+   "textures": 6,
+   "programs": 55,
+   "dom": 2685,
+   "winListeners": 30,
+   "buildings": 1501
+  },
+  {
+   "label": "cycle 4",
+   "heapMB": 138.6,
+   "geometries": 210,
+   "textures": 6,
+   "programs": 55,
+   "dom": 2699,
+   "winListeners": 30,
+   "buildings": 2104
+  },
+  {
+   "label": "cycle 5",
+   "heapMB": 135,
+   "geometries": 199,
+   "textures": 6,
+   "programs": 55,
+   "dom": 2708,
+   "winListeners": 30,
+   "buildings": 2700
+  },
+  {
+   "label": "cycle 6",
+   "heapMB": 105.3,
+   "geometries": 184,
+   "textures": 7,
+   "programs": 56,
+   "dom": 2686,
+   "winListeners": 30,
+   "buildings": 1505
+  },
+  {
+   "label": "cycle 7",
+   "heapMB": 118,
+   "geometries": 188,
+   "textures": 7,
+   "programs": 56,
+   "dom": 2704,
+   "winListeners": 30,
+   "buildings": 2108
+  },
+  {
+   "label": "cycle 8",
+   "heapMB": 131.6,
+   "geometries": 198,
+   "textures": 7,
+   "programs": 56,
+   "dom": 2714,
+   "winListeners": 30,
+   "buildings": 2709
+  },
+  {
+   "label": "cycle 9",
+   "heapMB": 107.6,
+   "geometries": 184,
+   "textures": 7,
+   "programs": 56,
+   "dom": 2679,
+   "winListeners": 30,
+   "buildings": 1505
+  }
+ ],
+ "errors": []
+}

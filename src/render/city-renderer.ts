@@ -23,7 +23,7 @@ import { NetworkLayer } from "./network-layer";
 import { BRIDGE } from "../game/city";
 import { RoadLayer } from "./road-layer";
 import { Sky } from "./sky";
-import { buildSurroundings, buildTerrainMesh } from "./terrain-mesh";
+import { buildSurroundings, buildTerrainChunks } from "./terrain-mesh";
 import { TrafficLayer } from "./traffic-layer";
 import { TreeLayer } from "./tree-layer";
 import { TransitLinesLayer } from "./transit-lines-layer";
@@ -138,7 +138,7 @@ export class CityRenderer {
     this.controls.update();
 
     const city = game.city;
-    const ground = buildTerrainMesh(city.terrain, this.material);
+    const ground = buildTerrainChunks(city.terrain, this.material);
     this.scene.add(ground);
     this.scene.add(buildSurroundings(city.terrain, this.material));
     this.sky = new Sky(this.scene);

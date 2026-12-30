@@ -16,6 +16,13 @@ export interface SaveData {
   packed?: { kinds: string[]; data: string };
   /** v3: number of buildings (shown by save slots without unpacking). */
   count?: number;
+  /**
+   * Phase 5, AG: each building's id (in `packed` order, as varint steps from the one before, base64) and the next id
+   * to give. Transit stops, homes, jobs and troubles refer to buildings by id; before this, a load renumbered
+   * them from 1 and a city with gaps (anything ever demolished) lost those links. Missing: numbered from 1.
+   */
+  ids?: string;
+  nextId?: number;
   /** Map style (phase 4, R); missing means the mainland map. */
   mapStyle?: string;
   myHouseLevel: number;
@@ -118,6 +125,64 @@ export function decodeRle(pairs: unknown, length: number, maxValue: number): Uin
   return i === length ? out : null;
 }
 
+/**
+ * Ids as runs of equal steps: (step, how many) pairs as base-128 varints, steps zig-zagged so a step down also
+ * fits; base64. A grown city's ids are mostly consecutive, so this is a few bytes.
+ */
+export function packIds(ids: number[]): string {
+  let bin = "";
+  const v = (n: number) => {
+    while (n >= 128) {
+      bin += String.fromCharCode((n % 128) | 128);
+      n = Math.floor(n / 128);
+    }
+    bin += String.fromCharCode(n);
+  };
+  let prev = 0;
+  for (let i = 0; i < ids.length; ) {
+    const d = ids[i] - prev;
+    let run = 1;
+    while (i + run < ids.length && ids[i + run] - ids[i + run - 1] === d) run++;
+    v(d >= 0 ? d * 2 : -d * 2 - 1);
+    v(run);
+    prev = ids[i + run - 1];
+    i += run;
+  }
+  return btoa(bin);
+}
+
+/** `count` ids back, or null if damaged (wrong count, not positive, repeated). */
+export function unpackIds(text: unknown, count: number): number[] | null {
+  if (typeof text !== "string" || text.length > 16 * count + 16) return null;
+  let bin: string;
+  try {
+    bin = atob(text);
+  } catch {
+    return null;
+  }
+  let i = 0;
+  const v = (): number | null => {
+    let z = 0, mul = 1, c: number;
+    do {
+      if (i >= bin.length || mul > 2 ** 35) return null;
+      c = bin.charCodeAt(i++);
+      z += (c & 127) * mul;
+      mul *= 128;
+    } while (c & 128);
+    return z;
+  };
+  const out: number[] = [];
+  let prev = 0;
+  while (i < bin.length) {
+    const z = v(), run = v();
+    if (z === null || run === null || run < 1 || out.length + run > count) return null;
+    const d = z % 2 ? -(z + 1) / 2 : z / 2;
+    for (let k = 0; k < run; k++) out.push((prev += d));
+  }
+  if (out.length !== count || new Set(out).size !== count || out.some((x) => !Number.isInteger(x) || x < 1 || x >= 2 ** 31)) return null;
+  return out;
+}
+
 /** Pack buildings into 6 bytes each (v3). */
 export function packBuildings(list: [string, number, number, number, number][]): { kinds: string[]; data: string } {
   const kinds: string[] = [];
@@ -165,7 +230,11 @@ export function unpackBuildings(p: unknown): [string, number, number, number, nu
 
 export function makeSave(city: City, hour: number, clockSpeed: number, view?: unknown, day = 0, ext: Record<string, unknown> = {}): SaveData {
   const list: SaveData["buildings"] = [];
-  for (const b of city.buildings.values()) list.push([b.kind, b.x, b.z, b.rot, b.variant]);
+  const ids: number[] = [];
+  for (const b of city.buildings.values()) {
+    list.push([b.kind, b.x, b.z, b.rot, b.variant]);
+    ids.push(b.id);
+  }
   return {
     v: SAVE_VERSION,
     seed: city.seed,
@@ -176,6 +245,8 @@ export function makeSave(city: City, hour: number, clockSpeed: number, view?: un
     buildings: [],
     packed: packBuildings(list),
     count: list.length,
+    ids: packIds(ids),
+    nextId: city.nextBuildingId,
     myHouseLevel: city.myHouseLevel,
     rng: city.rng.state,
     hour,

@@ -154,6 +154,47 @@ export class Simulation {
   private seenRevision = -1;
   private lastDay = -1;
   private rng: Rng;
+  /** Phase 5, AG: the inputs the last recompute used (so a load can rebuild its results exactly). */
+  private lastInputs: Carry | null = null;
+  /** Read from a save; applied by the game once every system has loaded (they reset some of these). */
+  private pendingCarry: { now: Carry; last: Carry | null; hours: number; real: number; dirty: boolean } | null = null;
+
+  /** Inputs other systems set, and the player's settings a recompute reads (phase 5, AG: carried in saves). */
+  private carry(): Carry {
+    const o = {} as Carry;
+    for (const k of CARRY_KEYS) o[k] = this[k];
+    o.serviceCut = { ...this.serviceCut };
+    o.importedCapacity = { ...this.importedCapacity };
+    o.incident = this.incident;
+    return o;
+  }
+
+  private applyCarry(c: Carry): void {
+    for (const k of CARRY_KEYS) if (Number.isFinite(c[k])) (this as Record<CarryKey, number>)[k] = c[k];
+    this.serviceCut = { ...c.serviceCut };
+    this.importedCapacity = { power: 0, water: 0, waste: 0, ...c.importedCapacity };
+    this.incident = c.incident;
+  }
+
+  /**
+   * After a load (every system loaded): put back the simulation's inputs and timers, and rebuild the last results
+   * with the inputs they were made from (occupancy does not move), so the game goes on exactly as if it had not
+   * been saved. Saves from before phase 5 AG have no carry: the next recompute rebuilds everything, as before.
+   */
+  resume(): void {
+    const p = this.pendingCarry;
+    this.pendingCarry = null;
+    if (!p) return;
+    if (p.last) {
+      this.applyCarry(p.last);
+      this.recompute(0);
+      this.lastInputs = p.last;
+    }
+    this.applyCarry(p.now);
+    this.hoursSince = p.hours;
+    this.realSince = p.real;
+    this.seenRevision = p.dirty ? -1 : this.city.buildingsRevision;
+  }
 
   constructor(private city: City) {
     this.w = Math.ceil(city.size / CELL);
@@ -223,6 +264,7 @@ export class Simulation {
       this.realSince = 0;
       this.seenRevision = this.city.buildingsRevision;
       this.recompute(Math.min(this.hoursSince, 24));
+      this.lastInputs = this.carry();
       this.hoursSince = 0;
     }
     if (this.lastDay < 0) this.lastDay = day;
@@ -235,6 +277,7 @@ export class Simulation {
   /** Force a recompute now (tests, dashboard open). */
   refresh(): void {
     this.recompute(0);
+    this.lastInputs = this.carry();
     this.seenRevision = this.city.buildingsRevision;
     this.hoursSince = 0;
   }
@@ -565,6 +608,16 @@ export class Simulation {
       occupancy: this.occupancy,
       lastDay: this.lastDay,
       difficulty: this.difficulty,
+      // Phase 5, AG: runtime state, so a loaded city plays on exactly as before the save.
+      rng: this.rng.state,
+      run: {
+        now: this.carry(),
+        // Only what differs from `now` (usually a few of the morning's numbers).
+        last: this.lastInputs ? diffCarry(this.lastInputs, this.carry()) : null,
+        hours: Number.isFinite(this.hoursSince) ? this.hoursSince : -1,
+        real: Number.isFinite(this.realSince) ? Math.min(this.realSince, 60) : -1,
+        dirty: this.city.buildingsRevision !== this.seenRevision,
+      },
     };
   }
 
@@ -586,6 +639,20 @@ export class Simulation {
     this.difficulty = isDifficulty(d.difficulty) ? d.difficulty : "normal";
     this.hoursSince = Infinity;
     this.seenRevision = -1;
+    if (Number.isInteger(d.rng)) this.rng.state = (d.rng as number) >>> 0;
+    this.pendingCarry = null;
+    const run = d.run as Record<string, unknown> | undefined;
+    const now = run && readCarry(run.now);
+    if (run && now) {
+      const h = run.hours, r = run.real;
+      this.pendingCarry = {
+        now,
+        last: readCarry(run.last && typeof run.last === "object" ? { ...(run.now as object), ...(run.last as object) } : null),
+        hours: typeof h === "number" && h >= 0 && h <= 1e6 ? h : Infinity,
+        real: typeof r === "number" && r >= 0 && r <= 1e6 ? r : Infinity,
+        dirty: run.dirty !== false,
+      };
+    }
   }
 
   reset(): void {
@@ -603,4 +670,46 @@ export class Simulation {
     this.hoursSince = Infinity;
     this.seenRevision = -1;
   }
+}
+
+// ---- phase 5, AG: the carried simulation inputs -----------------------------------------------------------
+
+const CARRY_KEYS = [
+  "taxRate", "funding", "eventBoost", "happinessBonus", "extraIncome", "regionHappiness", "regionIncome", "regionFees", "regionTourists",
+  "transitIncome", "transitCost", "transitRiders", "carShare", "economyIncome", "economyHappiness", "climateHappiness", "climateCost",
+  "cultureIncome", "cultureHappiness", "govHappiness", "govCost", "govIncome",
+] as const;
+type CarryKey = (typeof CARRY_KEYS)[number];
+const CARRY_RANGE: Partial<Record<CarryKey, [number, number]>> = { taxRate: [0, 0.2], funding: [0.5, 1.5], eventBoost: [0, 10], carShare: [0, 1], transitRiders: [0, 1e9] };
+type Carry = Record<CarryKey, number> & { serviceCut: Partial<Record<ServiceType, number>>; importedCapacity: Record<string, number>; incident: IncidentId | null };
+
+/** A carried block from a save, checked: finite numbers in a sane range, known services, a known incident. */
+function readCarry(v: unknown): Carry | null {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return null;
+  const out = {} as Carry;
+  for (const k of CARRY_KEYS) {
+    const x = o[k];
+    if (typeof x !== "number" || !Number.isFinite(x) || Math.abs(x) > 1e12) return null;
+    const range = CARRY_RANGE[k];
+    out[k] = range ? Math.min(range[1], Math.max(range[0], x)) : x;
+  }
+  const cut: Partial<Record<ServiceType, number>> = {};
+  if (o.serviceCut && typeof o.serviceCut === "object") for (const [k, x] of Object.entries(o.serviceCut as Record<string, unknown>)) if (SERVICES.includes(k as ServiceType) && typeof x === "number" && x >= 0 && x <= 1) cut[k as ServiceType] = x;
+  const cap: Record<string, number> = {};
+  if (o.importedCapacity && typeof o.importedCapacity === "object") for (const [k, x] of Object.entries(o.importedCapacity as Record<string, unknown>)) if (["power", "water", "waste"].includes(k) && typeof x === "number" && x >= 0 && x <= 1e9) cap[k] = x;
+  out.serviceCut = cut;
+  out.importedCapacity = cap;
+  out.incident = INCIDENTS.includes(o.incident as IncidentId) ? (o.incident as IncidentId) : null;
+  return out;
+}
+
+/** The fields of `a` that differ from `b` (numbers, incident, and the two maps as wholes). */
+function diffCarry(a: Carry, b: Carry): Partial<Carry> {
+  const out: Record<string, unknown> = {};
+  for (const k of CARRY_KEYS) if (a[k] !== b[k]) out[k] = a[k];
+  if (a.incident !== b.incident) out.incident = a.incident;
+  if (JSON.stringify(a.serviceCut) !== JSON.stringify(b.serviceCut)) out.serviceCut = a.serviceCut;
+  if (JSON.stringify(a.importedCapacity) !== JSON.stringify(b.importedCapacity)) out.importedCapacity = a.importedCapacity;
+  return out as Partial<Carry>;
 }

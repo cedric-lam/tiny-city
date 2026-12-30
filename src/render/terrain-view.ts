@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { City } from "../game/city";
 import { isWater } from "../game/terrain";
 import { buildReliefGeometry } from "./relief-mesh";
-import { buildTerrainMesh } from "./terrain-mesh";
+import { buildTerrainChunks, disposeTerrainChunks } from "./terrain-mesh";
 
 export class TerrainView {
   readonly ponds: THREE.Mesh;
@@ -16,7 +16,8 @@ export class TerrainView {
   private seenHills = "";
   private timer = 0;
 
-  constructor(private city: City, private ground: THREE.Mesh, private material: THREE.Material, waterMaterial: THREE.Material) {
+  /** `ground`: the chunked ground (phase 5, AG); its chunks are replaced when the tiles change. */
+  constructor(private city: City, private ground: THREE.Group, private material: THREE.Material, waterMaterial: THREE.Material) {
     this.ponds = new THREE.Mesh(new THREE.BufferGeometry(), waterMaterial);
     this.ponds.renderOrder = 1;
     this.ponds.frustumCulled = false;
@@ -58,9 +59,11 @@ export class TerrainView {
 
   private rebuildGround(edited: ReadonlyMap<number, number>): void {
     const R = this.city.relief;
-    const fresh = buildTerrainMesh(this.city.terrain, this.material, R.hasRelief ? (x, z) => R.inBox(x, z) : undefined);
-    this.ground.geometry.dispose();
-    this.ground.geometry = fresh.geometry;
+    const fresh = buildTerrainChunks(this.city.terrain, this.material, R.hasRelief ? (x, z) => R.inBox(x, z) : undefined);
+    disposeTerrainChunks(this.ground);
+    this.ground.clear();
+    this.ground.add(...fresh.children);
+    this.ground.userData.triangles = fresh.userData.triangles;
     const pos: number[] = [];
     const size = this.city.size;
     const y = -0.07;
