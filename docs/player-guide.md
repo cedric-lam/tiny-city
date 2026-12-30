@@ -257,3 +257,10 @@ The buttons on the right open these sheets. Esc closes the one on top.
     **energy choices** (rooftop solar, community batteries, heat pumps).
   - The **climate report** says what is going well and suggests one thing to try. Weather never ruins
     the town: repairs are capped, and a town in debt gets regional aid.
+- **🏪 High streets**: how the town's shops are doing, district by district.
+  - Shops that struggle for a month close and leave empty units.
+  - Owners retire at 68, and the shop passes to the family, the staff or a chain.
+  - Local brands with five shops become chains ("shop local" keeps them from buying shops).
+  - Tourists spend more in blossom, summer and autumn seasons.
+  - Help is optional: start-up grants, a small-business loan fund, pop-up shops in empty units, or a
+    revival grant that reopens one.

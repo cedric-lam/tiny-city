@@ -26,6 +26,7 @@ const FROM_NEWS: [string, JournalKind][] = [
   ["news.history.era", "milestone"], ["news.mayor.", "civic"],
   ["news.hood.festival", "festival"], ["news.hood.award", "civic"], ["news.hood.identity", "civic"],
   ["news.riverFlood", "nature"], ["news.riverFloodAid", "nature"], ["news.floodAid", "nature"], ["news.garden.harvest", "nature"], ["news.climate.report", "milestone"],
+  ["news.shop.chain", "first"], ["news.shop.revived", "civic"],
   ["news.life2.went", "life"], ["news.life2.retired", "milestone"], ["news.life2.trick", "life"], ["news.life2.skill", "life"], ["news.life2.home", "life"],
 ];
 /** Kinds whose first building is not worth a card (they come in hundreds). */

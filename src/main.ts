@@ -52,6 +52,7 @@ import { Customiser } from "./ui/customiser";
 import { HistorySheet } from "./ui/history-sheet";
 import { HoodSheet } from "./ui/hood-sheet";
 import { LifestyleSheet } from "./ui/lifestyle-sheet";
+import { CommerceSheet } from "./ui/commerce-sheet";
 import { GuidedTour } from "./ui/guided-tour";
 import { isWater } from "./game/terrain";
 import { KitEditor } from "./ui/kit-editor";
@@ -781,6 +782,9 @@ hud.addSideButton("hood.open", () => hoodSheet.toggle(), "open-hoods");
 // Phase 6, AK: my life (player life 2).
 const lifestyleSheet = new LifestyleSheet(game);
 hud.addSideButton("lifestyle.open", () => lifestyleSheet.toggle(), "open-mylife");
+// Phase 6, AN: high streets.
+const commerceSheet = new CommerceSheet(game);
+hud.addSideButton("commerce.open", () => commerceSheet.toggle(), "open-commerce");
 let memoryDay = -1;
 const showMemory = () => {
   if (game.clock.day === memoryDay || game.clock.hour < 7) return;

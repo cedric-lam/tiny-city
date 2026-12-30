@@ -432,3 +432,78 @@ bonus. The Climate sheet has seven new sections, and there is a **Heat** map ove
   - the heat map is a building-density model, not a temperature simulation;
   - a river flood can wet many buildings at once (121 of 1,200 on the test map). It is gentle in cost and
     lasts a day, but Cedric should judge whether it feels too big.
+
+## Checkpoint AN — economy 2 (done, with the limits listed)
+`src/game/commerce.ts` and the **🏪 High streets** sheet (`src/ui/commerce-sheet.ts`), built on the phase 4
+economy (its brands, the "shop local" policy, tourists).
+- **Trade per shop**: each morning every shop gets a health from 0 to 1. It comes from the residents within
+  10 tiles, land value, tourists in season and the shops of the same kind nearby.
+  - A shop below 0.28 for 30 days **closes and stands empty**, at most one a fortnight, so a bad patch never
+    empties a street.
+  - Empty units cost a little business tax and a little happiness (at most −2 points).
+  - An empty unit in a good spot re-lets by itself now and then after 28 days.
+- **Small-business loans and grants** (optional schemes):
+  - The loan fund lends 5,000 to struggling shops, repaid over 100 days at 3 %. A loan gives +0.1 health
+    while it is out. Up to 2 new loans a day and 20 at once. A loan on a shop that closes is written off.
+  - Start-up grants give struggling shops +0.15 health for 30 a shop a day, at most 600 a day.
+- **Shop succession**: every shop has an owner (a first name and an age, seeded) who retires at 68, with
+  ages counted in life years of 28 days as for the residents. The shop then passes:
+  - to the family (45 %);
+  - to the staff (more likely the better the trade);
+  - to a growing chain (not with "shop local");
+  - or it closes (only weak shops).
+- **Local brands into chains**: a brand with 5 shops of its kind is a chain. That is news and a journal card.
+  Chain shops trade slightly better (+0.05), and chains buy shops at succession unless "shop local" is on.
+- **Tourism seasons**: cherry blossom (×1.4), summer festivals (×1.3), autumn leaves (×1.2) and a quiet
+  winter (×0.7) scale tourist spending in the shops.
+- **Vacant-shop revival**: pop-up shops in empty units (15 a unit a day) halve the lost tax and cheer the
+  street a little. A **revival grant** (1,500) reopens a unit with a new local owner.
+- **Business district health report**: shops, empty units, trade health, chain shops, loans and a grade (A–E)
+  per district, the season and tourist spending, chains by brand, and what happened when owners retired.
+- **Balance, simulated headlessly** (normal difficulty, the 1,500-building demo city with 525 shops, one
+  game year at the fastest speed, about 38 s each):
+
+  | Setting | Empty after a year | Closures | Re-let | Retired: family / staff / chain / closed | Chains | Commerce net a day | City money gained |
+  |---|---|---|---|---|---|---|---|
+  | No schemes | 16 (3 %) | 17 | 1 | 63 / 53 / 26 / 3 | 21 | −57 | +1,072,138 |
+  | Grants and loans | 2 | 7 | 5 | 65 / 49 / 28 / 7 | 21 | +676 (income 1,056 incl. repayments, cost 380) | +935,595 |
+
+  The first version closed far more: 49 empty after a year (9 %), and 262 loans that pushed the city to
+  −12,466. I tuned it before committing: a gentler rivalry penalty (capped at −0.25), a lower struggle line
+  (0.28), one closure a fortnight, a loan cap and re-letting. Grants and loans cost about 137,000 a year on
+  this city for 14 fewer empty shops. That is a real choice, and the numbers are for Cedric to judge.
+- **Fix found on the way**: the replay test caught that the shop records were saved in the order they were
+  first met. They are now sorted by building id, so a loaded city saves the same text.
+- **Save**: `ext.commerce` stores only shops whose state is not the default. Older saves have no block and
+  load with all shops open and the first owners.
+- **Tests**: `tests/game/commerce.test.ts` (7 tests):
+  - seasons;
+  - health and district grades, with season spending;
+  - closure after a month (one at a time), the empty-unit mood and a revival grant;
+  - the loan cap, repayments and the grant cap;
+  - succession after 40 life years (family, staff, no chains with "shop local");
+  - save, an older save, damaged blocks;
+  - strings.
+
+  Unit tests: 393 pass, 3 skipped. Replay passes. Fuzz (800 rounds) and recovery drills: 27 pass. The
+  creator drill was not rerun at AN.
+- **Browser check** (`anshot.mjs`, 7 PASS):
+  - 337 shops with successions after 40 life years;
+  - the report;
+  - grants and the loan fund through the checkboxes;
+  - an empty shop revived;
+  - Japanese and Chinese with no raw keys;
+  - no page errors.
+
+  The check caught a missing number in the Japanese and Chinese succession line, now fixed. QA sweep with
+  the High streets sheet: no failures, 514 named controls.
+- **Cost**: not measured on its own. A full game year of the 1,500-building city with it on took 36–39 s
+  headless.
+- **Screenshot**: `docs/phase6/an-high-streets.jpg`.
+- **Not done in AN**:
+  - empty shops are not drawn shuttered;
+  - a closure does not remove the shop's jobs from the simulation (it only affects commerce income and
+    happiness);
+  - chain shops do not change their look;
+  - shop owners are not residents in the folk;
+  - only one succession story a week is news (the report counts all).
