@@ -49,6 +49,7 @@ import { StatsSheet } from "./ui/stats-sheet";
 import { JournalSheet } from "./ui/journal-sheet";
 import { TransitSheet } from "./ui/transit-sheet";
 import { Customiser } from "./ui/customiser";
+import { HistorySheet } from "./ui/history-sheet";
 import { GuidedTour } from "./ui/guided-tour";
 import { isWater } from "./game/terrain";
 import { KitEditor } from "./ui/kit-editor";
@@ -769,6 +770,16 @@ function updateFollowTag(): void {
 }
 const journalSheet = new JournalSheet(game);
 hud.addSideButton("journal.open", () => journalSheet.toggle(), "open-journal");
+// Phase 6, AI: the city's history, and "on this day" each morning.
+const historySheet = new HistorySheet(game, journalSheet);
+hud.addSideButton("history.open", () => historySheet.toggle(), "open-history");
+let memoryDay = -1;
+const showMemory = () => {
+  if (game.clock.day === memoryDay || game.clock.hour < 7) return;
+  memoryDay = game.clock.day;
+  const m = historySheet.memoryText(game.clock.day);
+  if (m) game.message = { ok: true, message: m };
+};
 hud.addSideButton("places.open", () => places.toggle(), "open-places");
 window.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
@@ -938,6 +949,7 @@ function frame(now: number): void {
   pad.update(dt);
   tutorial.update();
   updateSummary(dt);
+  showMemory();
   sound.update(dt, view.viewDistance, game.player.active);
   undoButton.disabled = !game.canUndo;
   redoButton.disabled = !game.canRedo;

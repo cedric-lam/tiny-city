@@ -40,6 +40,7 @@ import { Challenge } from "./challenge";
 import { Creator } from "./creator";
 import { Records } from "./records";
 import { Journal } from "./journal";
+import { History, issueOf } from "./history";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -108,6 +109,8 @@ export class Game {
   readonly creator: Creator;
   readonly records: Records;
   readonly journal: Journal;
+  /** Phase 6, AI: the city's history over decades (eras, mayors, events, museum, on this day). */
+  readonly history: History;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -196,7 +199,20 @@ export class Game {
     this.journal.achievements = () => Object.keys(this.activities.unlocked);
     this.journal.history = () => this.records.history;
     this.journal.population = () => this.sim.population;
-    this.sim.onNews = (n) => this.journal.observe(n);
+    this.history = new History();
+    this.history.seed = this.city.seed;
+    this.history.daily = () => this.records.history;
+    this.history.journal = () => this.journal.entries;
+    this.history.voteShare = () => this.civics.voteShare(this.clock.day);
+    this.history.hasMuseum = () => [...this.city.buildings.values()].some((b) => b.kind === "museum");
+    this.history.issue = () => {
+      const s = this.sim, sh = s.serviceShare;
+      return issueOf({ parks: sh.parks, transport: sh.transport, demandHomes: s.demand.r, unemployment: this.economy.unemployment, taxRate: s.taxRate, pollution: s.avgPollution, services: (sh.health + sh.education + sh.safety) / 3 });
+    };
+    this.sim.onNews = (n) => {
+      this.journal.observe(n);
+      this.history.observe(n.key, n.vars);
+    };
     this.records.extra = () => ({ tourists: this.culture.visitors, biodiversity: this.climate.biodiversity, emissions: this.climate.emissions });
     this.challenge = new Challenge(this.sim);
     this.scenario.metric = (o, start) => this.scenarioMetric(o, start);
@@ -230,7 +246,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history);
   }
 
   update(dt: number): void {
@@ -304,6 +320,8 @@ export class Game {
       this.records.update(c.day);
       this.journal.update(c.day);
       for (const n of this.journal.takeNews()) this.sim.post(n.key, n.vars);
+      this.history.update(c.day);
+      for (const n of this.history.takeNews()) this.sim.post(n.key, n.vars);
       for (const n of this.records.takeNews()) this.sim.post(n.key, n.vars);
       for (const n of this.challenge.takeNews()) this.sim.post(n.key, n.vars);
       this.homeplan.update(c.day);

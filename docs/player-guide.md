@@ -205,3 +205,12 @@ The buttons on the right open these sheets. Esc closes the one on top.
     right buildings, and the town no longer jumps a day ahead;
   - an empty or cut-short save falls back to the previous one;
   - long histories take less room. Older saves load as before.
+
+## New in phase 6
+- **📜 History**: the city's story over the years. At the end of every year the town writes a page:
+  - eras such as the boom years or the golden age;
+  - who was elected mayor (you, while you win; a rival's term changes nothing in the game);
+  - the year's events, written from what happened in your town.
+
+  With a **museum**, the year's best moments go on show, and you can add your own from the journal. Each
+  morning, "On this day" recalls what happened on the same date in earlier years.
