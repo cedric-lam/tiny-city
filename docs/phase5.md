@@ -27,7 +27,7 @@ reader have not been tried. Every number here is headless.
 | AE District-kit editor, building customiser, scenario editor format 2, file checker | done; customs show in the anime look only | 978825d |
 | AF Keys, colour-safe overlays, high contrast, reduced motion, screen-reader labels, guided tour | done; **untested with a real screen reader** | ee3b84b |
 | AG Large map under budget, exact save/load replay (six bugs fixed), recovery drills, soak, mature city | done; **fps untested on hardware** | ab47b7e |
-| AH Known issues, this report, guides, Surface checklist | done; the tour edge case is still open | this commit |
+| AH Known issues, this report, guides, Surface checklist | done; the tour edge case is still open | c9f6d9b |
 
 ### Numbers (headless; details in each checkpoint below)
 - **Render, Balanced, default view, 14:00** (draw calls / triangles):
