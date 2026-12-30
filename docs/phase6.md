@@ -169,3 +169,87 @@ real device. Headless numbers come from Chromium with SwiftShader (no GPU) and a
   - nicknames come from a fixed list, not from the district's own data;
   - the report card has no trend over time;
   - a district's festival day does not move if it clashes with a town-wide festival.
+
+## Checkpoint AK — player life 2 (done, with the limits listed)
+`src/game/lifestyle.ts` and the **🌱 My life** sheet (`src/ui/lifestyle-sheet.ts`, six tabs). Everything is
+optional and builds on what the player already does on foot. Each morning the system reads the counters of
+the activities, the life wallet and the folk events, and pays or levels from what changed. Nothing here
+takes money or bond away for doing nothing, except the pet's bond, which slips gently (below).
+- **Careers with promotions and side jobs**:
+  - The five career levels from phase 4 now have titles: Trainee, Junior, Senior, Lead, Head (for example
+    "Junior Chef"), and the sheet shows the shifts left to the next level.
+  - **One side job** pays for things you already do: courier (each delivery +60), photographer (each new
+    photo 40), stall keeper (each festival stall 70), dog walker (each walk with your own dog 50).
+  - Side jobs have four levels at 5, 15 and 30 tasks, +20 % pay a level. A promotion is news.
+- **Buying and renovating a bigger home**:
+  - **Buy a bigger home** from your own wallet: 12,000 for the family home, 30,000 for the villa, 60,000
+    for the manor. The house grows on the map as with the builder's Expand, and undo cannot shrink a
+    house you paid for. *The builder's free Expand from phase 1 is still there.*
+  - **Renovations** take 2–5 days of building work, one at a time: kitchen 4,000 (comfort +2, cooking skill
+    ×1.5), deep bath 3,000 (comfort +2), insulation 5,000 (+1), solar panels 8,000 (+1 and 30 a day), hobby
+    studio 6,000 (+1, crafting and photography ×1.5).
+  - Comfort adds **2 % a point to every shift's pay**, up to 14 % with all five renovations.
+  - **Home value** comes from the house level, floors, renovations and garden beds.
+- **Garden and pet depth**:
+  - **Seeds**: six crops with seasons and prices (strawberries 90 a bed in spring, sweet potatoes 80 in
+    autumn…). Each harvest pays the crop's price per garden bed, half out of season. The sheet names what
+    is in season today.
+  - **Pet** (the cat or dog adopted in phase 3): one of six names, a bond out of 100, and three daily care
+    actions (feed +5, walk +8 for dogs only, play +5), once each a day.
+  - Tricks come at bond 30, 60 and 90 (sit, paw, spin), as news and journal cards.
+  - Each day without care costs 3 bond, felt the next morning, and the bond never drops below 10. Tricks
+    once learnt stay.
+  - *The pet is not drawn following you* (not attempted).
+- **Friendships and family events**:
+  - Friend tiers (people you know, friends 20+, close friends 50+, best friends 80+) with names.
+  - **Invitations from the town's own events**: when a close friend (50+) marries or has a baby (folk
+    events from phase 4), you are invited. Going costs a gift (500 for a wedding, 300 for a baby), adds +10
+    friendship and makes a journal card.
+  - **Your own family**: Mum and Dad visit at New Year and Obon (free, and they leave 300). Your sister's
+    wedding in year 2, her baby girl in year 3 and grandma's 88th birthday (beiju) in year 4 each come once,
+    on a day fixed for the map. The sister and niece have names in each language.
+  - Declining costs nothing. Invitations lapse after 3–7 days.
+- **Hobbies with skill levels**: seven skills (fishing and bug catching, photography, gardening, cooking,
+  crafting, walking and running, stargazing), levelled from what you already do. There are six levels,
+  Beginner to Legend, at 5, 15, 35, 70 and 120 XP. A new level is news and a journal card. *Skills have no
+  gameplay perk beyond the renovation speed-ups* (kept simple on purpose).
+- **Retirement ending summary**: retire whenever you like. You get a pension of 150 a day, plus 30 for each
+  career level above the first. The sheet shows a **summary of your life in town** in 11 lines: time in town,
+  career title and shifts, side jobs, home and its value, garden, pet, friends by tier, events attended, best
+  hobby, wallet, and the town (people, eras, years as mayor). The summary is saved, and you can go back to
+  work at any time. *Retirement does not end or freeze the game*: the city carries on, as the brief asked
+  for the city to stay the core.
+- **Save**: `ext.lifestyle` is about 320 bytes. A phase 5 save (no block) loads with nothing set, and its
+  first morning only notes the counters, so nothing done before is paid twice. Damaged blocks fall back
+  field by field.
+- **Cost**: 0.006 ms per in-game morning (60 residents, 4,200-building city). No render cost.
+- **Tests**: `tests/game/lifestyle.test.ts` (8 tests):
+  - skill, side-job and pension levels;
+  - XP, side-job pay with levels, and in-season garden pay from activity counters;
+  - renovations over days, comfort in shift pay, solar income, buying a bigger home (no house, no money,
+    then bought and not undoable);
+  - pet care, tricks, the gentle bond decay;
+  - New Year visit, the sister's wedding, a close friend's wedding from a folk event (gift, friendship, no
+    double invitation, lapsing);
+  - retirement, pension and back to work;
+  - save, a phase 5 save, a damaged block;
+  - every string in three languages.
+
+  Unit tests: 366 pass, 3 skipped. Fuzz (800 rounds) and recovery drills: 39 pass.
+- **Browser check** (`akshot.mjs`, 10 PASS):
+  - "Junior Chef" and the next promotion;
+  - choosing a side job through the select;
+  - starting a renovation (the others wait);
+  - feeding and walking the dog (bond 13);
+  - a friend's wedding invitation accepted (friendship 60 → 70);
+  - seven hobbies listed;
+  - retiring and the 11-line summary;
+  - Japanese and Chinese;
+  - no page errors.
+
+  The check found a duplicate element id (the Retirement tab's section and its button), now fixed. QA sweep:
+  11 PASS with the My life sheet (493 named controls).
+- **Screenshot**: `docs/phase6/ak-my-life.jpg`.
+- **Not done in AK**: no moving to a different house elsewhere in town (the bigger home grows in place); no
+  partner or children for the player; the pet is not drawn following you; hobby skills give no perk of their
+  own; renovations are not drawn on the house.

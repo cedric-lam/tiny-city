@@ -30,7 +30,7 @@ export interface HudActions {
 }
 
 /** My-house level names. */
-const LEVEL_NAMES: Record<Lang, string[]> = {
+export const LEVEL_NAMES: Record<Lang, string[]> = {
   en: ["Cosy cottage", "Family home with garden", "Villa with pool", "Grand manor"],
   "zh-Hant": ["溫馨小屋", "附花園的家庭住宅", "連泳池的別墅", "豪華大宅"],
   ja: ["こぢんまりした家", "庭付きの家", "プール付きの邸宅", "大きなお屋敷"],

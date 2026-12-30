@@ -87,6 +87,8 @@ export class Economy implements GameSystem {
   /** Brand of each shop building (id -> brand index), and shops per brand per kind. */
   brands = new Map<string, number>();
   career: Career | null = null;
+  /** Phase 6, AK (set by the game): multiplier on shift pay from home comfort. */
+  payBonus: () => number = () => 1;
   shifts: Record<Career, number> = { shop: 0, office: 0, harbour: 0, teacher: 0, nurse: 0, chef: 0 };
   business: Business | null = null;
   private lastDay = -1;
@@ -113,8 +115,10 @@ export class Economy implements GameSystem {
   /** Pay for a shift: the base pay, more at a career's own workplace (its sector's wage against retail, and
    *  +25 % a level). A career never pays less than an ordinary shift. */
   shiftPay(kind: BuildingKind, base: number): number {
-    if (!this.career || !CAREER_PLACES[this.career].includes(kind)) return base;
-    return Math.round(base * (1 + 0.25 * (this.level(this.career) - 1)) * (WAGE[this.sectorOf(kind) ?? "public"] / WAGE.retail));
+    // Phase 6, AK: a comfortable home (renovations) adds a little to every shift.
+    const bonus = this.payBonus();
+    if (!this.career || !CAREER_PLACES[this.career].includes(kind)) return Math.round(base * bonus);
+    return Math.round(base * (1 + 0.25 * (this.level(this.career) - 1)) * (WAGE[this.sectorOf(kind) ?? "public"] / WAGE.retail) * bonus);
   }
 
   /** A shift finished at a building: it counts towards the career if it is one of its workplaces. */

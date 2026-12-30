@@ -224,3 +224,16 @@ The buttons on the right open these sheets. Esc closes the one on top.
     lower.
 
   Every effect is small, and changing the plan back undoes it.
+- **🌱 My life** (all optional):
+  - **Work**: your career title and next promotion, plus one side job (courier, photographer, stall keeper,
+    dog walker) that pays for things you already do.
+  - **Home**: buy a bigger home from your wallet, and renovate. The kitchen, bath, insulation, solar panels
+    and hobby studio make your home comfortable, and comfort raises every shift's pay a little.
+  - **Garden and pet**: choose seeds; in-season crops sell for more. Name your pet, feed it, walk the dog
+    and play every day to grow your bond and learn tricks.
+  - **Friends and family**: close friends invite you to their weddings and to meet their babies. Mum and Dad
+    visit at New Year and Obon, and your sister has news in years 2 and 3.
+  - **Hobbies**: seven skills that level up as you fish, take photos, garden, cook, craft, walk and watch
+    the stars.
+  - **Retirement**: retire whenever you like, collect a pension and read the story of your life in town.
+    The city carries on, and you can go back to work.

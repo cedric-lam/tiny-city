@@ -42,6 +42,7 @@ import { Records } from "./records";
 import { Journal } from "./journal";
 import { History, issueOf } from "./history";
 import { Neighbourhoods } from "./neighbourhoods";
+import { Lifestyle } from "./lifestyle";
 import { ROOM_KINDS, type RoomKind } from "./homeplan";
 import type { Line } from "./life";
 
@@ -114,6 +115,8 @@ export class Game {
   readonly history: History;
   /** Phase 6, AJ: district character, festivals, report cards, plans. */
   readonly hoods: Neighbourhoods;
+  /** Phase 6, AK: player life 2 (side jobs, home, garden and pet, invitations, hobbies, retirement). */
+  readonly lifestyle: Lifestyle;
   private streetsDay = -1;
   private featureDay = -1;
   readonly player: Player;
@@ -207,6 +210,38 @@ export class Game {
     this.region.rentControl = (d) => this.hoods.rentControl(d);
     this.region.regenerating = (d) => this.hoods.regenerating(d);
     this.hoods.onChoice = (id, choice) => this.region.setHeritage(id, choice === "preserve");
+    const ls = (this.lifestyle = new Lifestyle());
+    ls.seed = this.city.seed;
+    ls.stats = () => {
+      const s = this.activities.stats;
+      return { caught: this.life.caught, photos: s.photos, harvests: s.harvests, cooked: s.cooked, crafted: s.crafted, walked: s.walked, marathons: s.marathons, stars: s.stars, auroras: s.auroras, deliveries: s.deliveries, stalls: s.stalls, shifts: s.shifts };
+    };
+    ls.wallet = () => this.life.wallet;
+    ls.pay = (n) => (this.life.wallet = Math.max(0, Math.round(this.life.wallet + n)));
+    ls.petSpecies = () => this.activities.pet;
+    ls.gardenBeds = () => this.activities.gardenBeds();
+    ls.floors = () => this.homeplan.floors;
+    ls.houseLevel = () => this.city.myHouseLevel;
+    ls.expandHouse = () => {
+      if (!this.city.myHouse) return { ok: false, message: "Place your house first." };
+      const r = this.city.expandMyHouse();
+      // A home bought with your own money stays bought: undo cannot shrink it back.
+      if (r.ok) this.undoStack = this.redoStack = [];
+      return r;
+    };
+    ls.residents = () => this.life.residents;
+    ls.befriend = (id, n) => {
+      const r = this.life.residents.find((x) => x.id === id);
+      if (r) r.friendship = Math.min(100, r.friendship + n);
+    };
+    ls.townEvents = () => this.folk.events;
+    ls.career = () => {
+      const c = this.economy.career;
+      return { career: c, level: c ? this.economy.level(c) : 1, shifts: c ? this.economy.shifts[c] : 0 };
+    };
+    ls.dayOfYear = (d) => this.dayOfYearOn(d);
+    ls.town = () => ({ population: this.sim.population, eras: this.history.eras().length, mayorYears: this.history.rows.filter((r) => r.mayor.won).length });
+    this.economy.payBonus = () => ls.payBonus();
     this.history = new History();
     this.history.seed = this.city.seed;
     this.history.daily = () => this.records.history;
@@ -254,7 +289,7 @@ export class Game {
     };
     this.story.residents = () => this.life.residents;
     this.activities.onTreat = (id) => this.story.treat(id);
-    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods);
+    this.systems.push(this.sim, this.calendar, this.life, this.land, this.player, this.activities, this.scenario, this.terraform, this.civics, this.story, this.networks, this.goals, this.region, this.lines, this.streets, this.economy, this.folk, this.homeplan, this.climate, this.culture, this.media, this.gov, this.challenge, this.creator, this.records, this.journal, this.history, this.hoods, this.lifestyle);
   }
 
   update(dt: number): void {
@@ -318,6 +353,8 @@ export class Game {
       if (synced) this.hoods.applyShifts(c.day);
       this.hoods.update(c.day, (d) => this.dayOfYearOn(d));
       for (const n of this.hoods.takeNews()) this.sim.post(n.key, n.vars);
+      this.lifestyle.update(c.day);
+      for (const n of this.lifestyle.takeNews()) this.sim.post(n.key, n.vars);
       if (c.day !== this.streetsDay) {
         this.streetsDay = c.day;
         this.streets.tidy();

@@ -8,8 +8,8 @@ import type { Game } from "../game/game";
 import { MILESTONES, POLICIES, SERVICES, type NewsItem } from "../game/sim";
 import { advise } from "../game/advice";
 import { CITY_GOALS, STAGES, STAGE_REWARD } from "../game/goals";
-import { el } from "./hud";
-import { districtName, kindName, onLangChange, t, type StringKey } from "./i18n";
+import { el, LEVEL_NAMES } from "./hud";
+import { districtName, getLang, kindName, onLangChange, t, type StringKey } from "./i18n";
 import { icon } from "./icons";
 import { teamName } from "./culture-text";
 
@@ -19,6 +19,11 @@ const SERVICE_KEYS: Record<string, StringKey> = {
 };
 
 /** News line in the current language. */
+/** An invitation's words (phase 6, AK), with the friend's, the sister's and the niece's names filled in. */
+export function inviteText(type: string, v: Record<string, unknown>): string {
+  return t(`lifestyle.inv.${type}` as StringKey, { name: String(v.name ?? ""), sister: t(`lifestyle.sister.${v.sister}` as StringKey), niece: t(`lifestyle.niece.${v.niece}` as StringKey) });
+}
+
 export function newsText(n: NewsItem): string {
   const v = { ...(n.vars ?? {}) };
   if (n.key === "news.milestone") {
@@ -37,6 +42,15 @@ export function newsText(n: NewsItem): string {
   if (typeof v.identity === "string") v.identity = t(`hood.id.${v.identity}` as StringKey);
   if (typeof v.fest === "string") v.fest = t(`hood.fest.${v.fest}` as StringKey);
   if (typeof v.other === "string") v.other = districtName(v.other);
+  // Phase 6, AK: player life 2.
+  if (typeof v.hobby === "string") v.hobby = t(`lifestyle.hobby.${v.hobby}` as StringKey);
+  if (typeof v.skill === "number") v.skill = t(`lifestyle.skill.${v.skill}` as StringKey);
+  if (typeof v.job === "string") v.job = t(`lifestyle.side.${v.job}` as StringKey);
+  if (typeof v.reno === "string") v.reno = t(`lifestyle.reno.${v.reno}` as StringKey);
+  if (typeof v.trick === "string") v.trick = t(`lifestyle.trick.${v.trick}` as StringKey);
+  if (typeof v.pet === "number") v.pet = t(`lifestyle.petName.${v.pet}` as StringKey);
+  if (typeof v.house === "number") v.house = LEVEL_NAMES[getLang()][v.house - 1] ?? "";
+  if (typeof v.inv === "string") v.inv = inviteText(v.inv, v);
   const key = n.key as StringKey;
   return t(key, v);
 }
