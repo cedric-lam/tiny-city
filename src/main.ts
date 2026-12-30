@@ -370,8 +370,20 @@ const radioButton = hud.addSideButton("radio.toggle", () => {
 }, "radio-toggle");
 let radioTimer = 0;
 let radioIndex = 0;
+/** Phase 5, AH: the in-game time the radio last spoke at; a jump of the clock re-reads it at once. */
+let radioClock = 0;
 function updateTownLife(dt: number): void {
   radioTimer -= dt;
+  const now = game.clock.day * 24 + game.clock.hour;
+  // A jump (time slider, Night/Dawn/Day/Dusk, a date change) moves the clock further than 20× can in a frame:
+  // the greeting would otherwise name the old hour for up to 9 s (phase 4 known issue 6).
+  // At 20× a frame moves the clock well under half an hour, so anything more is a jump.
+  if (Math.abs(now - radioClock) > 0.5) {
+    // Straight to the greeting, which names the new hour.
+    radioTimer = 0;
+    radioIndex = 0;
+  }
+  radioClock = now;
   if (radioTimer <= 0) {
     radioTimer = 9;
     radioButton.classList.toggle("on", radioOn);

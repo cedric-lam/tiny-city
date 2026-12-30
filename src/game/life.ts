@@ -31,6 +31,9 @@ export interface ItemSpec {
   museum?: boolean;
 }
 
+/** Items only won at festival stalls, never caught (phase 5, AH). */
+export const FESTIVAL_ONLY: ReadonlySet<string> = new Set(["goldfish"]);
+
 export const ITEMS: ItemSpec[] = [
   { id: "sofa", kind: "furniture", name: "Soft sofa", price: 1200, deco: 8 },
   { id: "lamp", kind: "furniture", name: "Paper lamp", price: 300, deco: 3 },
@@ -452,7 +455,8 @@ export class Life {
   catchOne(kind: "fish" | "insect", day: number, dayOfYear: number, hour: number, attempt: number): Result {
     const season = seasonOf(dayOfYear);
     const night = hour >= 19 || hour < 5;
-    const pool = [...ITEMS, ...this.extraItems].filter((i) => i.kind === kind && (!i.seasons || i.seasons.includes(season)) && (!i.night || night));
+    // Festival prizes (the goldfish from the scooping stall) are not in rivers (phase 5, AH: phase 4 known issue 7).
+    const pool = [...ITEMS, ...this.extraItems].filter((i) => i.kind === kind && !FESTIVAL_ONLY.has(i.id) && (!i.seasons || i.seasons.includes(season)) && (!i.night || night));
     const fallback = kind === "fish" ? "goby" : "dragonfly";
     const list = pool.length ? pool : [this.spec(fallback)!];
     const pick = list[Math.floor(hash2(day * 31 + Math.floor(hour), attempt, kind === "fish" ? 501 : 502) * list.length)];

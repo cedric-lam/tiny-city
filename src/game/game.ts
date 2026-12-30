@@ -56,6 +56,11 @@ export interface GameSystem {
 const UNDO_DEPTH = 40;
 
 /** What undo restores: the map layers, buildings, my-house level and the money (refunds included). */
+/** "1 building", "4,201 buildings" stays "4201 buildings" (the messages carry plain numbers for translation). */
+function buildingsText(n: number): string {
+  return n === 1 ? "1 building" : `${n} buildings`;
+}
+
 interface Snapshot {
   label: string;
   roads: number[];
@@ -237,7 +242,7 @@ export class Game {
         const r = this.grower.step(GROW_BUDGET);
         if (r.finished) {
           this.autoGrowing = false;
-          this.say(true, `Auto-grow finished: ${this.city.buildings.size} buildings.`);
+          this.say(true, `Auto-grow finished: ${buildingsText(this.city.buildings.size)}.`);
           break;
         }
       }
@@ -967,13 +972,13 @@ export class Game {
     this.sim.refresh();
     this.undoStack = [];
     this.redoStack = [];
-    return this.say(true, `Generated a city from seed ${s}: ${this.city.buildings.size} buildings.`);
+    return this.say(true, `Generated a city from seed ${s}: ${buildingsText(this.city.buildings.size)}.`);
   }
 
   toggleAutoGrow(): Result {
     this.autoGrowing = !this.autoGrowing;
     this.growTimer = 0;
-    return this.say(true, this.autoGrowing ? "Auto-grow is building the city. Press again to stop." : `Auto-grow stopped at ${this.city.buildings.size} buildings.`);
+    return this.say(true, this.autoGrowing ? "Auto-grow is building the city. Press again to stop." : `Auto-grow stopped at ${buildingsText(this.city.buildings.size)}.`);
   }
 
   /**
@@ -1129,7 +1134,7 @@ export class Game {
     // say so instead of dropping them silently.
     const left = buildings.length - this.city.buildings.size;
     const tail = left > 0 ? ` ${left} could not be placed (damaged or overlapping) and were left out.` : "";
-    return { ...this.say(true, `Loaded your city: ${this.city.buildings.size} buildings.${tail}`), view: d.view };
+    return { ...this.say(true, `Loaded your city: ${buildingsText(this.city.buildings.size)}.${tail}`), view: d.view };
   }
 
   // ---- systems with their own save block (phase 2) -------------------------

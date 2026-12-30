@@ -10,6 +10,13 @@ and stories, a bigger home, seasons with storms, floods, hot springs and the aur
 local media, gentle governance (crises, strikes, referendums, petitions), and a creator studio with share codes,
 statistics, replays and a printable town guide. The status of every item is in [`docs/phase4.md`](docs/phase4.md).
 
+Phase 5 added a city journal with a year in review, the Journeys campaign and scenario format 2, residents'
+hobbies, friendships, diaries and family trees, seasonal art (cherry blossom, the rainy season, leaf fall,
+festival lanterns, photo frames), creator tools 2 (a district-kit editor, a building customiser, a file
+checker), accessibility (remappable keys, high contrast, colour-safe overlays, screen-reader labels, a guided
+tour), and exact save/load with recovery drills. Status, numbers and the Surface checklist:
+[`docs/phase5.md`](docs/phase5.md).
+
 Local only: no accounts, no server, no payments, no outside services. Everything saves in your browser.
 
 ## Run it (Windows PowerShell 5.1)
@@ -86,6 +93,7 @@ src/game/      Pure logic (no Three.js, no DOM, no Math.random, no wall clock). 
   hours.ts civics.ts story.ts radio.ts blueprint.ts share.ts   Phase 3 systems (each saves its own block)
   save.ts        Save format v3 (packed buildings and layers), migration from v1 and v2; every system saves its own block
   relief.ts terraform.ts networks.ts difficulty.ts goals.ts advice.ts kits.ts balance.ts   Phase 4 systems
+  journal.ts kit-editor.ts validator.ts   Phase 5: journal, district-kit editor model, file checker
 src/render/    Three.js view; reads the game, never changes it.
   city-renderer.ts   Camera, controls, picking, style switch (anime / classic), profiler numbers
   anime/atmosphere.ts  Shared anime light: sky, ridges, fog, stable two-map shadows (round 4), dusk hold (round 5), weather
@@ -101,8 +109,8 @@ src/ui/        HUD, palette, board input, report, settings, life sheet, i18n (al
 
 Targets: 50+ fps on a Surface Laptop 4; at most about 1.0 M triangles on ordinary frames and 1.3 M when a shadow
 map is redrawn; under 160 draw calls; CPU under 4 ms. Headless numbers (SwiftShader, so no fps) are in
-[`docs/phase2.md`](docs/phase2.md), [`docs/phase3.md`](docs/phase3.md) and [`docs/phase4.md`](docs/phase4.md). They are
-claims until checked on the Surface.
+[`docs/phase2.md`](docs/phase2.md), [`docs/phase3.md`](docs/phase3.md), [`docs/phase4.md`](docs/phase4.md) and
+[`docs/phase5.md`](docs/phase5.md). They are claims until checked on the Surface.
 
 ## Content packs
 
@@ -134,6 +142,6 @@ runs **only when started by hand** from the Actions tab (it never runs on push o
 
 ## Known limitations
 
-The final phase-4 list is in [`docs/phase4.md`](docs/phase4.md#known-limits-honest-list); the earlier
+The phase-5 list (prioritised) is in [`docs/phase5.md`](docs/phase5.md#known-issues-prioritised). The final phase-4 list is in [`docs/phase4.md`](docs/phase4.md#known-limits-honest-list); the earlier
 prioritised list is in [`docs/phase4.md`](docs/phase4.md#known-issues-prioritised). Older limits:
 [`docs/phase2.md`](docs/phase2.md#known-limitations-and-not-done), [`docs/phase3.md`](docs/phase3.md).

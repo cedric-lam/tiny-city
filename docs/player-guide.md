@@ -163,3 +163,45 @@ The buttons on the right open these sheets. Esc closes the one on top.
 - **Statistics**: long-term charts, the replay map, CSV, replay and map downloads, a printable town guide, and
   hot-seat co-op for two players on one device.
 
+
+## New in phase 5
+- **Journal** (right panel): a dated card for each milestone, first building of a kind, festival, resident's
+  story, achievement, match, civic moment and turn of the season, with a small picture. At the end of each year
+  there is a **year in review**. **Print** gives a page for the browser's print dialog (choose "Save as PDF"),
+  and **Download** saves it as a web page.
+- **Scenarios → Journeys**: eight gentle chapters in order: green city, boom and bust, ageing town, mountain
+  town, sister city, transit first, festival city, island start. Each win gives up to three stars and a
+  keepsake for your home, and opens the next chapter. A chapter lost twice can be skipped. Scenarios score up
+  to 2,000 points; some start on a map of their own (the page restarts on it) or with rules, such as no
+  offices or a tax limit.
+- **Residents** (My life): everyone has a hobby, up to three friends among the other residents, a diary of the
+  last week and a family tree across generations. Teenagers take Saturday jobs and retired people have their
+  pastimes. **Follow** keeps the camera on a resident wherever they are (Esc stops).
+- **Seasons**:
+  - cherry trees flower only from 22 March to 14 April, and petals drift in the air;
+  - the rainy season (5 June – 15 July) brings more rain, wet dark streets that dry over hours, and
+    hydrangeas;
+  - leaves fall from 20 October to 30 November, with leaf piles in parks and at shrines;
+  - snow leaves the streets slushy, so the street plan still shows;
+  - shop curtains (noren) and flags change colour with the season, and paper lanterns hang over shops and
+    landmarks on festival days.
+- **Photo frames**: in photo mode (Shift+P), **Frame** adds cherry blossom, rain, festival lanterns, autumn
+  leaves or snow around the picture, or "today's season". Saved photos and postcards keep the frame.
+- **Creator studio**:
+  - **District kits**: paint a neighbourhood on a grid, save it to your blueprints, stamp it in the city, or
+    share it as a file or code. Built-in kits and your blueprints can be edited too (blueprint library →
+    Edit);
+  - **Buildings → Pick a building to customise**: one home, shop or office gets its own colours, roof, floors,
+    awning, sign board and up to 12 characters on the sign (anime look);
+  - **Check a file**: paste or open a pack, scenario, blueprint or campaign file to see whether it would load,
+    and exactly what is wrong (line, field, the value found) if not. Packs are data only: nothing in them is
+    ever run.
+- **Scenarios → editor**: "More options" sets a map of its own, how the town starts, banned buildings, a road
+  or tax limit, and a score bonus.
+- **Accessibility and comfort**: see "Settings and comfort" above (keys, high contrast, reduced motion,
+  colour-safe overlays, screen readers, the 🧭 How to play tour).
+- **Saves**:
+  - a loaded city now carries on exactly as it would have: transit stops, homes and jobs keep pointing at the
+    right buildings, and the town no longer jumps a day ahead;
+  - an empty or cut-short save falls back to the previous one;
+  - long histories take less room. Older saves load as before.

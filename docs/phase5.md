@@ -5,6 +5,156 @@ for real play on a Surface Laptop-class machine. Every item is labelled **done**
 **partial** (what exists is listed), **not attempted**, or **untested on hardware** where it needs a real
 device. Headless numbers come from Chromium with SwiftShader (no GPU) and are claims to check on the Surface.
 
+## Final report (checkpoint AH, after AA–AG)
+
+All eight checkpoints are in, pushed and playable on `feat/item-1-foundation` (PR #1, not merged, nothing
+published). The checks that held throughout:
+- saves from phases 2–4 still load, and the new fields are optional;
+- every new string is in English, 繁體中文 and 日本語;
+- the anime look and the classic fallback both run;
+- the dusk shadows behave as in phase 4 (measured below).
+
+**Hardware is still the gap.** Frame rate, sound, a real gamepad, the Surface touch screen and a real screen
+reader have not been tried. Every number here is headless.
+
+### Status
+| Checkpoint | Status | Commit |
+|---|---|---|
+| AA City journal, cards, year in review, printable page | done | 9f40396 |
+| AB Scenario format 2, pack 2 (8 scenarios), Journeys campaign, balance runs | done; Island start never won by a scripted player | 71ac96a |
+| AC Hobbies, friendships, part-time jobs, retirement, family trees, diaries, follow camera | done | 583b13e |
+| AD Seasonal art and atmosphere 2, seasonal shop fronts, lanterns, photo frames | done; seasons and weather in the anime look only | 9580352 |
+| AE District-kit editor, building customiser, scenario editor format 2, file checker | done; customs show in the anime look only | 978825d |
+| AF Keys, colour-safe overlays, high contrast, reduced motion, screen-reader labels, guided tour | done; **untested with a real screen reader** | ee3b84b |
+| AG Large map under budget, exact save/load replay (six bugs fixed), recovery drills, soak, mature city | done; **fps untested on hardware** | ab47b7e |
+| AH Known issues, this report, guides, Surface checklist | done; the tour edge case is still open | this commit |
+
+### Numbers (headless; details in each checkpoint below)
+- **Render, Balanced, default view, 14:00** (draw calls / triangles):
+
+| | phase 4 Z | phase 5 AG |
+|---|---|---|
+| Demo city (256) | 112 / 880k | 126 / 842k |
+| Large map (384) | 114 / 1,106k (over budget) | 134 / 963k |
+| Low, demo city | 81 / 684k | 95 / 646k |
+| High, demo city | 185 / 1,275k | 199 / 1,241k |
+| Classic look, demo city | 75 / 478k | 88 / 440k |
+
+  Phase 5 first added 2–5 calls and up to 24k triangles for the seasonal decorations (AD). AG then took
+  60k–205k triangles off for 10–17 more calls. Render JS is 1.6–2.4 ms a frame (3.2–3.7 ms at High).
+- **Dusk shadows** (`cone.sh`, default view, after AG):
+  - 1×: 0 ticks in 120 frames at 17:30 and 18:12;
+  - 4×: 68 ticks at 17:30 (worst 120 ppm) and 1 at 18:12.
+
+  Phase 4 Z measured 64 ticks (worst 122 ppm) and 1, so this is the same behaviour.
+- **Saves**: a 4,201-building city saves at 98 KB, and 154 KB after three in-game years (the history is now
+  packed). A day of the whole game costs 111–117 ms in Node at 20×.
+- **Memory**: 9 soak cycles (new towns, every sheet, both looks, all qualities, three languages, editors). The
+  heap stays at 105–165 MB, following town size with no upward trend. Listeners stay at 30 and there were no
+  page errors.
+- **Tests**:
+  - **341 unit tests pass**, 3 skipped (the long report runs). Phase 4 ended at 281;
+  - fuzz at 800 rounds: 13 pass. Recovery drills: 800 damaged saves, none crashed, 678 recovered;
+  - browser checks: AA 9, AB 9, AC 9, AD 20, AE 20, AF 20 and AH 2 PASS; QA sweep 11 PASS (467 named
+    controls); input 10 PASS; gamepad and touch (simulated) 14 PASS;
+  - CI green on every pushed commit; the Pages workflow runs only by hand and was not run.
+
+### Surface verification checklist (what Cedric must test)
+1. **fps** (the profiler at the bottom right shows fps, cpu, draw calls and triangles):
+   - Balanced on the demo city (Auto-grow): default view and closer, each at **day (14:00), dusk (18:12) and
+     night (22:00)**;
+   - then Low and High; then the classic look ("City look" button);
+   - then a **Large map** (Settings → City generator → Map: New map from seed, Map size: Large (384 × 384), Size: City, Generate) at the same three
+     times;
+   - note any view under 50 fps. If the large map is slow, try `localStorage.setItem("tiny-city.ground-chunk",
+     "128")` in the browser console and reload: fewer, bigger ground chunks (fewer draw calls, more
+     triangles). Remove it with `localStorage.removeItem("tiny-city.ground-chunk")`.
+2. **Shadow flicker**: Balanced, default view, 4×, watch **17:00 → 19:00** twice. Shadows should slide and fade,
+   never flicker or jump. Then press "Day shadows: on" to turn day shadows off and check dusk is unchanged.
+3. **Sound**: Sound → on. Raise and lower each slider. Listen to rain (Settings → World test controls → weather: rain), a
+   night, a festival (the event menu there) and the town by the sea. Say if anything is too quiet, too loud or harsh.
+   Captions on: they should name what you hear.
+4. **Gamepad and touch**:
+   - pad: left stick pans, right stick turns, triggers zoom, A uses the tool, B cancels, Y walks; remap a button
+     in Settings → Controller;
+   - touch screen: tap to place, one-finger drag pans, pinch zooms, twist turns, hold to cancel; open the tour
+     (🧭) and step through it by tapping.
+5. **Seasons and photos**: Settings → World test controls → date. Try **2 April** (cherry blossom, pink haze, petals),
+   **20 June** with rain (wet streets, hydrangeas, indigo curtains), **12 August** at 18:40 (lanterns),
+   **10 November** (leaf piles, falling leaves) and **20 January** with snow (slushy streets). Shift+P → Frame
+   → "Today's season" → Save photo and Postcard.
+6. **Accessibility**:
+   - Narrator (Win+Ctrl+Enter): Tab through the panels and check they are named; press Shift + arrows over the
+     map and listen for "open ground, Greenhill";
+   - Settings → High-contrast interface, Reduce motion, text size 150 %;
+   - Settings → Keys: change Walk to T, try it, then "Back to the default keys";
+   - with a Japanese or Chinese IME on, check the game keys still work.
+7. **Creator tools**: Creator studio → District kits (paint a lane, save it, stamp it); Buildings → Pick a
+   building to customise (give a shop words on its sign); Check a file with `docs/example-pack.json`, then break
+   a number in it.
+8. **Saves**: reload and check the city is the same; load a phase-4 save (Settings → Import city file); make a
+   transit line, save, reload and check its stops are still there.
+9. **Journal and residents**: Journal → Print or save as PDF; My life → a resident → Diary, Family tree, Follow;
+   Scenarios → Journeys → chapter 1.
+
+PowerShell 5.1, in the `tiny-city` folder, one line at a time:
+
+```powershell
+git fetch origin
+```
+Downloads the latest commits from GitHub.
+
+```powershell
+git checkout feat/item-1-foundation
+```
+Switches to the branch with phases 2–5.
+
+```powershell
+git pull
+```
+Brings your copy of the branch up to date.
+
+```powershell
+npm install
+```
+Installs or updates the libraries the game needs.
+
+```powershell
+npm run dev
+```
+Starts the game. Open http://localhost:5173 in Edge or Chrome; press Ctrl+C here to stop it.
+
+```powershell
+npx vitest run
+```
+Optional: runs the 341 automatic tests (about a minute).
+
+### Known issues (prioritised)
+1. **High: untested on hardware.** fps on the Surface Laptop 4 (above all the Large map and High), sound by ear,
+   a real gamepad, the Surface touch screen, Narrator or NVDA.
+2. **Medium: ground chunks add draw calls.** AG traded 60k–205k triangles for 10–17 calls. Only the Surface
+   can say which matters more; the chunk size is one constant (`GROUND_CHUNK`).
+3. **Medium: tours in the office quarter** (phase 4). 17–21 of 4,337 tour frames still show a tower edge
+   across the view when the camera is nearly overhead. AH tried aiming district stops at the most open spot
+   nearby; it measured 21 → 21 and 17 → 19 frames, so it was taken out.
+4. **Medium: the classic look** has no seasons, weather, per-building lights or custom looks (by design it is
+   the fallback).
+5. **Medium: water does not flow down hills** (phase 4, L1).
+6. **Low: traffic is visual.** Cars and walkers are not saved and their number follows the graphics quality.
+   They change only the congestion-charge income and the bus delay shown, but that one sum differs between
+   Low and High.
+7. **Low: Island start** (Journeys chapter 8) was not won by any scripted player; it is labelled hard.
+8. **Low: high contrast** does not follow Windows' own high-contrast themes (`forced-colors`) beyond what the
+   browser does.
+9. **Not attempted** (phases 4–5): resident looks, new pets and walk-in interiors; a 3D replay; a terrain or
+   map-pack editor; split-screen or online co-op (no network by design); new building shapes in packs.
+
+Fixed in phase 5 from the phase 4 list:
+- the Large map over budget (AG);
+- the radio naming the old hour after a clock jump (AH);
+- goldfish caught in rivers (AH);
+- "1 buildings" (AH).
+
 ## Checkpoint AA — city journal and memories (done)
 `src/game/journal.ts` (saved in `ext.journal`) and a new **Journal** sheet (side button 📔).
 - **What goes in**:
@@ -660,3 +810,20 @@ Also:
 - Building far-LOD models were not simplified further (390k triangles at the large map's default view).
 - The traffic model was not made part of the saved, replayable simulation (see the known limit above).
 - No fps measured on real hardware. Cedric's Surface check is in AH.
+
+## Checkpoint AH — final polish and handover (done; one known issue attempted and left open)
+- **Phase 4 known issues fixed**:
+  - **Stale radio time** (issue 6): after a jump of the clock (the slider, Night / Dawn / Day / Dusk, a date)
+    the radio goes straight back to its greeting, which names the new hour. The browser check measured it 10 ms
+    after Night ("It's 22:00. Late-night Tiny City Radio…"); before, it took up to 9 s.
+  - **Goldfish** (issue 7): festival prizes (`FESTIVAL_ONLY`) are no longer in the river's catch. Tested over
+    720 catches.
+  - **Grammar** (issue 8): "1 building" in the load, auto-grow and generator messages, in all three languages.
+- **Attempted and taken out**: tours over the office quarter (issue 2), measured above. The phase 4 behaviour is
+  unchanged.
+- **Docs**:
+  - this report, with the status table, numbers, the Surface checklist and the prioritised known issues;
+  - the player guide gains "New in phase 5" and the keyboard and accessibility notes;
+  - the README points to phase 5;
+  - `docs/content-packs.md` explains the file checker.
+- **Tests**: `tests/game/polish.test.ts` (2 tests) and `ahshot.mjs` (2 PASS). Unit tests: 341 pass, 3 skipped.
