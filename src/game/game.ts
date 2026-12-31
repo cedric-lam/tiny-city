@@ -268,6 +268,7 @@ export class Game {
     this.commerce = new Commerce(this.city, this.sim, this.economy);
     this.commerce.dayOfYear = (d) => this.dayOfYearOn(d);
     this.commerce.tourists = () => this.civics.tourists;
+    this.sim.closedShop = (id) => this.commerce.isVacant(id);
     this.history = new History();
     this.history.seed = this.city.seed;
     this.history.daily = () => this.records.history;

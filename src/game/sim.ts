@@ -154,6 +154,8 @@ export class Simulation {
   commerceIncome = 0;
   commerceCost = 0;
   commerceHappiness = 0;
+  /** Phase 6 polish (set by the game): an empty shop has no jobs until it is re-let or revived. */
+  closedShop: (id: number) => boolean = () => false;
   /** City-wide numbers. */
   population = 0;
   capacity = 0;
@@ -345,8 +347,9 @@ export class Simulation {
       const cell = this.cellOf(cx, cz);
       capacity += spec.residents;
       homes[cell] += spec.residents;
-      jobs += spec.jobs;
-      if (spec.category === "shops") shopJobs += spec.jobs;
+      const open = spec.category !== "shops" || !this.closedShop(b.id);
+      if (open) jobs += spec.jobs;
+      if (spec.category === "shops" && open) shopJobs += spec.jobs;
       if (b.kind === "office") officeJobs += spec.jobs;
       // Offices and big shops make a little pollution and noise; green roofs halve the pollution.
       if (b.kind === "office") this.pollution[cell] += this.policies.greenRoofs ? 0.06 : 0.12;

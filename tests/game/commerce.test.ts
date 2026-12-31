@@ -70,6 +70,20 @@ describe("economy 2 (phase 6, AN)", () => {
     expect(C.takeNews().some((n) => n.key === "news.shop.revived")).toBe(true);
   }, 60_000);
 
+  it("an empty shop has no jobs in the simulation; a revived shop counts again", () => {
+    const g = town(), C = g.commerce;
+    C.update(g.clock.day + 1);
+    g.sim.refresh();
+    const jobs0 = g.sim.jobs;
+    const b = [...g.city.buildings.values()].find((x) => CATALOG[x.kind].category === "shops" && CATALOG[x.kind].jobs > 0)!;
+    (C as unknown as { close(id: number, day: number, key: string): void }).close(b.id, g.clock.day + 1, "news.shop.closed");
+    g.sim.refresh();
+    expect(g.sim.jobs).toBe(jobs0 - CATALOG[b.kind].jobs);
+    expect(C.revive(b.id).ok).toBe(true);
+    g.sim.refresh();
+    expect(g.sim.jobs).toBe(jobs0);
+  }, 60_000);
+
   it("loans and grants: struggling shops borrow (capped) and repay; grants have a daily cap", () => {
     const g = town(), C = g.commerce;
     for (const b of [...g.city.buildings.values()]) if (CATALOG[b.kind].residents) g.city.removeBuilding(b.id);

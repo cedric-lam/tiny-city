@@ -86,8 +86,8 @@ What AP asked for and did not get:
 5. **Medium: phase 4 storm repairs changed.** AM caps repairs at a quarter of a day's income (at least 300)
    and pays nothing for a town in debt. A storm that cost 2,280 on the test town now costs 715. This is
    intended, but it is a change to older behaviour.
-6. **Medium: high-street closures do not touch the simulation.** A closed shop keeps its jobs in the main
-   simulation. Grants and loans cost real money (about 137,000 a year on the demo city): judge whether the
+6. **Medium: high-street costs.** *Fixed in the final batch:* a closed shop now has no jobs in the main
+   simulation until it is re-let or revived. Grants and loans cost real money (about 137,000 a year on the demo city): judge whether the
    trade-off feels right. *Fixed in the polish batch:* empty shops are now drawn with their shutter down (no
    noren, flags, lanterns or lit sign), and chain shops have a sign board in their brand's colour, in both
    looks (see "Polish batch" below).
@@ -131,6 +131,10 @@ What AP asked for and did not get:
 - **River floods softened (done).** `RIVER_REACH` went from 2 tiles to 1 (`src/game/ecology.ts`): 73
   buildings wet in a full flood on the 1,201-building test map, down from 121. The 11 ecology tests pass
   unchanged. Storm floods (phase 4) are not affected.
+- **Closed shops count no jobs (done, final batch).** `Simulation.closedShop` (set by the game from the
+  commerce) leaves an empty shop's jobs out of the job count and the shop tax base. Over one game year on
+  the 1,500-building demo city (525 shops, 16 empty at the end): jobs 16,875 → 16,756, money gained
+  1,072,138 → 1,065,654 (−0.6 %), population 8,953 and happiness 68.2 % unchanged. New test; replay passes.
 - **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
   re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
   but still open.
