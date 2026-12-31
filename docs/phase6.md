@@ -78,8 +78,8 @@ What AP asked for and did not get:
 2. **High: AO not attempted.** There are no read-only city snapshots, no local pack browser, no pack
    dependency checks in the game (the `resolvePacks` code from phase 4 exists but has no browser) and no
    postcard studio beyond the phase 5 photo frames.
-3. **Medium: phase 6 is not soaked or re-profiled.** No long run with all six new systems on; Low, High,
-   classic and Large not re-measured; the mature save size not re-measured after AK–AN.
+3. **Medium: phase 6 re-profiling.** *Soak and oldest-save test done in the final batch* (below); see the
+   performance table there for Low, High, classic and Large.
 4. **Medium: a river flood can wet many buildings at once.** *Softened in the polish batch*: the river now
    reaches buildings within 1 tile of river water instead of 2, which cut a full flood on the test map from
    121 to 73 of 1,201 buildings. It still costs little (capped) and lasts one day; Cedric should judge it.
@@ -143,6 +143,30 @@ What AP asked for and did not get:
   `b2shot.mjs`: 7 beds and 117 solar roofs near one park, the dog 0.38–0.40 tiles behind you, in both looks,
   no page errors. New test in `tests/game/ecology.test.ts`. Screenshot `docs/phase6/final-drawn.jpg`; the
   classic shots there are partly hidden by towers (the counts confirm the pieces are drawn).
+- **Long soak (done, final batch; nothing to fix).** Normal difficulty, the 4,200-building demo city, four
+  game years at the fastest speed with every phase 6 option on: grants, loans, pop-ups, two-bin sorting,
+  rooftop solar, the tree programme, 30-minute ferries, night works, two neighbourhood plans and a side job.
+
+  | Year | Save | ms per in-game day | Population | Happiness | Shops (empty) | Journal cards | Heap |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 142.4 KB | 149 | 24,309 | 78.1 % | 1,144 (1) | 162 | 95 MB |
+  | 2 | 166.7 KB | 141 | 24,176 | 77.0 % | 1,144 (1) | 294 | 133 MB |
+  | 3 | 188.7 KB | 138 | 24,066 | 76.1 % | 1,144 (1) | 408 | 81 MB |
+  | 4 | 202.5 KB | 139 | 24,200 | 77.2 % | 1,144 (1) | 514 | 136 MB |
+
+  - The save reloaded every year.
+  - The per-day cost does not drift.
+  - The heap swings with garbage collection but does not climb.
+  - Money grows steadily (10.9 M after four years) and population holds at about 24,200. No soft-lock.
+  - Save growth comes from capped lists: the journal (600 cards), the records log and the history, plus the
+    commerce block (8.6 → 26.1 KB). The commerce block levels off once every shop has changed hands once;
+    years 3 to 4 added 0.4 KB.
+  - Climate stress sits at 100 % on this gas-powered city. That is phase 4 behaviour and costs only a little
+    more weather; the town keeps growing richer.
+- **Oldest-save migration (done, final batch; passed without a fix).** `tests/qa/oldest-save.test.ts` makes
+  a v1 save (no day counter, no system blocks) from the phase 2 fixture. It loads it, migrates it to v3 and
+  plays 30 days: all 1,367 buildings are kept, and neighbourhoods, high streets, commutes and heat all run.
+  It then saves, reloads and compares the export text exactly.
 - **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
   re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
   but still open.
