@@ -25,6 +25,8 @@ energy choices) and high streets (loans, grants, succession, chains, tourism sea
 (AO) was not attempted. Status, numbers, known issues and the Surface checklist:
 [`docs/phase6.md`](docs/phase6.md).
 
+**New here? Start with the project summary: [`docs/SUMMARY.md`](docs/SUMMARY.md).**
+
 Local only: no accounts, no server, no payments, no outside services. Everything saves in your browser.
 
 ## Run it (Windows PowerShell 5.1)
