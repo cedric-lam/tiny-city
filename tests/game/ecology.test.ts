@@ -7,6 +7,8 @@ import { repairBill } from "../../src/game/climate";
 import { BATTERY_COST, DRAINAGE_COST, ENERGY_CHOICES, GARDEN_COST, SORTING, TREE_COST, greenNetworks } from "../../src/game/ecology";
 import { MemoryStore } from "./helpers";
 import { STRINGS } from "../../src/ui/i18n";
+import * as THREE from "three";
+import { DecorLayer } from "../../src/render/decor-layer";
 
 function town(difficulty: "sandbox" | "normal" = "normal"): Game {
   const g = new Game(5);
@@ -234,6 +236,22 @@ describe("nature and climate 2 (phase 6, AM)", () => {
     expect(p.ecology.treesPlanted).toBe(0);
     expect(JSON.stringify(E.save()).length).toBeLessThan(300);
   }, 120_000);
+
+  it("the view draws garden beds in a garden district's parks and solar panels on house roofs when switched on", () => {
+    const g = town();
+    const park = [...g.city.buildings.values()].find((b) => b.kind === "park")!;
+    const d = g.city.terrain.district[g.city.index(park.x, park.z)];
+    const target = new THREE.Vector3(park.x + 1, 0, park.z + 1);
+    const layer = new DecorLayer();
+    const base = { season: "summer" as const, tsuyu: false, leafFall: false, roofY: () => 0.4 };
+    layer.update(g.city, target, 12, 1, 200, 0, base);
+    expect(layer.shownBy.beds).toBe(0);
+    expect(layer.shownBy.solar).toBe(0);
+    layer.update(g.city, target, 12, 1, 200, 0, { ...base, gardens: [d], rooftop: true });
+    expect(layer.shownBy.beds).toBeGreaterThanOrEqual(1);
+    const houses = [...g.city.buildings.values()].some((b) => b.kind === "house" && Math.abs(b.x - target.x) < 12 && Math.abs(b.z - target.z) < 12);
+    if (houses) expect(layer.shownBy.solar).toBeGreaterThan(0);
+  }, 60_000);
 
   it("every line of the new climate sections has words in three languages", () => {
     const keys = [

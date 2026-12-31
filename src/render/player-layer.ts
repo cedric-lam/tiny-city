@@ -26,6 +26,11 @@ export class PlayerLayer {
   private scarf: THREE.Mesh;
   private ring: THREE.Mesh;
   private outfit = "";
+  /** Final batch: your cat or dog trotting after you on walks. */
+  private pet = new THREE.Group();
+  private petBody: THREE.Mesh;
+  private petKind = "";
+  petShown = false;
   private time = 0;
 
   constructor() {
@@ -44,13 +49,52 @@ export class PlayerLayer {
     this.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.6, depthWrite: false }));
     this.ring.renderOrder = 4;
     this.group.add(this.figure, this.ring);
+    const fur = toon(0xd88a40);
+    this.petBody = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.15), fur);
+    this.petBody.position.y = 0.06;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.065, 0.065), fur);
+    head.position.set(0, 0.105, 0.09);
+    const ears = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.03, 4), fur);
+    ears.position.set(0, 0.15, 0.09);
+    ears.scale.set(3, 1, 1);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.08), fur);
+    tail.position.set(0, 0.1, -0.1);
+    tail.rotation.x = 0.7;
+    for (const leg of [[-0.025, 0.05], [0.025, 0.05], [-0.025, -0.05], [0.025, -0.05]]) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.04, 0.018), fur);
+      l.position.set(leg[0], 0.02, leg[1]);
+      this.pet.add(l);
+    }
+    this.pet.add(this.petBody, head, ears, tail);
+    this.pet.visible = false;
+    this.group.add(this.pet);
     this.group.visible = false;
   }
 
   /** `colour`: a pack outfit's colour (phase 4, Y1), used when the outfit is not a built-in one. */
-  update(p: Player, outfit: string | null, dt: number, ground: number, colour?: string): void {
+  update(p: Player, outfit: string | null, dt: number, ground: number, colour?: string, pet: string | null = null): void {
     this.group.visible = p.active;
+    this.petShown = p.active && (pet === "cat" || pet === "dog");
+    this.pet.visible = this.petShown;
     if (!p.active) return;
+    if (this.petShown) {
+      if (pet !== this.petKind) {
+        this.petKind = pet!;
+        (this.petBody.material as THREE.MeshLambertMaterial).color.set(pet === "cat" ? 0xd88a40 : 0x8a5a3a);
+        this.pet.scale.setScalar(pet === "dog" ? 1.25 : 1);
+      }
+      // Trot to a spot just behind and beside you; turn to face where it is going.
+      const tx = p.x - Math.sin(p.heading) * 0.35 + Math.cos(p.heading) * 0.15, tz = p.z - Math.cos(p.heading) * 0.35 - Math.sin(p.heading) * 0.15;
+      const dx = tx - this.pet.position.x, dz = tz - this.pet.position.z, d = Math.hypot(dx, dz);
+      if (d > 3) this.pet.position.set(tx, ground, tz);
+      else if (d > 0.02) {
+        const k = Math.min(1, dt * 4);
+        this.pet.position.x += dx * k;
+        this.pet.position.z += dz * k;
+        this.pet.rotation.y = Math.atan2(dx, dz);
+      }
+      this.pet.position.y = ground;
+    }
     const key = (outfit ?? "default") + (colour ?? "");
     if (key !== this.outfit) {
       this.outfit = key;

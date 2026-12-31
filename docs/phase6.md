@@ -94,8 +94,8 @@ What AP asked for and did not get:
 7. **Low: estimates rather than simulations.** The commute is a time-based estimate (not an origin-to-
    destination model); cyclists do not seek out lanes; vans do not carry shop stock; the heat map is a
    density model; wildlife corridors are scored, not walked.
-8. **Low: things that are counted but not drawn**: community gardens, rooftop panels, renovations, the pet
-   following you.
+8. **Low: renovations are not drawn on the house.** *Drawn in the final batch:* community garden beds,
+   rooftop solar panels and the pet following you.
 9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
    show a tower edge in a few frames (15 of 4,337 after the polish batch, from 17–21); the classic look has no seasons or weather; water does not flow down
    hills; Island start (Journeys chapter 8) was never won by a scripted player.
@@ -135,6 +135,14 @@ What AP asked for and did not get:
   commerce) leaves an empty shop's jobs out of the job count and the shop tax base. Over one game year on
   the 1,500-building demo city (525 shops, 16 empty at the end): jobs 16,875 → 16,756, money gained
   1,072,138 → 1,065,654 (−0.6 %), population 8,953 and happiness 68.2 % unchanged. New test; replay passes.
+- **Gardens, rooftop solar and the pet drawn (done, final batch).** In the shared decor and player layers,
+  so both looks get them:
+  - three raised vegetable beds in each park of a district with a community garden (36 triangles);
+  - a tilted solar panel on each house roof within 12 tiles while rooftop solar is on (24 triangles);
+  - your cat or dog trotting just behind you on walks (a small box animal, darker and bigger for a dog).
+  `b2shot.mjs`: 7 beds and 117 solar roofs near one park, the dog 0.38–0.40 tiles behind you, in both looks,
+  no page errors. New test in `tests/game/ecology.test.ts`. Screenshot `docs/phase6/final-drawn.jpg`; the
+  classic shots there are partly hidden by towers (the counts confirm the pieces are drawn).
 - **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
   re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
   but still open.

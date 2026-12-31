@@ -462,7 +462,7 @@ export class CityRenderer {
     const i = c.inBounds(Math.floor(p.x), Math.floor(p.z)) ? c.index(Math.floor(p.x), Math.floor(p.z)) : -1;
     const ground = (i < 0 ? 0 : c.roads[i] === BRIDGE ? 0.16 : c.roads[i] ? 0.03 : 0) + c.surfaceY(p.x, p.z);
     const out = this.game.life.outfit;
-    this.playerLayer.update(p, out, dt, ground, out ? this.game.life.extraItems.find((i) => i.id === out)?.colour : undefined);
+    this.playerLayer.update(p, out, dt, ground, out ? this.game.life.extraItems.find((i) => i.id === out)?.colour : undefined, this.game.activities.pet);
     this.activityLayer.reducedMotion = this.reducedMotion;
     this.activityLayer.update(c, this.game.activities, p, dt);
     if (!this.walkSaved) return;
@@ -503,7 +503,7 @@ export class CityRenderer {
     this.natureLayer.update(dt, this.camera);
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     const look = game.calendar.current;
-    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night(), { season: look.season, tsuyu: look.tsuyu > 0.5, leafFall: look.leafFall > 0.5, hoodFestivals: game.hoods.festivalsToday, shops: this.shopLook(game) });
+    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night(), { season: look.season, tsuyu: look.tsuyu > 0.5, leafFall: look.leafFall > 0.5, hoodFestivals: game.hoods.festivalsToday, shops: this.shopLook(game), gardens: [...game.ecology.gardens], rooftop: game.ecology.energy.rooftop, roofY: (x, z) => this.roofAt(x, z) });
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();

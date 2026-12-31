@@ -66,6 +66,10 @@ export interface DecorSeason {
   /** Phase 6, AJ: districts holding their own festival today (lanterns over their shops). */
   hoodFestivals?: number[];
   /** Phase 6 polish: empty shops (drawn shuttered) and chain shops (a brand-coloured sign), from the commerce. */
+  /** Final batch: districts with a community garden (beds in their parks), rooftop solar on houses, roofs. */
+  gardens?: number[];
+  rooftop?: boolean;
+  roofY?: (x: number, z: number) => number;
   shops?: { rev: number; vacant: (id: number) => boolean; chain: (id: number, kind: BuildingKind) => number | null };
 }
 
@@ -102,8 +106,8 @@ function inst(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMe
   return m;
 }
 
-type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea" | "shutter" | "chainSign";
-const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea", "shutter", "chainSign"];
+type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea" | "shutter" | "chainSign" | "beds" | "solar";
+const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea", "shutter", "chainSign", "beds", "solar"];
 
 export class DecorLayer {
   readonly group = new THREE.Group();
@@ -151,6 +155,10 @@ export class DecorLayer {
       shutter: inst(mergeColoured([[new THREE.BoxGeometry(1, 0.27, 0.02).translate(0, 0.135, 0), 0xa8acb2], ...[0.05, 0.11, 0.17, 0.23].map((y) => [new THREE.BoxGeometry(0.98, 0.012, 0.006).translate(0, y, 0.012), 0x6a6e76] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
       // A chain shop's sign board above the door, in the brand's colour with a pale band. 24 tris.
       chainSign: inst(mergeColoured([[new THREE.BoxGeometry(0.28, 0.075, 0.02).translate(0, 0.4, 0), 0xffffff], [new THREE.BoxGeometry(0.28, 0.012, 0.022).translate(0, 0.43, 0), 0xf8f8f0]]), new THREE.MeshLambertMaterial({ vertexColors: true })),
+      // Final batch: three raised vegetable beds (brown frames, green tops) for a community garden. 36 tris.
+      beds: inst(mergeColoured([-0.32, 0, 0.32].flatMap((x) => [[new THREE.BoxGeometry(0.24, 0.06, 0.7).translate(x, 0.03, 0), 0x8a5a34], [new THREE.BoxGeometry(0.2, 0.02, 0.64).translate(x, 0.065, 0), 0x5aa040]] as [THREE.BufferGeometry, number][])), new THREE.MeshLambertMaterial({ vertexColors: true })),
+      // Rooftop solar: a dark blue panel with a light frame line, tilted to the sun. 24 tris.
+      solar: inst(mergeColoured([[new THREE.BoxGeometry(0.5, 0.015, 0.34).rotateX(-0.35).translate(0, 0.05, 0), 0x1e3a6e], [new THREE.BoxGeometry(0.5, 0.017, 0.01).rotateX(-0.35).translate(0, 0.05, 0), 0xc8d0dc]]), new THREE.MeshLambertMaterial({ vertexColors: true })),
       hydrangea: inst(mergeColoured([[new THREE.IcosahedronGeometry(0.06, 0).scale(1.4, 0.7, 1.2).translate(0, 0.04, 0), 0x8ab08a], ...([[-0.04, 0.09, 0.0], [0.045, 0.085, 0.02], [0.0, 0.11, -0.03]] as const).map(([x, y, z]) => [new THREE.IcosahedronGeometry(0.045, 0).translate(x, y, z), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
     };
     this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
@@ -197,7 +205,8 @@ export class DecorLayer {
     // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
     const hoodFest = look?.hoodFestivals ?? [];
     const shops = look?.shops;
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}:${shops?.rev ?? 0}`;
+    const gardens = look?.gardens ?? [], rooftop = !!look?.rooftop, roofY = look?.roofY;
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}:${shops?.rev ?? 0}:${gardens.join(",")}:${rooftop}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
@@ -245,6 +254,12 @@ export class DecorLayer {
           put("shutter", x, z, yaw, Math.max(0.5, (b.rot % 2 ? b.d : b.w) - 0.16));
         }
         continue;
+      }
+      // A community garden's beds in each park of its district; solar panels on house roofs.
+      if (close && gardens.length && (b.kind === "park" || b.kind === "plaza") && gardens.includes(city.terrain.district[city.index(Math.floor(bx), Math.floor(bz))])) put("beds", b.x + b.w / 2 - 0.45, b.z + b.d / 2 + 0.35, 0);
+      if (close && rooftop && roofY && (b.kind === "house" || b.kind === "myhouse") && counts.solar < MAX) {
+        m.compose(v.set(bx, roofY(Math.floor(bx), Math.floor(bz)) + 0.01, bz), q.setFromAxisAngle(up, b.rot * Math.PI / 2), one);
+        this.decor.solar.setMatrixAt(counts.solar++, m);
       }
       if (close && cat === "shops" && shops) {
         const brand = shops.chain(b.id, b.kind);
