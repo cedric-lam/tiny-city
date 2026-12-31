@@ -98,7 +98,7 @@ What AP asked for and did not get:
    rooftop solar panels and the pet following you.
 9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
    show a tower edge in a few frames (15 of 4,337 after the polish batch, from 17–21); the classic look has no seasons or weather; water does not flow down
-   hills; Island start (Journeys chapter 8) was never won by a scripted player.
+   hills; Island start (Journeys chapter 8) is now won by the helper player (final batch, below).
 
 ### Polish batch (after the wrap-up)
 - **Empty shops drawn shuttered (done).** The decor layer draws a grey roller shutter with darker slats
@@ -184,9 +184,21 @@ What AP asked for and did not get:
   - The Large map's far view at dusk and night is 1.06 M triangles, just over the 1.0 M ordinary-frame
     target (under the 1.3 M shadow-frame limit).
   - High stays over the 160-call target, as in phase 5.
-- **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
-  re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
-  but still open.
+- **Island start (done, final batch; no tuning needed).** I reran the phase 5 scripted players on the
+  scenario before tuning anything (`SCENARIO_REPORT=1 SCENARIO_ONLY=islandStart`):
+
+  | Player | Phase 5 (AB) | Now |
+  |---|---|---|
+  | Zoner | lost, 1,343 of 1,500 residents | lost: 1,652 residents and 57 % happy, but this player never builds a harbour or a sea link |
+  | Spender | lost | lost, 881 residents |
+  | Helper | lost, 1,370 of 1,500, all else met | **won on day 57 of 180, 3 stars**, score 2,342 |
+
+  The phase 6 economy and neighbourhood changes lifted it over the line. The starting money, goals and
+  timeline are unchanged. A person has still not played it.
+- **Remaining after the final batch**: known issue 1 (hardware testing), 2 (AO not attempted), 5 (the storm
+  repair change), 7 (estimates rather than simulations), 8 (renovations not drawn) and the phase 5 carry-overs
+  in 9 (Large-map draw calls, the tour edge at 15 of 4,337 frames, no seasons in the classic look, water not
+  flowing downhill). Item 7 of the final batch (more small issues) was not reached.
 
 ### Surface verification checklist (phases 5 and 6 together)
 The profiler at the bottom right shows fps, cpu, draw calls and triangles. Note anything under 50 fps.
