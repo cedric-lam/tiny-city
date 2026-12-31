@@ -80,9 +80,9 @@ What AP asked for and did not get:
    postcard studio beyond the phase 5 photo frames.
 3. **Medium: phase 6 is not soaked or re-profiled.** No long run with all six new systems on; Low, High,
    classic and Large not re-measured; the mature save size not re-measured after AK–AN.
-4. **Medium: a river flood can wet many buildings at once** (121 of 1,200 on the test map). It costs little
-   (capped) and lasts one day, but it may feel too big. Raising the river threshold from 0.6 or narrowing the
-   reach from 2 tiles would soften it.
+4. **Medium: a river flood can wet many buildings at once.** *Softened in the polish batch*: the river now
+   reaches buildings within 1 tile of river water instead of 2, which cut a full flood on the test map from
+   121 to 73 of 1,201 buildings. It still costs little (capped) and lasts one day; Cedric should judge it.
 5. **Medium: phase 4 storm repairs changed.** AM caps repairs at a quarter of a day's income (at least 300)
    and pays nothing for a town in debt. A storm that cost 2,280 on the test town now costs 715. This is
    intended, but it is a change to older behaviour.
@@ -128,6 +128,12 @@ What AP asked for and did not get:
 
   The camera was never inside a building, and the tour update costs 0.04–0.06 ms a frame. A faster lift
   (2.5 → 4) only saved one more frame and could look abrupt, so I left it out.
+- **River floods softened (done).** `RIVER_REACH` went from 2 tiles to 1 (`src/game/ecology.ts`): 73
+  buildings wet in a full flood on the 1,201-building test map, down from 121. The 11 ecology tests pass
+  unchanged. Storm floods (phase 4) are not affected.
+- **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
+  re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
+  but still open.
 
 ### Surface verification checklist (phases 5 and 6 together)
 The profiler at the bottom right shows fps, cpu, draw calls and triangles. Note anything under 50 fps.
