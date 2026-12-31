@@ -97,7 +97,7 @@ What AP asked for and did not get:
 8. **Low: things that are counted but not drawn**: community gardens, rooftop panels, renovations, the pet
    following you.
 9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
-   show a tower edge in a few frames; the classic look has no seasons or weather; water does not flow down
+   show a tower edge in a few frames (15 of 4,337 after the polish batch, from 17–21); the classic look has no seasons or weather; water does not flow down
    hills; Island start (Journeys chapter 8) was never won by a scripted player.
 
 ### Polish batch (after the wrap-up)
@@ -116,6 +116,18 @@ What AP asked for and did not get:
 - At the default view distance the shutters and signs are only a few pixels wide, as with the phase 5 noren.
   They read from close up.
 - No new strings, and no save change (vacancy and brands were already saved).
+- **Tour camera tower edge (partial: improved, not fixed).** AH tried moving tour stops to open spots and
+  reverted it. This batch raised the camera path instead: the sight line now keeps 0.35 above the roofs it
+  passes, and the look-ahead goes 1.8 s further (`src/ui/tours.ts`). `tourchk.mjs` over the same 4,337
+  frames counted views through a roof as follows:
+
+  | Start view | Before | After |
+  |---|---|---|
+  | Distance 18, tilt 72° | 21 | 15 |
+  | Distance 30, tilt 62° | 17 | 15 |
+
+  The camera was never inside a building, and the tour update costs 0.04–0.06 ms a frame. A faster lift
+  (2.5 → 4) only saved one more frame and could look abrupt, so I left it out.
 
 ### Surface verification checklist (phases 5 and 6 together)
 The profiler at the bottom right shows fps, cpu, draw calls and triangles. Note anything under 50 fps.

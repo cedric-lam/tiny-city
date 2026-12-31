@@ -11,9 +11,11 @@ const HOLD = 6;
 const MOVE = 3;
 /** How fast the camera may rise to clear a roof, and settle back (radians of tilt a second). */
 const RISE = 2.5;
+/** Extra height kept between the sight line and the roofs it passes (phase 6 polish). */
+const ROOF_MARGIN = 0.35;
 const SETTLE = 0.25;
 /** Moments of the glide looked ahead (seconds) for roofs, so the camera rises before it reaches a tower. */
-const LOOK_AHEAD = [0.3, 0.7, 1.2];
+const LOOK_AHEAD = [0.3, 0.7, 1.2, 1.8];
 
 export class Tours {
   mode: "none" | "tour" | "timelapse" = "none";
@@ -77,7 +79,8 @@ export class Tours {
     const city = this.game.city;
     // The building the camera looks at (the landmark, or whatever stands at a district centre) is not in the way.
     const skip = skipId >= 0 ? skipId : (city.buildingAt(Math.floor(x), Math.floor(z))?.id ?? -1);
-    const roof = (px: number, pz: number) => this.view.obstacleAt(px, pz, skip);
+    // Phase 6 polish: keep the sight line a little above the roofs (a raised path), not just on them.
+    const roof = (px: number, pz: number) => this.view.obstacleAt(px, pz, skip) + ROOF_MARGIN;
     // The sight line ends on top of whatever stands at the target point: gliding over a block, the camera
     // looks at its roof.
     const top = (px: number, pz: number) => this.view.obstacleAt(px, pz);
