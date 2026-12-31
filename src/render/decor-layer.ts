@@ -69,6 +69,8 @@ export interface DecorSeason {
   /** Final batch: districts with a community garden (beds in their parks), rooftop solar on houses, roofs. */
   gardens?: number[];
   rooftop?: boolean;
+  /** Micro batch: renovations finished on the player's house (drawn on its roof). */
+  renovations?: string[];
   roofY?: (x: number, z: number) => number;
   shops?: { rev: number; vacant: (id: number) => boolean; chain: (id: number, kind: BuildingKind) => number | null };
 }
@@ -106,8 +108,8 @@ function inst(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMe
   return m;
 }
 
-type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea" | "shutter" | "chainSign" | "beds" | "solar";
-const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea", "shutter", "chainSign", "beds", "solar"];
+type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea" | "shutter" | "chainSign" | "beds" | "solar" | "reno";
+const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea", "shutter", "chainSign", "beds", "solar", "reno"];
 
 export class DecorLayer {
   readonly group = new THREE.Group();
@@ -159,6 +161,8 @@ export class DecorLayer {
       beds: inst(mergeColoured([-0.32, 0, 0.32].flatMap((x) => [[new THREE.BoxGeometry(0.24, 0.06, 0.7).translate(x, 0.03, 0), 0x8a5a34], [new THREE.BoxGeometry(0.2, 0.02, 0.64).translate(x, 0.065, 0), 0x5aa040]] as [THREE.BufferGeometry, number][])), new THREE.MeshLambertMaterial({ vertexColors: true })),
       // Rooftop solar: a dark blue panel with a light frame line, tilted to the sun. 24 tris.
       solar: inst(mergeColoured([[new THREE.BoxGeometry(0.5, 0.015, 0.34).rotateX(-0.35).translate(0, 0.05, 0), 0x1e3a6e], [new THREE.BoxGeometry(0.5, 0.017, 0.01).rotateX(-0.35).translate(0, 0.05, 0), 0xc8d0dc]]), new THREE.MeshLambertMaterial({ vertexColors: true })),
+      // A small roof piece for a renovation (chimney, water heater, skylight, insulation trim), tinted. 12 tris.
+      reno: inst(new THREE.BoxGeometry(0.1, 0.14, 0.1).translate(0, 0.07, 0), new THREE.MeshLambertMaterial({ color: 0xffffff })),
       hydrangea: inst(mergeColoured([[new THREE.IcosahedronGeometry(0.06, 0).scale(1.4, 0.7, 1.2).translate(0, 0.04, 0), 0x8ab08a], ...([[-0.04, 0.09, 0.0], [0.045, 0.085, 0.02], [0.0, 0.11, -0.03]] as const).map(([x, y, z]) => [new THREE.IcosahedronGeometry(0.045, 0).translate(x, y, z), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
     };
     this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
@@ -205,8 +209,8 @@ export class DecorLayer {
     // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
     const hoodFest = look?.hoodFestivals ?? [];
     const shops = look?.shops;
-    const gardens = look?.gardens ?? [], rooftop = !!look?.rooftop, roofY = look?.roofY;
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}:${shops?.rev ?? 0}:${gardens.join(",")}:${rooftop}`;
+    const gardens = look?.gardens ?? [], rooftop = !!look?.rooftop, roofY = look?.roofY, renos = look?.renovations ?? [];
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}:${shops?.rev ?? 0}:${gardens.join(",")}:${rooftop}:${renos.join(",")}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
@@ -260,6 +264,25 @@ export class DecorLayer {
       if (close && rooftop && roofY && (b.kind === "house" || b.kind === "myhouse") && counts.solar < MAX) {
         m.compose(v.set(bx, roofY(Math.floor(bx), Math.floor(bz)) + 0.01, bz), q.setFromAxisAngle(up, b.rot * Math.PI / 2), one);
         this.decor.solar.setMatrixAt(counts.solar++, m);
+      }
+      // Renovations on your own house: kitchen chimney, bath water heater, studio skylight, insulation trim,
+      // and the solar renovation's panel.
+      if (near && b.kind === "myhouse" && renos.length && roofY) {
+        const ry = roofY(Math.floor(bx), Math.floor(bz)) + 0.005;
+        const spots: Record<string, [number, number, number, number]> = { kitchen: [-0.3, -0.25, 0xa0483a, 1.4], bath: [0.3, -0.25, 0xd8e8f0, 1], studio: [0, 0.3, 0xf4e8a0, 0.5], insulation: [0.3, 0.3, 0xf0f0ea, 0.4] };
+        for (const r of renos) {
+          if (r === "solar") {
+            if (counts.solar >= MAX) continue;
+            m.compose(v.set(bx - 0.15, ry + 0.01, bz), q.setFromAxisAngle(up, b.rot * Math.PI / 2), one);
+            this.decor.solar.setMatrixAt(counts.solar++, m);
+            continue;
+          }
+          const sp = spots[r];
+          if (!sp || counts.reno >= MAX) continue;
+          m.compose(v.set(bx + sp[0] * b.w * 0.5, ry, bz + sp[1] * b.d * 0.5), q.setFromAxisAngle(up, 0), sc.set(1, sp[3], 1));
+          this.decor.reno.setMatrixAt(counts.reno++, m);
+          this.decor.reno.setColorAt(counts.reno - 1, c.set(sp[2]));
+        }
       }
       if (close && cat === "shops" && shops) {
         const brand = shops.chain(b.id, b.kind);

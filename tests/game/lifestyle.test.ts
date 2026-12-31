@@ -9,6 +9,8 @@ import {
 } from "../../src/game/lifestyle";
 import { findGrass, MemoryStore } from "./helpers";
 import { STRINGS } from "../../src/ui/i18n";
+import * as THREE from "three";
+import { DecorLayer } from "../../src/render/decor-layer";
 
 function town(): Game {
   const g = new Game(5);
@@ -247,6 +249,21 @@ describe("player life 2 (phase 6, AK)", () => {
     expect(q.summary).toBeNull();
     expect(JSON.stringify(S.save()).length).toBeLessThan(1200);
   }, 120_000);
+
+  it("finished renovations are drawn on the player's house roof", () => {
+    const g = town();
+    const spot = findGrass(g.city, 5, 5);
+    expect(g.placeBuilding("myhouse", spot.x, spot.z, 0).ok).toBe(true);
+    const h = g.city.myHouse!;
+    const target = new THREE.Vector3(h.x + 1, 0, h.z + 1);
+    const d = new DecorLayer();
+    const base = { season: "summer" as const, tsuyu: false, leafFall: false, roofY: () => 0.5 };
+    d.update(g.city, target, 12, 1, 200, 0, base);
+    expect(d.shownBy.reno).toBe(0);
+    d.update(g.city, target, 12, 1, 200, 0, { ...base, renovations: ["kitchen", "bath", "studio", "insulation", "solar"] });
+    expect(d.shownBy.reno).toBe(4);
+    expect(d.shownBy.solar).toBe(1);
+  }, 60_000);
 
   it("every hobby, side job, renovation, crop, invitation and summary line has words in three languages", () => {
     const keys = [

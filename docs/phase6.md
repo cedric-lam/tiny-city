@@ -94,8 +94,8 @@ What AP asked for and did not get:
 7. **Low: estimates rather than simulations.** The commute is a time-based estimate (not an origin-to-
    destination model); cyclists do not seek out lanes; vans do not carry shop stock; the heat map is a
    density model; wildlife corridors are scored, not walked.
-8. **Low: renovations are not drawn on the house.** *Drawn in the final batch:* community garden beds,
-   rooftop solar panels and the pet following you.
+8. **Done: counted things are drawn.** Community garden beds, rooftop solar panels and the pet (final
+   batch), and renovations on your house roof (micro batch).
 9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
    show a tower edge in a few frames (15 of 4,337 after the polish batch, from 17–21); the classic look has no seasons or weather; water does not flow down
    hills; Island start (Journeys chapter 8) is now won by the helper player (final batch, below).
@@ -195,8 +195,13 @@ What AP asked for and did not get:
 
   The phase 6 economy and neighbourhood changes lifted it over the line. The starting money, goals and
   timeline are unchanged. A person has still not played it.
+- **Renovations drawn (done, micro batch).** Finished renovations appear on the roof of your house in both
+  looks: a brick chimney (kitchen), a water heater (bath), a skylight (studio), a pale trim block
+  (insulation) and a solar panel (solar). They are small tinted boxes from the shared decor layer, 12
+  triangles each. New test in `tests/game/lifestyle.test.ts` (4 pieces and 1 panel for five renovations).
+  No browser screenshot was taken (last credits).
 - **Remaining after the final batch**: known issue 1 (hardware testing), 2 (AO not attempted), 5 (the storm
-  repair change), 7 (estimates rather than simulations), 8 (renovations not drawn) and the phase 5 carry-overs
+  repair change), 7 (estimates rather than simulations) and the phase 5 carry-overs
   in 9 (Large-map draw calls, the tour edge at 15 of 4,337 frames, no seasons in the classic look, water not
   flowing downhill). Item 7 of the final batch (more small issues) was not reached.
 
