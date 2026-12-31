@@ -49,7 +49,7 @@ What AP asked for and did not get:
 |---|---|---|
 | Demo city, Balanced, default day view | 126 calls / 842k triangles | 126 / 842k |
 | Demo city, render JS a frame | 2.2 ms | 2.2 ms |
-| Low, High, classic, Large map | 95 / 646k, 199 / 1,241k, 88 / 440k, 134 / 963k | not re-measured |
+| Low, High, classic, Large map | 95 / 646k, 199 / 1,241k, 88 / 440k, 134 / 963k | 95 / 646k, 199 / 1,241k, 88 / 440k, 136 / 969k (final batch, table below) |
 
 - New render cost appears only when it is used: cycle lanes on 1,783 road tiles add 2 draw calls and 6.2k
   triangles; 24 delivery vans add 1 call and 1.3k triangles; local festival lanterns use the existing decor
@@ -167,6 +167,23 @@ What AP asked for and did not get:
   a v1 save (no day counter, no system blocks) from the phase 2 fixture. It loads it, migrates it to v3 and
   plays 30 days: all 1,367 buildings are kept, and neighbourhoods, high streets, commutes and heat all run.
   It then saves, reloads and compares the export text exactly.
+- **Performance, all qualities (done, final batch).** `agprof.mjs` after every phase 6 change, headless
+  SwiftShader (no fps), default view unless stated. Each cell is draw calls / triangles / render JS a frame.
+
+  | Config | Day | Dusk | Night | End of phase 5 (day) |
+  |---|---|---|---|---|
+  | Low, demo city | 95 / 646k / 1.75 ms | 100 / 666k / 1.72 ms | 99 / 665k / 1.63 ms | 95 / 646k |
+  | Balanced, demo city (measured at AL) | 126 / 842k / 2.2 ms | 131 / 863k / 2.2 ms | 130 / 862k / 2.2 ms | 126 / 842k |
+  | High, demo city | 199 / 1,241k / 3.26 ms | 204 / 1,263k / 3.08 ms | 203 / 1,262k / 3.28 ms | 199 / 1,241k |
+  | Classic look, Balanced | 88 / 440k / 1.63 ms | 93 / 461k / 1.72 ms | 93 / 461k / 1.68 ms | 88 / 440k |
+  | Large map (384), Balanced | 136 / 969k / 2.11 ms | 141 / 993k / 2.14 ms | 140 / 993k / 2.00 ms | 134 / 963k |
+  | Large map, far view | 128 / 1,004k / 2.17 ms | 138 / 1,058k / 2.04 ms | 137 / 1,057k / 2.26 ms | — |
+
+  - The demo city is unchanged from phase 5 at every quality.
+  - The Large map gained 2 calls and 6k triangles.
+  - The Large map's far view at dusk and night is 1.06 M triangles, just over the 1.0 M ordinary-frame
+    target (under the 1.3 M shadow-frame limit).
+  - High stays over the 160-call target, as in phase 5.
 - **Remaining after the polish batch**: known issues 1–3 (hardware testing, AO, a phase 6 soak and
   re-profiling) and 5–9, minus the shutters, chain signs and the softer floods. The tour edge is improved
   but still open.
