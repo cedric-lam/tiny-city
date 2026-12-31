@@ -5,6 +5,181 @@ play, while keeping performance and save compatibility. Every item is labelled *
 tested), **partial** (what exists is listed), **not attempted**, or **untested on hardware** where it needs a
 real device. Headless numbers come from Chromium with SwiftShader (no GPU) and are claims to check on the Surface.
 
+## Final report (wrap-up AP-lite, after AI–AN)
+Phase 6 ended early: credits ran out. AI–AN are built, tested and pushed. **AO was not attempted.** AP was
+cut down to this wrap-up: the task list, this report, the Surface checklist, README and guide updates, and
+one final test run and build. It adds no new features and no new hardening.
+
+### Status
+| Checkpoint | Status | Commit |
+|---|---|---|
+| AI Living history: yearly rows for 300 years, eras, mayoral elections, events from data, museum exhibits, on this day | done; exhibits have no gameplay effect, no historical photos | 3e5453c |
+| AJ Neighbourhood identity: characters, nicknames, local festivals, report cards, award and rivals, preserve / regenerate / affordable plans | done; gentrification moves no residents, festivals have lanterns but no stalls | b179dbc |
+| AK Player life 2: career titles and side jobs, bigger home and renovations, seeds, pet care and tricks, invitations, hobby skills, retirement summary | done; the home grows in place, the pet is not drawn following you | 1192600 |
+| AL Transport 2: cycle lanes, bus priority, park-and-ride, ferry timetables, delivery vans, incidents and roadworks, commute estimate and map | done; the commute is an estimate, cyclists do not seek out lanes | 7c14118 |
+| AM Nature and climate 2: river floods and drainage, heat and trees, corridors, community gardens, waste sorting, energy choices, climate report, no punishment spiral | done; corridors are scored, not walked; gardens and rooftop panels are not drawn | 1392293 |
+| AN Economy 2: shop health and closures, loans and grants, succession, chains, tourism seasons, revival, district report | done; empty shops are not drawn shuttered, closures keep their jobs in the simulation | e834fe9 |
+| AO Modding and sharing 2: read-only snapshots, local pack browser, dependency checks, postcard studio | **not attempted** (credits ran out after AN) | — |
+| AP Final hardening and handover 2 | **partial**: this report, the checklist and the docs only | this commit |
+
+What AP asked for and did not get:
+- a long-run soak of the phase 6 systems;
+- a new migration test from the oldest save format (the phase 4 tests still load phase 2 and phase 3 saves
+  and pass);
+- re-profiling Low, High, classic and the Large map after AL–AN;
+- re-measuring the 3-year save after AK–AN;
+- fixing the known issues below.
+
+### Tests and checks (final run in this commit)
+- Unit tests: **393 pass, 3 skipped** (396), with 7–11 new tests per checkpoint. At the end of phase 5 the
+  count was 341 pass, 3 skipped.
+- Deterministic replay (60 days, save and load half-way and at 13:00) passes. It caught two phase 6 bugs
+  before they shipped: incidents and works were picked from live traffic (AL), and shop records were saved
+  in the order they were first met (AN).
+- Fuzz at 800 rounds and the recovery drills pass. The fuzz run caught a hang: a mutated save with a day of
+  2⁵³. Saves with a day beyond 1,000,000 are now refused as damaged (AJ).
+- Browser checks: AI 9, AJ 9 (anime) and 9 (classic), AK 10, AL 10, AM 11 and AN 7 checks, all passing.
+- QA sweep: 11 PASS. **514 named controls** with the six new sheets (History, Neighbourhoods, My life, the
+  Getting around section, the Climate sections, High streets) checked in all three languages. Phase 5 ended
+  with 473.
+- CI: green on every phase 6 commit.
+
+### Numbers (headless SwiftShader, so no fps; claims until checked on the Surface)
+| | end of phase 5 | phase 6 (measured at AL, unchanged by AM and AN) |
+|---|---|---|
+| Demo city, Balanced, default day view | 126 calls / 842k triangles | 126 / 842k |
+| Demo city, render JS a frame | 2.2 ms | 2.2 ms |
+| Low, High, classic, Large map | 95 / 646k, 199 / 1,241k, 88 / 440k, 134 / 963k | not re-measured |
+
+- New render cost appears only when it is used: cycle lanes on 1,783 road tiles add 2 draw calls and 6.2k
+  triangles; 24 delivery vans add 1 call and 1.3k triangles; local festival lanterns use the existing decor
+  layer; river floods use the existing flood layer.
+- CPU per in-game morning on the 4,200-building city:
+
+  | System | Cost |
+  |---|---|
+  | neighbourhoods | 0.56 ms |
+  | my life | 0.006 ms |
+  | mobility | 1.2 ms (3.7 ms when it picks works or an incident) |
+  | ecology | 2.4 ms (8 ms on a river-flood morning) |
+
+- Traffic: 0.32 ms a frame with or without the 24 vans.
+- A full in-game day of the mature 3-year city costs about 120 ms headless (measured at AJ).
+- Saves: the 3-year mature city saved 160.4 KB at AJ, against 154 KB at the end of phase 5. It was not
+  re-measured after AK–AN. Their blocks are small: lifestyle about 320 bytes, mobility under 200, ecology
+  about 110, and commerce only stores shops that differ from the default.
+- Balance: AN's year with 525 shops left 16 empty with no schemes (3 %), or 2 with grants and loans, which
+  cost about 137,000 that year. Over 120 days of AJ's plans, preserve ended about 3,000 ahead of no plan,
+  while regenerate and affordable homes ended about 12,600 and 11,200 behind.
+
+### Known issues (prioritised)
+1. **High: untested on hardware.** fps on the Surface Laptop 4 (above all the Large map and High after the
+   phase 6 additions), dusk shadows, sound, gamepad, touch and Narrator. Every number above is headless.
+2. **High: AO not attempted.** There are no read-only city snapshots, no local pack browser, no pack
+   dependency checks in the game (the `resolvePacks` code from phase 4 exists but has no browser) and no
+   postcard studio beyond the phase 5 photo frames.
+3. **Medium: phase 6 is not soaked or re-profiled.** No long run with all six new systems on; Low, High,
+   classic and Large not re-measured; the mature save size not re-measured after AK–AN.
+4. **Medium: a river flood can wet many buildings at once** (121 of 1,200 on the test map). It costs little
+   (capped) and lasts one day, but it may feel too big. Raising the river threshold from 0.6 or narrowing the
+   reach from 2 tiles would soften it.
+5. **Medium: phase 4 storm repairs changed.** AM caps repairs at a quarter of a day's income (at least 300)
+   and pays nothing for a town in debt. A storm that cost 2,280 on the test town now costs 715. This is
+   intended, but it is a change to older behaviour.
+6. **Medium: high-street closures are bookkeeping only.** A closed shop keeps its jobs in the simulation and
+   is not drawn shuttered. Grants and loans cost real money (about 137,000 a year on the demo city): judge
+   whether the trade-off feels right.
+7. **Low: estimates rather than simulations.** The commute is a time-based estimate (not an origin-to-
+   destination model); cyclists do not seek out lanes; vans do not carry shop stock; the heat map is a
+   density model; wildlife corridors are scored, not walked.
+8. **Low: things that are counted but not drawn**: community gardens, rooftop panels, renovations, the pet
+   following you, chain shop looks.
+9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
+   show a tower edge in a few frames; the classic look has no seasons or weather; water does not flow down
+   hills; Island start (Journeys chapter 8) was never won by a scripted player.
+
+### Surface verification checklist (phases 5 and 6 together)
+The profiler at the bottom right shows fps, cpu, draw calls and triangles. Note anything under 50 fps.
+1. **fps**:
+   - **Balanced** on the demo city (Auto-grow): default view and closer, each at day (14:00), dusk (18:12)
+     and night (22:00);
+   - the same with **Low**, **High** and the **classic look** ("City look" button);
+   - a **Large map** (Settings → City generator → Map: New map from seed, Map size: Large (384 × 384),
+     Size: City, Generate) at the three times;
+   - phase 6 extras: paint cycle lanes on several streets (Roads → 🚲 Cycle lane) and wait for delivery vans,
+     then look at the fps again;
+   - if the Large map is slow, type `localStorage.setItem("tiny-city.ground-chunk", "128")` in the browser
+     console (F12) and reload; undo it with `localStorage.removeItem("tiny-city.ground-chunk")`.
+2. **Dusk shadows at 4×**: Balanced, default view, speed 4×, watch 17:00 → 19:00 twice. Shadows should slide
+   and fade, never flicker or jump. Then turn "Day shadows" off and check dusk is unchanged.
+3. **Sound**: Sound → on; move each slider; listen to rain, a night, a festival and the sea. Captions on:
+   they should name what you hear. Say if anything is too loud, quiet or harsh.
+4. **Gamepad and touch**: on the pad, the left stick pans, the right stick turns, triggers zoom, A uses the
+   tool, B cancels and Y walks; remap one button. On the touch screen, tap places, one finger pans, pinch
+   zooms, twist turns and hold cancels; step through the 🧭 tour by tapping.
+5. **Narrator** (Win+Ctrl+Enter): Tab through the panels and the six new phase 6 sheets and check every
+   control is named; Shift + arrows over the map should read the tile and district. Try High contrast,
+   Reduce motion and 150 % text.
+6. **Seasonal photo frames**: Settings → World test controls → date: 2 April (blossom), 20 June with rain,
+   12 August at 18:40 (lanterns), 10 November (leaves), 20 January with snow. Shift+P → Frame → "Today's
+   season" → Save photo and Postcard. Also open 🏘 Neighbourhoods and jump to a district's festival date to
+   see its red and gold lanterns.
+7. **Creator tools**: Creator studio → District kits (paint, save, stamp); Buildings → customise a shop sign;
+   check `docs/example-pack.json` with the file checker, then break a number in it.
+8. **High streets**: let the city run a few in-game months, open 🏪 High streets, read the district grades,
+   switch on grants and the loan fund, and revive an empty shop. Then try 🌱 My life, 📜 History, the Transit
+   sheet's Getting around section and the Climate sheet's new sections once each.
+9. **A pre-phase-6 save**: make a phase 5 save with the commands below, then load it on the phase 6 branch.
+   It should keep every building and gain histories, neighbourhoods and the rest on the first morning.
+
+PowerShell 5.1, in the `tiny-city` folder, one line at a time:
+
+```powershell
+git fetch origin
+```
+Downloads the latest commits from GitHub.
+
+```powershell
+git checkout 7fe931e
+```
+Switches to the last phase 5 commit, to make an old save (Git says "detached HEAD"; that is fine).
+
+```powershell
+npm install
+```
+Installs the libraries that version needs.
+
+```powershell
+npm run dev
+```
+Starts the phase 5 game at http://localhost:5173. Build or Auto-grow a city, use "⬇ Export city file", then press Ctrl+C here.
+
+```powershell
+git checkout feat/item-1-foundation
+```
+Switches back to the branch with phases 2–6.
+
+```powershell
+git pull
+```
+Brings the branch up to this commit.
+
+```powershell
+npm install
+```
+Installs or updates the libraries for phase 6.
+
+```powershell
+npm run dev
+```
+Starts the phase 6 game. Use "⬆ Import city file" with the phase 5 file, then do the checks above.
+
+```powershell
+npx vitest run
+```
+Optional: runs the 393 automatic tests (about a minute).
+
+
 ## Checkpoint AI — living history (done)
 `src/game/history.ts` and the **📜 History** sheet (`src/ui/history-sheet.ts`).
 - **Decades-long timeline**: at the end of every in-game year, the year closes into one row:

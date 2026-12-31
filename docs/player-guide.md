@@ -264,3 +264,6 @@ The buttons on the right open these sheets. Esc closes the one on top.
   - Tourists spend more in blossom, summer and autumn seasons.
   - Help is optional: start-up grants, a small-business loan fund, pop-up shops in empty units, or a
     revival grant that reopens one.
+
+Planned for phase 6 but not built: read-only city snapshots, a pack browser inside the game and a postcard
+studio. Phase 5's photo frames and postcards still work.
