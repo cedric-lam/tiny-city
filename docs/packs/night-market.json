@@ -1,0 +1,16 @@
+{
+  "format": "tiny-city-pack",
+  "version": 2,
+  "id": "night_market",
+  "packVersion": "1.0.0",
+  "name": "Night market treats",
+  "author": "Tiny City samples",
+  "items": [
+    { "id": "yakisoba", "kind": "food", "name": "Yakisoba", "price": 300 },
+    { "id": "choco_banana", "kind": "food", "name": "Chocolate banana", "price": 200 },
+    { "id": "paper_lantern", "kind": "furniture", "name": "Red paper lantern", "price": 450, "deco": 4 },
+    { "id": "super_ball", "kind": "furniture", "name": "Bouncy ball jar", "price": 150, "deco": 1 },
+    { "id": "jinbei_navy", "kind": "clothing", "name": "Navy jinbei", "price": 800 }
+  ],
+  "dialogue": ["I won a goldfish at the night market!", "The skewers at the second stall are the best.", "Meet me by the lanterns at eight."]
+}

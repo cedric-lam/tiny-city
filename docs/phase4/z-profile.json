@@ -1,0 +1,48 @@
+{
+ "ready": 609,
+ "firstFrame": 617,
+ "heapStart": 42,
+ "grow": 671,
+ "generate1500": 33,
+ "buildings": 4200,
+ "heapGrown": 44,
+ "exportMs": 4.4,
+ "saveKB": 92,
+ "storeMs": 0.2,
+ "parseMs": 0.1,
+ "importMs": 17,
+ "importOk": true,
+ "simMs_4x": 0.55,
+ "simMs_20x": 0.33,
+ "longSessionS": 145,
+ "long": {
+  "pts": [
+   {
+    "heap": 181,
+    "geo": 130,
+    "tex": 7,
+    "news": 7,
+    "mail": 1,
+    "undo": 0
+   },
+   {
+    "heap": 194,
+    "geo": 135,
+    "tex": 7,
+    "news": 40,
+    "mail": 1,
+    "undo": 0
+   },
+   {
+    "heap": 194,
+    "geo": 135,
+    "tex": 7,
+    "news": 40,
+    "mail": 1,
+    "undo": 0
+   }
+  ],
+  "day": 30
+ }
+}
+

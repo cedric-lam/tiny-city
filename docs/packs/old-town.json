@@ -1,0 +1,16 @@
+{
+  "format": "tiny-city-pack",
+  "version": 2,
+  "id": "old_town",
+  "packVersion": "1.0.0",
+  "name": "Old town crafts",
+  "author": "Tiny City samples",
+  "requires": [{ "id": "autumn_evenings", "min": "1.0.0" }],
+  "items": [
+    { "id": "lacquer_box", "kind": "art", "name": "Lacquer box", "price": 2200, "museum": true },
+    { "id": "indigo_cloth", "kind": "art", "name": "Indigo-dyed cloth", "price": 1600, "museum": true },
+    { "id": "wind_chime", "kind": "furniture", "name": "Glass wind chime", "price": 350, "deco": 3 },
+    { "id": "geta", "kind": "clothing", "name": "Wooden geta", "price": 500 }
+  ],
+  "dialogue": ["My grandmother's machiya is a hundred years old.", "The lattice shop fixes screens like new."]
+}

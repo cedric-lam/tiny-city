@@ -1,0 +1,20 @@
+PASS tour starts on a first visit, focus on Next, checklist waits: {"title":"Welcome to Tiny City","count":"1 of 8","focus":"tour-next","tutorial":"none"}
+PASS 8 steps by Enter and →, each note inside the window and beside its ring: ○◎◎◎◎○◎ · last "Start playing"
+PASS ← goes back (7 of 8); Esc skips; the checklist follows; remembered: {"tour":"none","tutorial":"block","stored":"done"}
+PASS not shown again on the next visit
+PASS replay from the Tour button, Next and Back by mouse
+PASS 820 × 620 window: all 8 notes inside (✓✓✓✓✓✓✓✓)
+PASS Japanese tour step with the bound keys: 見回す · ドラッグで地図を動かし、右ドラッグで回転、ホイールかピンチでズーム。キー：W A S D で移動、Q E で回転、= - でズーム、G で散歩、N でミニマップ、Shift+P で写真モード。
+PASS key 3, Shift+arrows, Enter: a house placed (304 → 305); the cursor is read out: "60, 60: open ground, Greenhill"
+PASS zoom key - (30.0 → 43.7), Space pauses (0) and resumes (1)
+PASS remap by pressing keys; a used key swaps; Shift and fixed keys refused: "Minimap: T. Walk mode now uses N." · saved {"walk":"N","minimap":"T"}
+PASS the remapped key works (N now starts walking)
+PASS back to the default keys
+PASS text at 150 %: panels zoomed 1.5, no clipped buttons 
+PASS high contrast: smallest text contrast 10.5:1 over 130 labels (WCAG AAA is 7:1)
+PASS reduced motion: scene time stopped (0), CSS transitions off (0s)
+PASS regions City summary | Building tools | Time, city and settings · map "City map: arrow keys pan; Shif…" described as "Looking at Greenhill. 14:05, day 1, ☀ Clear. 1772 residents." · 77 tool buttons say pressed or not · live: message, key-status, radio, captions, tutorial, cursor-live, pad-prompts
+PASS axe: no serious or critical problems other than contrast (normal: none; high contrast: none)
+PASS axe colour contrast in high contrast: 0 problems (normal look: 0)
+PASS main sheets, axe serious problems: #settings: none · #scenarios: none · #creator: none · #journal: none · #life: none
+PASS no page errors 

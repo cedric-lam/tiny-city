@@ -1,0 +1,656 @@
+[
+ {
+  "key": "festivalCity",
+  "style": "zoner",
+  "status": "lost",
+  "days": 150,
+  "score": 622,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "kind:theatre",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "festivals",
+    "value": 5,
+    "target": 4
+   },
+   {
+    "type": "visitors",
+    "value": 407,
+    "target": 1200
+   },
+   {
+    "type": "rating",
+    "value": 3.3,
+    "target": 4
+   }
+  ],
+  "ms": 15728
+ },
+ {
+  "key": "festivalCity",
+  "style": "spender",
+  "status": "lost",
+  "days": 150,
+  "score": 978,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "kind:theatre",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "festivals",
+    "value": 6,
+    "target": 4
+   },
+   {
+    "type": "visitors",
+    "value": 1202,
+    "target": 1200
+   },
+   {
+    "type": "rating",
+    "value": 3.8,
+    "target": 4
+   }
+  ],
+  "ms": 14748
+ },
+ {
+  "key": "festivalCity",
+  "style": "helper",
+  "status": "won",
+  "days": 120,
+  "score": 1908,
+  "stars": 1,
+  "goals": [
+   {
+    "type": "kind:theatre",
+    "value": 1,
+    "target": 1
+   },
+   {
+    "type": "festivals",
+    "value": 4,
+    "target": 4
+   },
+   {
+    "type": "visitors",
+    "value": 1538,
+    "target": 1200
+   },
+   {
+    "type": "rating",
+    "value": 4,
+    "target": 4
+   }
+  ],
+  "ms": 11501
+ },
+ {
+  "key": "ageingTown",
+  "style": "zoner",
+  "status": "won",
+  "days": 122,
+  "score": 1789,
+  "stars": 1,
+  "goals": [
+   {
+    "type": "coverage:health",
+    "value": 73,
+    "target": 70
+   },
+   {
+    "type": "happiness",
+    "value": 75,
+    "target": 60
+   },
+   {
+    "type": "children",
+    "value": 15,
+    "target": 15
+   }
+  ],
+  "ms": 12691
+ },
+ {
+  "key": "ageingTown",
+  "style": "spender",
+  "status": "lost",
+  "days": 140,
+  "score": 1275,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "coverage:health",
+    "value": 68,
+    "target": 70
+   },
+   {
+    "type": "happiness",
+    "value": 77,
+    "target": 60
+   },
+   {
+    "type": "children",
+    "value": 19,
+    "target": 15
+   }
+  ],
+  "ms": 14201
+ },
+ {
+  "key": "ageingTown",
+  "style": "helper",
+  "status": "won",
+  "days": 122,
+  "score": 1789,
+  "stars": 1,
+  "goals": [
+   {
+    "type": "coverage:health",
+    "value": 73,
+    "target": 70
+   },
+   {
+    "type": "happiness",
+    "value": 75,
+    "target": 60
+   },
+   {
+    "type": "children",
+    "value": 15,
+    "target": 15
+   }
+  ],
+  "ms": 12604
+ },
+ {
+  "key": "boomBust",
+  "style": "zoner",
+  "status": "lost",
+  "days": 120,
+  "score": 841,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "money",
+    "value": 3630,
+    "target": 25000
+   },
+   {
+    "type": "happiness",
+    "value": 76,
+    "target": 55
+   }
+  ],
+  "ms": 13287
+ },
+ {
+  "key": "boomBust",
+  "style": "spender",
+  "status": "won",
+  "days": 23,
+  "score": 2034,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "money",
+    "value": 1056,
+    "target": 25000
+   },
+   {
+    "type": "happiness",
+    "value": 63,
+    "target": 55
+   }
+  ],
+  "ms": 2404
+ },
+ {
+  "key": "boomBust",
+  "style": "helper",
+  "status": "won",
+  "days": 26,
+  "score": 2020,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "money",
+    "value": 12559,
+    "target": 25000
+   },
+   {
+    "type": "happiness",
+    "value": 55,
+    "target": 55
+   }
+  ],
+  "ms": 2793
+ },
+ {
+  "key": "greenCity",
+  "style": "zoner",
+  "status": "won",
+  "days": 53,
+  "score": 2323,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3003,
+    "target": 3000
+   },
+   {
+    "type": "cleanPower",
+    "value": 100,
+    "target": 100
+   },
+   {
+    "type": "biodiversity",
+    "value": 48,
+    "target": 45
+   },
+   {
+    "type": "happiness",
+    "value": 67,
+    "target": 65
+   }
+  ],
+  "ms": 3569
+ },
+ {
+  "key": "greenCity",
+  "style": "spender",
+  "status": "won",
+  "days": 103,
+  "score": 2157,
+  "stars": 2,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3002,
+    "target": 3000
+   },
+   {
+    "type": "cleanPower",
+    "value": 100,
+    "target": 100
+   },
+   {
+    "type": "biodiversity",
+    "value": 48,
+    "target": 45
+   },
+   {
+    "type": "happiness",
+    "value": 67,
+    "target": 65
+   }
+  ],
+  "ms": 6749
+ },
+ {
+  "key": "greenCity",
+  "style": "helper",
+  "status": "won",
+  "days": 54,
+  "score": 2320,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3065,
+    "target": 3000
+   },
+   {
+    "type": "cleanPower",
+    "value": 100,
+    "target": 100
+   },
+   {
+    "type": "biodiversity",
+    "value": 57,
+    "target": 45
+   },
+   {
+    "type": "happiness",
+    "value": 65,
+    "target": 65
+   }
+  ],
+  "ms": 3601
+ },
+ {
+  "key": "islandStart",
+  "style": "zoner",
+  "status": "lost",
+  "days": 180,
+  "score": 474,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 1343,
+    "target": 1500
+   },
+   {
+    "type": "kind:harbour",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "connected",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "happiness",
+    "value": 53,
+    "target": 50
+   }
+  ],
+  "ms": 9027
+ },
+ {
+  "key": "islandStart",
+  "style": "spender",
+  "status": "lost",
+  "days": 180,
+  "score": 398,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 886,
+    "target": 1500
+   },
+   {
+    "type": "kind:harbour",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "connected",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "happiness",
+    "value": 59,
+    "target": 50
+   }
+  ],
+  "ms": 8073
+ },
+ {
+  "key": "islandStart",
+  "style": "helper",
+  "status": "lost",
+  "days": 180,
+  "score": 1478,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 1370,
+    "target": 1500
+   },
+   {
+    "type": "kind:harbour",
+    "value": 2,
+    "target": 1
+   },
+   {
+    "type": "connected",
+    "value": 4,
+    "target": 1
+   },
+   {
+    "type": "happiness",
+    "value": 53,
+    "target": 50
+   }
+  ],
+  "ms": 9224
+ },
+ {
+  "key": "mountainTown",
+  "style": "zoner",
+  "status": "lost",
+  "days": 150,
+  "score": 500,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 4154,
+    "target": 2000
+   },
+   {
+    "type": "kind:onsen",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "trails",
+    "value": 0,
+    "target": 8
+   },
+   {
+    "type": "biodiversity",
+    "value": 49,
+    "target": 40
+   }
+  ],
+  "ms": 11357
+ },
+ {
+  "key": "mountainTown",
+  "style": "spender",
+  "status": "lost",
+  "days": 150,
+  "score": 500,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3932,
+    "target": 2000
+   },
+   {
+    "type": "kind:onsen",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "trails",
+    "value": 0,
+    "target": 8
+   },
+   {
+    "type": "biodiversity",
+    "value": 47,
+    "target": 40
+   }
+  ],
+  "ms": 10662
+ },
+ {
+  "key": "mountainTown",
+  "style": "helper",
+  "status": "won",
+  "days": 42,
+  "score": 1900,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "population",
+    "value": 2005,
+    "target": 2000
+   },
+   {
+    "type": "kind:onsen",
+    "value": 1,
+    "target": 1
+   },
+   {
+    "type": "trails",
+    "value": 8,
+    "target": 8
+   },
+   {
+    "type": "biodiversity",
+    "value": 47,
+    "target": 40
+   }
+  ],
+  "ms": 2690
+ },
+ {
+  "key": "sisterCity",
+  "style": "zoner",
+  "status": "lost",
+  "days": 120,
+  "score": 333,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "connected",
+    "value": 0,
+    "target": 3
+   },
+   {
+    "type": "kind:harbour",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "twinTowns",
+    "value": 1,
+    "target": 1
+   }
+  ],
+  "ms": 13112
+ },
+ {
+  "key": "sisterCity",
+  "style": "spender",
+  "status": "lost",
+  "days": 120,
+  "score": 333,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "connected",
+    "value": 0,
+    "target": 3
+   },
+   {
+    "type": "kind:harbour",
+    "value": 0,
+    "target": 1
+   },
+   {
+    "type": "twinTowns",
+    "value": 1,
+    "target": 1
+   }
+  ],
+  "ms": 13024
+ },
+ {
+  "key": "sisterCity",
+  "style": "helper",
+  "status": "won",
+  "days": 52,
+  "score": 1783,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "connected",
+    "value": 4,
+    "target": 3
+   },
+   {
+    "type": "kind:harbour",
+    "value": 1,
+    "target": 1
+   },
+   {
+    "type": "twinTowns",
+    "value": 1,
+    "target": 1
+   }
+  ],
+  "ms": 5545
+ },
+ {
+  "key": "transitFirst",
+  "style": "zoner",
+  "status": "lost",
+  "days": 180,
+  "score": 500,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3032,
+    "target": 3000
+   },
+   {
+    "type": "transit",
+    "value": 0,
+    "target": 8
+   }
+  ],
+  "ms": 11990
+ },
+ {
+  "key": "transitFirst",
+  "style": "spender",
+  "status": "lost",
+  "days": 180,
+  "score": 500,
+  "stars": 0,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3624,
+    "target": 3000
+   },
+   {
+    "type": "transit",
+    "value": 0,
+    "target": 8
+   }
+  ],
+  "ms": 12090
+ },
+ {
+  "key": "transitFirst",
+  "style": "helper",
+  "status": "won",
+  "days": 45,
+  "score": 2035,
+  "stars": 3,
+  "goals": [
+   {
+    "type": "population",
+    "value": 3003,
+    "target": 3000
+   },
+   {
+    "type": "transit",
+    "value": 8,
+    "target": 8
+   }
+  ],
+  "ms": 2886
+ }
+]
