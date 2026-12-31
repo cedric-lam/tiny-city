@@ -6,6 +6,8 @@ import { CHAIN_SIZE, GRANT_CAP, LOAN_AMOUNT, LOANS_MAX, REVIVAL_COST, tourismSea
 import { CATALOG } from "../../src/game/catalog";
 import { MemoryStore } from "./helpers";
 import { STRINGS } from "../../src/ui/i18n";
+import * as THREE from "three";
+import { CHAIN_COLOURS, DecorLayer } from "../../src/render/decor-layer";
 
 function town(): Game {
   const g = new Game(5);
@@ -134,6 +136,32 @@ describe("economy 2 (phase 6, AN)", () => {
     expect([...p.commerce.chainsSeen]).toEqual(["cafe:1"]);
     expect(JSON.stringify(C.save()).length).toBeLessThan(12000);
   }, 120_000);
+
+  it("the view: an empty shop is shuttered (no noren or sign), a chain shop gets a brand-coloured sign", () => {
+    const g = town(), C = g.commerce;
+    C.update(g.clock.day + 1);
+    const b = [...g.city.buildings.values()].find((x) => CATALOG[x.kind].category === "shops")!;
+    const target = new THREE.Vector3(b.x + b.w / 2, 0, b.z + b.d / 2);
+    const look = (rev: number, vacant: (id: number) => boolean, chain: (id: number) => number | null) => ({ season: "summer" as const, tsuyu: false, leafFall: false, shops: { rev, vacant, chain } });
+    const d = new DecorLayer();
+    d.update(g.city, target, 12, 1, 200, 0, look(1, () => false, () => null));
+    const open = { ...d.shownBy };
+    expect(open.shutter).toBe(0);
+    expect(open.chainSign).toBe(0);
+    d.update(g.city, target, 12, 1, 200, 0, look(2, (id) => id === b.id, () => null));
+    expect(d.shownBy.shutter).toBe(1);
+    expect(d.shownBy.noren).toBe(open.noren - 1);
+    d.update(g.city, target, 12, 1, 200, 0, look(3, () => false, (id) => (id === b.id ? 1 : null)));
+    expect(d.shownBy.chainSign).toBe(1);
+    expect(CHAIN_COLOURS.length).toBe(3);
+    // The commerce side: closing bumps the revision; chainOf names only brands with five shops of a kind.
+    const r0 = C.revision;
+    (C as unknown as { close(id: number, day: number, key: string): void }).close(b.id, g.clock.day + 1, "news.shop.closed");
+    expect(C.revision).toBeGreaterThan(r0);
+    for (const x of C.report.chains) expect(x.shops).toBeGreaterThanOrEqual(CHAIN_SIZE);
+    const chainShop = [...g.city.buildings.values()].find((x) => CATALOG[x.kind].category === "shops" && C.chainOf(x.id, x.kind) !== null);
+    if (C.report.chains.length) expect(chainShop).toBeTruthy();
+  }, 60_000);
 
   it("every line of the High streets sheet has words in three languages", () => {
     const keys = [

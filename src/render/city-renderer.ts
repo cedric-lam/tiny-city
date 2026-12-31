@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import type { Quality } from "../game/config";
 import type { Game } from "../game/game";
+import type { BuildingKind } from "../game/catalog";
 import { AnimeCity } from "./anime/anime-city";
 import { AnimePreview } from "./anime/anime-preview";
 import { CITY_SHADOWS, PREVIEW_CAMERA, PREVIEW_SHADOWS } from "./anime/config";
@@ -475,6 +476,14 @@ export class CityRenderer {
     this.unblockCamera();
   }
 
+  /** Empty shops and chain shops for the decor layer (phase 6 polish); one object, rebuilt when commerce changes. */
+  private shopLookCache: { rev: number; vacant: (id: number) => boolean; chain: (id: number, kind: BuildingKind) => number | null } | null = null;
+  private shopLook(game: Game) {
+    const C = game.commerce;
+    if (!this.shopLookCache || this.shopLookCache.rev !== C.revision) this.shopLookCache = { rev: C.revision, vacant: (id) => C.isVacant(id), chain: (id, kind) => C.chainOf(id, kind) };
+    return this.shopLookCache;
+  }
+
   render(dt: number): void {
     if (this.adaptive.frame(dt)) {
       this.applyPixelRatio();
@@ -494,7 +503,7 @@ export class CityRenderer {
     this.natureLayer.update(dt, this.camera);
     this.decorLayer.setTroubles(game.civics.troubles.map((t) => ({ x: t.x, z: t.z, kind: t.kind, y: this.roofAt(Math.floor(t.x), Math.floor(t.z)) })));
     const look = game.calendar.current;
-    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night(), { season: look.season, tsuyu: look.tsuyu > 0.5, leafFall: look.leafFall > 0.5, hoodFestivals: game.hoods.festivalsToday });
+    this.decorLayer.update(game.city, this.controls.target, game.clock.hour, game.clock.day, game.clock.dayOfYear, game.clock.night(), { season: look.season, tsuyu: look.tsuyu > 0.5, leafFall: look.leafFall > 0.5, hoodFestivals: game.hoods.festivalsToday, shops: this.shopLook(game) });
     this.overlay.update(dt);
     this.keyboardCamera(dt);
     this.controls.update();

@@ -89,6 +89,9 @@ export class Commerce implements GameSystem {
   /** Chains already announced ("kind:brand"). */
   chainsSeen = new Set<string>();
   report: CommerceReport = blankReport();
+  /** Bumped when a shop closes, reopens or changes brand (the view redraws shutters and chain signs). */
+  revision = 0;
+  private chainKeys = new Set<string>();
   private lastDay = -1;
   private news: News[] = [];
   /** Set by the game. */
@@ -114,6 +117,12 @@ export class Commerce implements GameSystem {
     return this.takeovers.get(id) ?? 0;
   }
   private takeovers = new Map<number, number>();
+
+  /** The chain brand of a shop, or null for a local shop (from the last morning's count). */
+  chainOf(id: number, kind: BuildingKind): number | null {
+    const brand = this.brandOf(id, kind);
+    return this.chainKeys.has(`${kind}:${brand}`) ? brand : null;
+  }
 
   brandOf(id: number, kind: BuildingKind): number {
     return this.shops.get(id)?.brand ?? this.economy.brandOf(id, kind);
@@ -213,6 +222,9 @@ export class Commerce implements GameSystem {
     }
     // Chains: announce a brand reaching five shops of its kind.
     const chains: CommerceReport["chains"] = [];
+    const keysBefore = [...this.chainKeys].sort().join();
+    this.chainKeys = new Set([...brandCount].filter(([, n]) => n >= CHAIN_SIZE).map(([k]) => k));
+    if ([...this.chainKeys].sort().join() !== keysBefore) this.revision++;
     for (const [k, n] of brandCount) {
       if (n < CHAIN_SIZE) continue;
       const [kind, brand] = k.split(":");
@@ -239,6 +251,7 @@ export class Commerce implements GameSystem {
     st.vacant = day;
     st.struggle = 0;
     st.popup = false;
+    this.revision++;
     this.closures++;
     this.lastClosure = day;
     this.news.push({ key, vars: { shopKind: b.kind, place: this.city.districtName(b.x, b.z) } });
@@ -269,6 +282,7 @@ export class Commerce implements GameSystem {
     this.takeovers.set(id, day);
     if (way === "chain") {
       st.brand = lead;
+      this.revision++;
       brands.set(`${kind}:${lead}`, leadN + 1);
     }
     // One succession story a week is news (the report counts them all).
@@ -296,6 +310,7 @@ export class Commerce implements GameSystem {
     st.gen++;
     st.brand = null;
     this.takeovers.set(id, day);
+    this.revision++;
   }
 
   /** Reopen a vacant shop with a new local owner (a revival grant). */
@@ -381,6 +396,7 @@ export class Commerce implements GameSystem {
     this.lastClosure = int(d.lastClosure, -999, 1e7) ? (d.lastClosure as number) : -999;
     if (Array.isArray(d.chains)) for (const k of d.chains as unknown[]) if (typeof k === "string" && /^[a-z_]+:\d$/.test(k)) this.chainsSeen.add(k);
     this.lastDay = int(d.lastDay, -1, 1e7) ? (d.lastDay as number) : -1;
+    this.revision++;
   }
 
   reset(): void {
@@ -391,6 +407,8 @@ export class Commerce implements GameSystem {
     this.closures = this.revivals = this.relets = 0;
     this.lastClosure = -999;
     this.chainsSeen = new Set();
+    this.chainKeys = new Set();
+    this.revision++;
     this.report = blankReport();
     this.lastDay = -1;
     this.news = [];

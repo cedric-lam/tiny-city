@@ -86,17 +86,36 @@ What AP asked for and did not get:
 5. **Medium: phase 4 storm repairs changed.** AM caps repairs at a quarter of a day's income (at least 300)
    and pays nothing for a town in debt. A storm that cost 2,280 on the test town now costs 715. This is
    intended, but it is a change to older behaviour.
-6. **Medium: high-street closures are bookkeeping only.** A closed shop keeps its jobs in the simulation and
-   is not drawn shuttered. Grants and loans cost real money (about 137,000 a year on the demo city): judge
-   whether the trade-off feels right.
+6. **Medium: high-street closures do not touch the simulation.** A closed shop keeps its jobs in the main
+   simulation. Grants and loans cost real money (about 137,000 a year on the demo city): judge whether the
+   trade-off feels right. *Fixed in the polish batch:* empty shops are now drawn with their shutter down (no
+   noren, flags, lanterns or lit sign), and chain shops have a sign board in their brand's colour, in both
+   looks (see "Polish batch" below).
 7. **Low: estimates rather than simulations.** The commute is a time-based estimate (not an origin-to-
    destination model); cyclists do not seek out lanes; vans do not carry shop stock; the heat map is a
    density model; wildlife corridors are scored, not walked.
 8. **Low: things that are counted but not drawn**: community gardens, rooftop panels, renovations, the pet
-   following you, chain shop looks.
+   following you.
 9. **Carried from phase 5**: ground chunks add draw calls on the Large map; tours in the office quarter still
    show a tower edge in a few frames; the classic look has no seasons or weather; water does not flow down
    hills; Island start (Journeys chapter 8) was never won by a scripted player.
+
+### Polish batch (after the wrap-up)
+- **Empty shops drawn shuttered (done).** The decor layer draws a grey roller shutter with darker slats
+  across an empty shop's front (scaled to the frontage, 48 triangles, within 24 tiles of the view) and skips
+  its noren, flags, festival lanterns and lit sign. It works in the anime and the classic look, because the
+  decor layer is shared. The commerce gained a `revision` (bumped on a closure, reopening or brand change)
+  so the layer redraws when a shop closes or is revived mid-day.
+- **Chain shops visually distinct (done).** A small sign board above the door in the brand's colour (red,
+  blue or green for the three brands of a kind), within 12 tiles of the view. Chains are the brands with
+  five shops of a kind (`Commerce.chainOf`). After 40 life years most shops on the demo city belong to a
+  chain (170 signs near one shopping street), so the cue marks the local shops by their absence.
+- **Checks**: a new test in `tests/game/commerce.test.ts` (shutter replaces the noren, chain sign, revision,
+  `chainOf`). Unit tests: 394 pass, 3 skipped. Browser check `p1shot.mjs`: 6 shutters and 170 chain signs,
+  the same in both looks, no page errors (`docs/phase6/polish-shops.jpg`).
+- At the default view distance the shutters and signs are only a few pixels wide, as with the phase 5 noren.
+  They read from close up.
+- No new strings, and no save change (vacancy and brands were already saved).
 
 ### Surface verification checklist (phases 5 and 6 together)
 The profiler at the bottom right shows fps, cpu, draw calls and triangles. Note anything under 50 fps.

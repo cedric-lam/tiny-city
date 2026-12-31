@@ -65,6 +65,8 @@ export interface DecorSeason {
   leafFall: boolean;
   /** Phase 6, AJ: districts holding their own festival today (lanterns over their shops). */
   hoodFestivals?: number[];
+  /** Phase 6 polish: empty shops (drawn shuttered) and chain shops (a brand-coloured sign), from the commerce. */
+  shops?: { rev: number; vacant: (id: number) => boolean; chain: (id: number, kind: BuildingKind) => number | null };
 }
 
 /** Noren and nobori colours by season (the rainy season has its own). */
@@ -85,6 +87,8 @@ export const LANTERN_EVENTS: Partial<Record<EventId, [number, number]>> = {
 };
 /** A neighbourhood's own festival (phase 6, AJ): red and gold lanterns. */
 const LOCAL_LANTERNS: [number, number] = [0xd8342c, 0xffd060];
+/** Chain sign colours, one per brand of a shop kind. */
+export const CHAIN_COLOURS = [0xe8452c, 0x2a7ad8, 0x3aa860];
 const LEAF_COLOURS = [0xe05a28, 0xf08a30, 0xc8402a, 0xd8a040, 0xa8642a];
 const HYDRANGEA = [0x6a8ae8, 0x9a7ae0, 0xe890c0, 0x80b0f0];
 const LANDMARKS = new Set<BuildingKind>(["shrine", "temple", "station", "museum", "library", "nightmarket", "ryokan", "theatre"]);
@@ -98,8 +102,8 @@ function inst(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.InstancedMe
   return m;
 }
 
-type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea";
-const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea"];
+type Decor = "kadomatsu" | "pumpkin" | "wreath" | "tanabata" | "snowman" | "noren" | "nobori" | "lanterns" | "leaves" | "hydrangea" | "shutter" | "chainSign";
+const DECORS: Decor[] = ["kadomatsu", "pumpkin", "wreath", "tanabata", "snowman", "noren", "nobori", "lanterns", "leaves", "hydrangea", "shutter", "chainSign"];
 
 export class DecorLayer {
   readonly group = new THREE.Group();
@@ -142,6 +146,11 @@ export class DecorLayer {
       // A low mound of fallen leaves. 20 tris.
       leaves: inst(new THREE.IcosahedronGeometry(0.08, 0).scale(1.4, 0.3, 1.05), new THREE.MeshLambertMaterial({ color: 0xffffff })),
       // A hydrangea bush: green leaves under three flower heads. 80 tris.
+      // Phase 6 polish: a roller shutter down over an empty shop's front (one tile wide, scaled to the
+      // frontage), grey with darker slats. 48 tris.
+      shutter: inst(mergeColoured([[new THREE.BoxGeometry(1, 0.27, 0.02).translate(0, 0.135, 0), 0xa8acb2], ...[0.05, 0.11, 0.17, 0.23].map((y) => [new THREE.BoxGeometry(0.98, 0.012, 0.006).translate(0, y, 0.012), 0x6a6e76] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
+      // A chain shop's sign board above the door, in the brand's colour with a pale band. 24 tris.
+      chainSign: inst(mergeColoured([[new THREE.BoxGeometry(0.28, 0.075, 0.02).translate(0, 0.4, 0), 0xffffff], [new THREE.BoxGeometry(0.28, 0.012, 0.022).translate(0, 0.43, 0), 0xf8f8f0]]), new THREE.MeshLambertMaterial({ vertexColors: true })),
       hydrangea: inst(mergeColoured([[new THREE.IcosahedronGeometry(0.06, 0).scale(1.4, 0.7, 1.2).translate(0, 0.04, 0), 0x8ab08a], ...([[-0.04, 0.09, 0.0], [0.045, 0.085, 0.02], [0.0, 0.11, -0.03]] as const).map(([x, y, z]) => [new THREE.IcosahedronGeometry(0.045, 0).translate(x, y, z), 0xffffff] as [THREE.BufferGeometry, number])]), new THREE.MeshLambertMaterial({ vertexColors: true })),
     };
     this.neon = inst(new THREE.BoxGeometry(0.035, 0.32, 0.12).translate(0, 0.16, 0), hoursBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
@@ -187,7 +196,8 @@ export class DecorLayer {
     const tsuyu = look?.tsuyu ?? false, leafFall = look?.leafFall ?? false;
     // Hours fade in the shader, so the layer only rebuilds when the view moves, the day changes or the city does.
     const hoodFest = look?.hoodFestivals ?? [];
-    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}`;
+    const shops = look?.shops;
+    const key = `${Math.round(target.x / 6)}:${Math.round(target.z / 6)}:${day}:${night > 0.05}:${city.buildingsRevision}:${city.relief.revision}:${season}:${tsuyu}:${leafFall}:${hoodFest.join(",")}:${shops?.rev ?? 0}`;
     if (key === this.key) return;
     this.key = key;
     const events = eventsOn(dayOfYear).map((e) => e.id);
@@ -215,9 +225,10 @@ export class DecorLayer {
       const half = (dz !== 0 ? b.d : b.w) / 2 + off;
       return [cx + dx * half, cz + dz * half, Math.atan2(dx, dz)];
     };
-    const put = (kind: Decor, x: number, z: number, yaw: number) => {
+    const sc = new THREE.Vector3();
+    const put = (kind: Decor, x: number, z: number, yaw: number, sx = 1) => {
       if (counts[kind] >= MAX) return;
-      m.compose(v.set(x, 0.02 + city.surfaceY(x, z), z), q.setFromAxisAngle(up, yaw), one);
+      m.compose(v.set(x, 0.02 + city.surfaceY(x, z), z), q.setFromAxisAngle(up, yaw), sx === 1 ? one : sc.set(sx, 1, 1));
       this.decor[kind].setMatrixAt(counts[kind]++, m);
     };
     for (const b of city.buildings.values()) {
@@ -226,6 +237,23 @@ export class DecorLayer {
       const near = Math.abs(bx - target.x) <= RANGE && Math.abs(bz - target.z) <= RANGE;
       const close = Math.abs(bx - target.x) <= SMALL_RANGE && Math.abs(bz - target.z) <= SMALL_RANGE;
       const cat = CATALOG[b.kind].category;
+      // An empty shop has its shutter down: no lit sign, no noren, flags or lanterns.
+      const vacant = cat === "shops" && !!shops?.vacant(b.id);
+      if (vacant) {
+        if (near) {
+          const [x, z, yaw] = front(b, 0.015);
+          put("shutter", x, z, yaw, Math.max(0.5, (b.rot % 2 ? b.d : b.w) - 0.16));
+        }
+        continue;
+      }
+      if (close && cat === "shops" && shops) {
+        const brand = shops.chain(b.id, b.kind);
+        if (brand !== null) {
+          const [x, z, yaw] = front(b, 0.03);
+          put("chainSign", x, z, yaw);
+          tint("chainSign", CHAIN_COLOURS[brand % CHAIN_COLOURS.length]);
+        }
+      }
       if (near && night > 0.05 && hasHours(b.kind) && SIGN_COLOURS[b.kind] && ns < MAX) {
         const hc = hoursCode(b.kind, b.id, b.x, b.z);
         const [x, z, yaw] = front(b, 0.03);
